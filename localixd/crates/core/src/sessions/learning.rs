@@ -7,11 +7,10 @@
 //! never indexed or shown, closed once answered (or ended with its process, which learning
 //! stopped), since its answer is the only place such a harness says its models.
 //!
-//! A trial that fails or says no options is kept in the harness's facts with its launch
-//! (`unlearned`), so it is not started again for this until its version or command changes; its
-//! first session still teaches what it offers. At most [`AT_ONCE`] harnesses are learned together, each within
-//! [`LEARN_MS`]; one that does not answer, fails or does not start is tried again only once its
-//! version changes. A process learning started is stopped as its learning ends, unless a client
+//! At most [`AT_ONCE`] harnesses are learned together, each within [`LEARN_MS`]. One that does not
+//! answer, refuses (it is not signed in) or does not start has said nothing of its models, so
+//! nothing is kept of that: the checks of this run leave it, and it is asked again as a person
+//! looks (`fresh.rs`), at its first session and by the next run. A process learning started is stopped as its learning ends, unless a client
 //! warmed it meanwhile (`options_of.rs`), a session of it is open or something else waits on it.
 //! Nothing is asked on a period (E5): a check of the machine, a harness ready, an answer and one
 //! deadline move it. What is learned reaches every session that may still move to another harness
@@ -23,7 +22,7 @@ use std::time::Duration;
 use localixd_contracts::acp::Error;
 use localixd_contracts::frame::AskId;
 use localixd_contracts::ids::HarnessId;
-use localixd_contracts::store::{HarnessFacts, Launched};
+use localixd_contracts::store::HarnessFacts;
 use localixd_contracts::time::Now;
 use serde_json::{Value, json};
 
@@ -32,7 +31,7 @@ use crate::{Level, Log, World, machine};
 
 mod known;
 
-use known::{Built, launched};
+use known::Built;
 
 /// How long one harness may take to start and answer what a session of it would offer.
 pub(crate) const LEARN_MS: u64 = 120_000;
@@ -61,27 +60,22 @@ pub(super) struct Learning {
     /// What each harness was when its options were learned (its facts' `options_at` and
     /// `options_build`).
     at: BTreeMap<HarnessId, Built>,
-    /// When each harness last said its options, on the wall clock (its facts' `options_said_ms`).
+    /// When each harness last said its options (its facts' `options_said_ms`) or, later than
+    /// that, was asked them, on the wall clock.
     pub(super) said: BTreeMap<HarnessId, u64>,
-    /// The models the daemon's own asking last heard of each harness, or a client was last told
-    /// of at the start: what a change is told against (`fresh.rs`).
+    /// The models of each harness clients were last told of, or were known at the start: what a
+    /// change is told against (`fresh.rs`).
     pub(super) heard: BTreeMap<HarnessId, Option<Value>>,
     /// The harnesses to ask again although they are known (`fresh.rs`).
     pub(super) wanted: BTreeSet<HarnessId>,
-    /// The launch each harness's trial session failed at (its facts' `unlearned`).
-    unlearned: BTreeMap<HarnessId, Launched>,
     /// What each harness was when it was last tried this run.
     tried: BTreeMap<HarnessId, Built>,
 }
 
 impl Learning {
-    /// Learning knowing what earlier runs learned: the version options were learned at, and the
-    /// launch a harness's trial failed at.
+    /// Learning knowing what earlier runs learned: what each harness was then, and when.
     pub(super) fn remembering(facts: &BTreeMap<HarnessId, HarnessFacts>) -> Self {
         let at = facts.iter().filter(|(_, facts)| facts.options.is_some());
-        let unlearned = facts
-            .iter()
-            .filter_map(|(harness, facts)| Some((harness.clone(), facts.unlearned.clone()?)));
         Self {
             at: at
                 .map(|(harness, facts)| {
@@ -102,7 +96,6 @@ impl Learning {
                     Some((harness.clone(), models))
                 })
                 .collect(),
-            unlearned: unlearned.collect(),
             ..Self::default()
         }
     }
@@ -139,6 +132,7 @@ impl Sessions {
                 return;
             };
             self.learning.wanted.remove(&harness);
+            (self.learning.said).insert(harness.clone(), world.wall_millis());
             self.learning.tried.insert(harness.clone(), version);
             let due = world.now().after(Duration::from_millis(LEARN_MS));
             let ours = world.pool().running(&harness).is_none();
@@ -229,21 +223,6 @@ impl Sessions {
         }
     }
 
-    /// `harness`'s trial taught nothing at its launch now: kept, here and in its facts.
-    fn unlearned(&mut self, world: &mut World, harness: &HarnessId) {
-        let Some(launch) = world.pool().entry(harness).map(launched) else {
-            return;
-        };
-        self.learning
-            .unlearned
-            .insert(harness.clone(), launch.clone());
-        let change = HarnessFacts {
-            unlearned: Some(launch),
-            ..HarnessFacts::default()
-        };
-        Self::save_facts(world, harness, change);
-    }
-
     /// `harness` answered what a new session would offer: learned, every session that may still
     /// move told, and its learning ended; a trial's session closed when its process stays.
     pub(super) fn learned(
@@ -252,19 +231,12 @@ impl Sessions {
         (harness, trial): (&HarnessId, bool),
         answer: Result<Value, Error>,
     ) {
-        let learning = self.learning.now.contains_key(harness);
-        let taught = (answer.as_ref().ok())
-            .and_then(|answer| answer.get("configOptions"))
-            .and_then(Value::as_array)
-            .is_some_and(|options| !options.is_empty());
-        if trial && learning && !taught {
-            self.unlearned(world, harness);
-        }
         let made = (answer.as_ref().ok().filter(|_| trial))
             .and_then(|answer| answer.get("sessionId").cloned());
         match answer {
             Ok(answer) => {
-                self.learn_telling(world, harness, answer.get("configOptions"));
+                self.learn(world, harness, answer.get("configOptions"));
+                self.tell_offers(world, harness);
                 if let Some(folder) = self.learning.folder.clone() {
                     let commands = answer.get("availableCommands");
                     self.learn_commands(world, (harness, &folder), commands);

@@ -345,7 +345,9 @@ person's home): `session/options` where the
 harness offers it, else a trial `session/new` it never lists
 ([harnesses.md](harnesses.md#what-each-agent-offers-learned-before-any-session)). So the model
 select lists every agent's models from the first chat, and a session with no turn yet is sent a
-`config_option_update` with its select again as each harness is learned.
+`config_option_update` with its select again as each harness is learned. A session of a harness
+whose models are others since is sent its select too while a client watches it: the harness's models
+of now, then any the session alone lists.
 
 For a new session, a harness with no process is started once the answer is sent, so the
 `session/new` that follows finds it running; the answer never waits for that start, and a start

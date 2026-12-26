@@ -11,11 +11,11 @@
 //! harness can be asked (`session.options`) what its sessions say of their options is theirs
 //! alone; a harness that cannot is still learned from them.
 //!
-//! When the models a harness offers changed, every client is told (`Event::Offers`): changed since
-//! this asking last heard them, not since the daemon learned them, as a spare or another client's
-//! chat may have taught the daemon already while a picker drawn before still shows the old. Only the
-//! daemon's own asking tells: an answer to a client's `session/options` is for its folder, and
-//! telling that would have two clients in two folders ask each other in turn.
+//! When the models a harness offers are others than clients were last told, every client is told
+//! (`Event::Offers`), and every chat of it on a screen has them in its picker (`picker.rs`). That is
+//! looked at as the daemon's own asking is answered and as a person looks, and a spare or a chat may
+//! have taught the daemon meanwhile; never at a client's own `session/options`: its answer is for
+//! its folder, and telling that would have two clients in two folders ask each other in turn.
 
 use localixd_contracts::ids::HarnessId;
 use serde_json::Value;
@@ -42,22 +42,25 @@ fn may_age(pool: &Pool, harness: &HarnessId, starting: bool) -> u64 {
 }
 
 impl Sessions {
-    /// A person looks at every harness: each whose word is old is asked again.
+    /// A person looks at every harness: what the daemon knows already is told, and each whose word
+    /// is old is asked again.
     pub(super) fn looked(&mut self, world: &mut World) {
-        let old: Vec<HarnessId> = (world.pool().entries().iter())
-            .filter(|entry| !self.learning.failed(entry))
+        let all: Vec<HarnessId> = (world.pool().entries().iter())
             .map(|entry| entry.summary.id.clone())
-            .filter(|harness| self.is_old(world, harness, false))
             .collect();
-        self.learning.wanted.extend(old);
+        for harness in all {
+            self.tell_offers(world, &harness);
+            if self.is_old(world, &harness, false) {
+                self.learning.wanted.insert(harness);
+            }
+        }
         self.learn_next(world);
     }
 
     /// A client shows a new chat of `harness`, whose process is starting or cannot be asked in
     /// passing: it was answered with its last word, and is asked again when that is old.
     pub(super) fn drafted(&mut self, world: &mut World, harness: &HarnessId) {
-        let failed = (world.pool().entry(harness)).is_none_or(|entry| self.learning.failed(entry));
-        if !failed && self.is_old(world, harness, true) {
+        if self.is_old(world, harness, true) {
             self.learning.wanted.insert(harness.clone());
             self.learn_next(world);
         }
@@ -65,7 +68,6 @@ impl Sessions {
 
     /// `harness` signed in or out: another account may be offered other models.
     pub(super) fn signed(&mut self, world: &mut World, harness: &HarnessId) {
-        self.learning.forgive(harness);
         self.learning.wanted.insert(harness.clone());
         self.learn_next(world);
     }
@@ -88,19 +90,20 @@ impl Sessions {
         }
     }
 
-    /// Learns what the daemon asked of `harness`, and tells when its models are others now.
-    pub(super) fn learn_telling(
-        &mut self,
-        world: &mut World,
-        harness: &HarnessId,
-        options: Option<&Value>,
-    ) {
-        self.learn(world, harness, options);
+    /// Tells every client, and every chat of `harness` on a screen, when the models known of it are
+    /// others than were last told.
+    pub(super) fn tell_offers(&mut self, world: &mut World, harness: &HarnessId) {
         let known = self.learned.get(harness).map(Vec::as_slice);
         let models = known.and_then(picker::models_of).cloned();
         let before = self.learning.heard.insert(harness.clone(), models.clone());
-        if before.flatten() != models {
-            world.emit(machine::Event::Sessions(Event::Offers(harness.clone())));
+        if before.flatten() == models {
+            return;
+        }
+        world.emit(machine::Event::Sessions(Event::Offers(harness.clone())));
+        for id in self.live.in_harness(harness) {
+            if (self.live.get(&id)).is_some_and(|live| !live.peers.is_empty()) {
+                self.tell_options(world, &id, None);
+            }
         }
     }
 }

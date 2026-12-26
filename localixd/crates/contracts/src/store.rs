@@ -137,7 +137,7 @@ pub struct HarnessFacts {
     /// The version of the harness's command when `options` were learned.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub options_at: Option<String>,
-    /// The build of the harness `options` were learned of (`Launched::build`): the same version
+    /// The build of the harness `options` were learned of: the same version
     /// of an adapter may run another build of its agent, which offers other models.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub options_build: Option<String>,
@@ -150,12 +150,6 @@ pub struct HarnessFacts {
     /// The harness's slash commands, as it last offered them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub commands: Option<HarnessCommands>,
-    /// The launch at which learning its options before a session failed (its trial session
-    /// refused or gave none): it is not started again for this until its version or command
-    /// changes. Kept under its own name: the launches an earlier daemon kept as offering no
-    /// `session/options` (`noOptions`) are tried again by the trial session.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub unlearned: Option<Launched>,
     /// Its plan windows as it last said them, so a client sees them after a restart, with their
     /// age, before the harness says them again (S8: only what its `limits` read).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -170,21 +164,6 @@ pub struct KeptUsage {
     pub windows: Vec<UsageWindow>,
     /// When it last said them, in milliseconds since the Unix epoch.
     pub said_at_ms: u64,
-}
-
-/// A harness as it was launched: its version found, and its command.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Launched {
-    /// The version found of its command, when one was.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub version: Option<String>,
-    /// Its command, as it is run.
-    pub argv: Vec<String>,
-    /// Which files it runs, as the check of the machine stamped them (its own program and the
-    /// ones it is pointed at); another stamp is another build.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub build: Option<String>,
 }
 
 /// A harness's slash commands as it last offered them: per folder, since a project adds commands

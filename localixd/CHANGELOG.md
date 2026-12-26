@@ -30,6 +30,11 @@ Every change a person who runs localixd would notice. The format is
 
 ### Fixed
 
+- An agent's models stayed old for days when it was signed out as localixd asked for them: that it did not
+  answer was kept as if it had none to say. It is asked again as you open the model picker.
+- A chat opened before an agent had new models (a subscription paid, a model released) did not offer them.
+  Every open chat has the agent's models of now, and takes one.
+- An agent that lists one model twice shows it once.
 - An agent that was started again for your next message, in another mode or with another model than it had,
   was shown as it was before. Every device that has the chat open is told now, before the message goes.
 - A chat of an agent that cannot delete its sessions (Localix CLI among them) could not be deleted: the

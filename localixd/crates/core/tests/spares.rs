@@ -225,7 +225,7 @@ fn a_trial_whose_process_a_client_warmed_meanwhile_closes_its_session() {
 }
 
 #[test]
-fn a_trial_that_teaches_nothing_is_not_started_again_this_run_or_the_next() {
+fn a_trial_that_teaches_nothing_is_not_started_again_by_a_check_of_this_run() {
     let mut rig = learning(&["fake", "codex"], false);
     started(&mut rig);
     let fake = rig.take("session/new");
@@ -243,22 +243,9 @@ fn a_trial_that_teaches_nothing_is_not_started_again_this_run_or_the_next() {
     ended(&mut rig, "codex");
     started(&mut rig);
     assert_eq!(rig.spawned.len(), 2, "not tried again at the same version");
-    let kept = rig
-        .facts
-        .values()
-        .filter_map(|facts| facts.unlearned.as_ref());
-    assert_eq!(kept.count(), 2, "kept at its launch in the facts");
+    // That it did not answer says nothing of its models: the next run asks again.
     let mut again = rig.restarted();
     again.core = Core::new(boot(&again, Some(HOME)));
     started(&mut again);
-    assert!(
-        again.spawned.is_empty(),
-        "the next run starts none to learn"
-    );
-    // Another command is another launch: learned again.
-    let mut moved = again.restarted();
-    moved.harnesses[1].launch.as_mut().unwrap().argv = vec!["codex2".into()];
-    moved.core = Core::new(boot(&moved, Some(HOME)));
-    started(&mut moved);
-    assert_eq!(moved.spawned.values().collect::<Vec<_>>(), ["codex"]);
+    assert_eq!(again.spawned.len(), 2);
 }

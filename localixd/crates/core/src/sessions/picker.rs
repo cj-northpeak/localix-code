@@ -1,4 +1,6 @@
-//! The daemon's one model picker: grouped by harness, the session's own with its live options and,
+//! The daemon's one model picker: grouped by harness, the session's own with its live options (its
+//! models those the harness offers now, `now_offered`: a session's own list is of the moment it was
+//! opened) and,
 //! while the session is still empty (`switchable`), every other harness that can run here with the
 //! options it last reported, each value `<harness>/<model>`; choosing one of another harness moves
 //! the session there (`moves.rs`). A client that knows nothing of harnesses draws it as the model
@@ -11,7 +13,7 @@
 //! the gate would let it start a session (`sessions.start` there, in the session's folder), so a
 //! value it is offered is never refused `-32003` (`shown_to`, `shown`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use localixd_contracts::access::{AskTarget, Capability, Decision};
 use localixd_contracts::ids::HarnessId;
@@ -115,11 +117,26 @@ pub(crate) fn harness_meta(pool: &Pool, harness: &HarnessId) -> Value {
     json!({ HARNESS: { "id": harness.as_str(), "name": name_of(pool, harness) } })
 }
 
+/// The models a session of a harness may take: those the harness offers now (`learned`), then any
+/// the session alone lists (its folder's own, the one it runs). Each value once, as ACP's are.
+fn now_offered(learned: Option<&[Value]>, own: &Value) -> Vec<Value> {
+    let known = learned.and_then(model_option).map_or_default(choices);
+    let mut seen = BTreeSet::new();
+    (known.into_iter().chain(choices(own)))
+        .filter(|choice| seen.insert(choice["value"].as_str().map(str::to_owned)))
+        .collect()
+}
+
 /// One harness's group: its models, each valued `<harness>/<model>`, or the harness alone.
-fn group(pool: &Pool, harness: &HarnessId, options: Option<&[Value]>) -> Value {
+fn group(
+    pool: &Pool,
+    harness: &HarnessId,
+    learned: Option<&[Value]>,
+    options: Option<&[Value]>,
+) -> Value {
     let name = name_of(pool, harness);
     let models: Vec<Value> = match options.and_then(model_option) {
-        Some(model) => choices(model)
+        Some(model) => now_offered(learned, model)
             .into_iter()
             .map(|mut option| {
                 let value = model_value(harness, option["value"].as_str());
@@ -145,7 +162,8 @@ pub(crate) fn present(
     switchable: bool,
 ) -> Vec<Value> {
     let model = model_option(options);
-    let mut groups = vec![group(pool, harness, Some(options))];
+    let known = |id: &HarnessId| learned.get(id).map(Vec::as_slice);
+    let mut groups = vec![group(pool, harness, known(harness), Some(options))];
     if switchable {
         let others = pool
             .entries()
@@ -153,7 +171,7 @@ pub(crate) fn present(
             .filter(|entry| entry.launch.is_some() && entry.summary.id != *harness);
         for other in others {
             let id = &other.summary.id;
-            groups.push(group(pool, id, learned.get(id).map(Vec::as_slice)));
+            groups.push(group(pool, id, None, known(id)));
         }
     }
     let current = model.and_then(|model| model["currentValue"].as_str());

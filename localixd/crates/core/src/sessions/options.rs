@@ -3,6 +3,8 @@
 //! option passed on when the session offers it; every other watcher hears the options that result.
 //! A session its harness has not open now (its process gave way to a newer build, or its file was
 //! written outside) is opened there again first, as for a prompt.
+//! A model the harness offers now is passed on though the session's own list, older, lacks it: the
+//! harness takes it or says why not.
 //! A value the picker or a select of the harness does not offer is `-32602` naming the values it
 //! offers now (ACP session config options: the values offered are the values taken).
 
@@ -40,6 +42,7 @@ impl Sessions {
             let error = Error::invalid_params().data(json!({ "reason": reason }));
             return world.answer(from.conn, from.req, Err(error));
         }
+        let mut own_model = false;
         if raw["configId"] == super::picker::PICKER_ID
             && let Some(value) = raw["value"].as_str().map(str::to_owned)
         {
@@ -49,6 +52,7 @@ impl Sessions {
                 Pick::Model(config, model) => {
                     raw["configId"] = config;
                     raw["value"] = model.into();
+                    own_model = true;
                 }
                 Pick::Same => {
                     let options = self.state_for(world, &id, from.conn)["configOptions"].take();
@@ -83,8 +87,12 @@ impl Sessions {
                 .data(json!({ "configId": config, "reason": "no such option" }));
             return world.answer(from.conn, from.req, Err(error));
         };
-        // A select takes the values it offers now, and says them when asked another.
-        if option["type"] == "select" && !super::remade::offered(option, &raw["value"]) {
+        // A select takes the values it offers now, and says them when asked another (a model was
+        // read against the picker).
+        if !own_model
+            && option["type"] == "select"
+            && !super::remade::offered(option, &raw["value"])
+        {
             let data = json!({ "configId": config, "value": raw["value"], "reason": "not a value this option offers", "values": super::remade::values(option) });
             return world.answer(from.conn, from.req, Err(Error::invalid_params().data(data)));
         }

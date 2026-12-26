@@ -505,8 +505,10 @@ answer comes, so a menu already drawn fills in. The agent's own modes and switch
   answers in a moment; not twice within five seconds), one that must be started for it, or has no
   `session.options`, when its last word is ten minutes old; after a sign-in, at once. Models that
   changed (a provider added one, another account signed in) are told to every client as
-  `_ai.localix/harnesses/changed`, which asks `session/options` again. What an open session says
-  of its own options is the list of the moment it was made, and changes nothing here.
+  `_ai.localix/harnesses/changed`, which asks `session/options` again, and a chat of that agent open
+  on a screen is sent its picker with them. What an open session says of its own options is the
+  list of the moment it was opened: its picker has the agent's models of now first, then any the
+  session alone lists, and a model picked there is the agent's to take or to refuse.
 - It is asked in an empty folder of the daemon's, `localixd/learn` in your cache folder
   (`~/Library/Caches` on macOS, `$XDG_CACHE_HOME` or `~/.cache` elsewhere), never in your home:
   an agent may look through its folder as a session starts, and in an empty one it reads nothing
@@ -516,11 +518,11 @@ answer comes, so a menu already drawn fills in. The agent's own modes and switch
   `SessionStart`) for it.
 - A harness that does not advertise `session.options` is asked by a trial session: a
   `session/new` in that empty folder, never listed or shown, closed once answered (or ended with the
-  process learning started). Its answer is the only place such an agent says its models. A trial
-  that fails or names no models is kept in `daemon.db` with the agent's version and command, so it
-  is not started for this again until either changes; its first session still teaches them.
-- One that does not answer within two minutes, fails or does not start is not asked again until
-  its version changes; the log says `harness.learned`, `harness.not_learned` or
+  process learning started). Its answer is the only place such an agent says its models.
+- One that does not answer within two minutes, refuses (it is not signed in) or does not start keeps
+  the models it said before. The daemon's own checks ask it once a run; it is asked again as a
+  person looks at it, by the same ten minutes, and its first session teaches them too. The log says
+  `harness.learned`, `harness.not_learned` or
   `harness.learned_by_trial`.
 - A process started only to learn is stopped as soon as its learning ends
   (`harness.learned_stopped`). One a client warmed meanwhile for a new chat

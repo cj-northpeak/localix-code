@@ -111,9 +111,6 @@ impl Rig {
                 if change.options_said_ms.is_some() {
                     facts.options_said_ms = change.options_said_ms;
                 }
-                if change.unlearned.is_some() {
-                    facts.unlearned = change.unlearned;
-                }
                 if change.commands.is_some() {
                     facts.commands = change.commands;
                 }

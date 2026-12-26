@@ -197,6 +197,34 @@ fn a_harness_only_a_trial_session_can_ask_is_not_asked_at_every_picker() {
     assert!(rig.was_asked("session/new"));
 }
 
+/// As it was on 2026-12-26: the agent was signed out as the daemon asked, and its old list stayed
+/// for days after the person had signed in again, by the agent's own program.
+#[test]
+fn an_agent_that_refused_to_say_its_models_is_asked_again_as_a_person_looks() {
+    let mut rig = learning(&["fake"], false);
+    started(&mut rig);
+    let trial = rig.take("session/new");
+    rig.feed(Input::from_harness(
+        trial.conn,
+        Inbound::Answer {
+            ask: trial.ask,
+            result: Err(Error::auth_required()),
+        },
+    ));
+    ended(&mut rig);
+    let me = rig.client();
+    rig.now = MINUTE;
+    opens(&mut rig, me);
+    assert_eq!(rig.spawned.len(), 1, "asked a minute ago");
+    rig.now = 11 * MINUTE;
+    opens(&mut rig, me);
+    let trial = rig.take("session/new");
+    let mut made = offered(&["new"]);
+    made["sessionId"] = json!("trial");
+    rig.answer(&trial, made);
+    assert_eq!(told(&mut rig, me), [json!(["fake"])]);
+}
+
 #[test]
 fn what_an_older_session_says_does_not_bring_the_old_models_back() {
     let mut rig = known();
@@ -268,63 +296,4 @@ fn an_upgraded_agent_waits_for_the_turn_of_the_old_one() {
         &json!({ "sessionUpdate": "state_update", "state": "idle", "stopReason": "end_turn" }),
     );
     assert_eq!(rig.stops, stops + 1, "the turn ended");
-}
-
-/// A chat stays on the screen as its agent's old process gives way: a model picked in it opens
-/// it in the new process first, as a prompt would, and is set there.
-#[test]
-fn a_model_picked_in_a_chat_whose_process_gave_way_opens_it_again_and_is_set() {
-    let mut rig = known();
-    let me = rig.client();
-    drafted(&mut rig, me, &["old"]);
-    let session = chat(&mut rig, me);
-    upgraded(&mut rig, "2");
-    ended(&mut rig);
-    let learned = rig.take("session/options");
-    rig.answer(&learned, offered(&["new", "old"]));
-    let set = json!({ "sessionId": session, "configId": "model", "type": "id",
-        "value": "fake/new" });
-    let set = rig.request(me, "session/set_config_option", set);
-    assert!(
-        !rig.was_asked("session/set_config_option"),
-        "not before the session is open there"
-    );
-    let resumed = rig.take("session/resume");
-    assert_eq!(resumed.params["sessionId"], "spare");
-    rig.answer(&resumed, offered(&["new", "old"]));
-    let asked = rig.take("session/set_config_option");
-    assert_eq!(asked.params["value"], "new");
-    rig.answer(&asked, offered(&["new", "old"]));
-    assert!(Rig::answer_to(&rig.drain(me), set).is_ok());
-}
-
-/// The session cannot be opened in the new process: the pick is answered with why, not left.
-#[test]
-fn a_model_picked_in_a_chat_that_does_not_open_again_is_answered() {
-    let mut rig = known();
-    let me = rig.client();
-    drafted(&mut rig, me, &["old"]);
-    let session = chat(&mut rig, me);
-    let prompt = json!({ "sessionId": session, "prompt": [] });
-    let _turn = rig.request(me, "session/prompt", prompt);
-    let turn = rig.take("session/prompt");
-    rig.answer(&turn, json!({ "messageId": "m" }));
-    rig.update(
-        "spare",
-        &json!({ "sessionUpdate": "state_update", "state": "idle", "stopReason": "end_turn" }),
-    );
-    upgraded(&mut rig, "2");
-    ended(&mut rig);
-    let set = json!({ "sessionId": session, "configId": "model", "type": "id", "value": "old" });
-    let set = rig.request(me, "session/set_config_option", set);
-    let resumed = rig.take("session/resume");
-    rig.feed(Input::from_harness(
-        resumed.conn,
-        Inbound::Answer {
-            ask: resumed.ask,
-            result: Err(Error::internal_error()),
-        },
-    ));
-    assert!(Rig::answer_to(&rig.drain(me), set).is_err());
-    assert!(!rig.was_asked("session/set_config_option"));
 }

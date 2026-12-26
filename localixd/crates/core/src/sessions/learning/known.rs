@@ -3,7 +3,6 @@
 
 use localixd_contracts::ext::harnesses::HarnessStateKind;
 use localixd_contracts::ids::HarnessId;
-use localixd_contracts::store::Launched;
 
 use super::Learning;
 use crate::harnesses::{HarnessEntry, Pool};
@@ -31,40 +30,10 @@ impl Built {
     }
 }
 
-/// `entry` as it is launched now.
-pub(super) fn launched(entry: &HarnessEntry) -> Launched {
-    Launched {
-        version: entry.checked.found.clone(),
-        argv: (entry.launch.as_ref()).map_or_else(Vec::new, |launch| launch.argv.clone()),
-        build: entry.checked.build.clone(),
-    }
-}
-
 impl Learning {
-    /// Whether `entry` needs no learning: its options known for what it is now, or its trial
-    /// failed at its command and build now.
+    /// Whether `entry`'s options are known for what it is now.
     fn known(&self, entry: &HarnessEntry) -> bool {
-        let now = Built::of(entry);
-        let learned = (self.at.get(&entry.summary.id)).is_some_and(|at| at.is(&now));
-        learned || self.failed(entry)
-    }
-
-    /// Whether `entry`'s trial taught nothing at its launch now.
-    pub(in crate::sessions) fn failed(&self, entry: &HarnessEntry) -> bool {
-        let now = launched(entry);
-        (self.unlearned.get(&entry.summary.id)).is_some_and(|kept| {
-            let was = Built {
-                version: kept.version.clone(),
-                build: kept.build.clone(),
-            };
-            kept.argv == now.argv && was.is(&Built::of(entry))
-        })
-    }
-
-    /// What `harness` was found not to say may be said now (it signed in): it is asked again.
-    pub(in crate::sessions) fn forgive(&mut self, harness: &HarnessId) {
-        self.unlearned.remove(harness);
-        self.tried.remove(harness);
+        (self.at.get(&entry.summary.id)).is_some_and(|at| at.is(&Built::of(entry)))
     }
 
     /// The next harness to learn: one that can run here and is not asked now; first those wanted
