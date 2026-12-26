@@ -150,13 +150,13 @@ final class Paste {
     }
 
     /// Looks again and again for so long.
-    static func until(within: Duration = taking, _ done: @MainActor () -> Bool) async -> Bool {
+    static func until(within: Duration = taking, _ done: @MainActor () async -> Bool) async -> Bool {
         let end = ContinuousClock.now + within
         while .now < end, !Task.isCancelled {
-            if done() { return true }
+            if await done() { return true }
             try? await Task.sleep(for: step)
         }
-        return done()
+        return await done()
     }
 
     /// The caret goes behind what is selected in an app that tells nothing of its fields; before it, where the letters run

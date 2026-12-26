@@ -40,10 +40,11 @@ struct Putting {
     func after(_ text: String) async throws(Untaken) {
         switch source {
         case let .field(field, part):
-            try stands(part, in: field)
+            try await caret(in: field)
+            try await stands(part, in: field)
             let end = NSRange(location: NSMaxRange(part.range), length: 0)
             try await caret(at: end, of: field)
-            try stands(part, in: field)
+            try await stands(part, in: field)
             let whole = NSRange(location: part.range.location, length: part.range.length + text.utf16.count)
             try await paste(text, in: field) { $0.holds(part.text + text, at: whole) }
         case let .copied(read):
@@ -62,7 +63,7 @@ struct Putting {
         // The app may show another conversation by now, in the same field.
         guard same() else { throw .another }
         if let field {
-            guard field.focused else { throw .elsewhere }
+            try await caret(in: field)
         } else if await clipboard.copied() != nil {
             // An app that tells of no field is asked for what is selected as a person would.
             throw .selected
@@ -70,10 +71,16 @@ struct Putting {
         try await paste(text, in: field) { $0.text.plain.contains(text.plain) }
     }
 
-    private func stands(_ part: Field.Part, in field: any Typed) throws(Untaken) {
+    private func stands(_ part: Field.Part, in field: any Typed) async throws(Untaken) {
         // The keys go to the field with the caret, whichever is looked at.
-        guard field.focused else { throw .elsewhere }
+        guard await field.focused() else { throw .elsewhere }
         guard field.holds(part.text, at: part.range) else { throw .moved }
+    }
+
+    /// The field has the caret, now or a moment later: a page gets it back only after its window has the keys, and that is
+    /// how it is with our own each time, as the card over it goes.
+    private func caret(in field: any Typed) async throws(Untaken) {
+        guard await Paste.until({ await field.focused() }) else { throw .elsewhere }
     }
 
     /// Brings the caret there, out of anything that is selected.
@@ -93,7 +100,8 @@ struct Putting {
         guard let whole = Change(from: part.text, to: text) else { return }
         let even = field.even(whole.range.moved(by: part.range.location))
         let changes = even ? [whole] : Change.each(from: part.text, to: text)
-        try stands(part, in: field)
+        try await caret(in: field)
+        try await stands(part, in: field)
         var caret = field.selected.map(NSMaxRange)
         // From the last to the first: what stands before a change keeps its place.
         for change in changes.reversed() {

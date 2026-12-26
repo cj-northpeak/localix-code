@@ -10,7 +10,8 @@ private final class App: Typed {
     let board: NSPasteboard
     var all: String
     var range: NSRange
-    var focused = true
+    var caret = true
+    func focused() async -> Bool { caret }
     var place: CGRect? { nil }
     /// Its letters all look alike.
     var plain = true
@@ -109,9 +110,30 @@ struct PutTests {
 
     @Test(arguments: [false, true]) func nothingIsPutIntoAFieldWithoutTheCaret(after: Bool) async {
         let app = App("helo", selected: at(4))
-        app.focused = false
+        app.caret = false
         #expect(await app.put("hello", whole(app), after: after) == .elsewhere)
         #expect(app.pastes == 0)
+    }
+
+    /// A page has its caret back a moment after its window has the keys: ours, as the card over it goes.
+    @Test(arguments: [false, true]) func aFieldWithTheCaretAMomentLaterIsWaitedFor(after: Bool) async {
+        let app = App("helo", selected: at(4))
+        app.caret = false
+        let source = whole(app)
+        Task {
+            try? await Task.sleep(for: .milliseconds(120))
+            app.caret = true
+        }
+        #expect(await app.put(after ? " there" : "hello", source, after: after) == nil)
+        #expect(app.all == (after ? "helo there" : "hello"))
+        let empty = App("", selected: at(0))
+        empty.caret = false
+        Task {
+            try? await Task.sleep(for: .milliseconds(120))
+            empty.caret = true
+        }
+        #expect(await empty.put("Sure", .blank(empty)) == nil)
+        #expect(empty.all == "Sure")
     }
 
     @Test func nothingIsPutOverASelectionThatStays() async {
@@ -162,6 +184,14 @@ struct PutTests {
         let front = Front(clipboard: app.clipboard)
         let why = await withCheckedContinuation { told in front.put("hello", after: false) { told.resume(returning: $0) } }
         #expect(why == .moved && app.there == "hello" && front.here == nil)
+    }
+
+    /// A page ends its field with a line of its own making: where the text is replaced whole, that cannot be selected.
+    @Test func whatIsPutRightEndsWithItsLastWord() {
+        #expect(Field.worded(at(0, 6), in: "hello\n") == at(0, 5))
+        #expect(Field.worded(at(0, 9), in: "one\ntwo\n\n") == at(0, 7))
+        #expect(Field.worded(at(2, 3), in: "hello") == at(2, 3))
+        #expect(Field.worded(at(0, 2), in: "\n\n") == at(0, 0))
     }
 
     @Test func thereIsNoPictureOfWhatWasNotRead() async {

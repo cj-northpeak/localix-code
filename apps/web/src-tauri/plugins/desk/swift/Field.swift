@@ -62,8 +62,21 @@ struct Field: Typed {
     let element: AXUIElement
     let app: NSRunningApplication
 
-    /// The person's caret is in this field, and not in another of the app.
-    var focused: Bool { (try? Field(of: app)).map { CFEqual($0.element, element) } ?? false }
+    /// What is asked off the main thread. The system's own names for an app and its field: they never change, and any thread
+    /// may ask by them.
+    private struct Asked: @unchecked Sendable {
+        let app, field: AXUIElement
+    }
+
+    /// The person's caret is in this field, and not in another of the app. Not asked on the main thread: where the app is
+    /// this very one, whose page is just getting its caret back, the answer needs that thread, and each question would
+    /// hold it until it is given up.
+    func focused() async -> Bool {
+        let asked = Asked(app: AXUIElementCreateApplication(app.processIdentifier), field: element)
+        return await Task.detached {
+            Self.element(Self.value(asked.app, kAXFocusedUIElementAttribute)).map { CFEqual($0, asked.field) } ?? false
+        }.value
+    }
 
     /// The field the person types in now.
     init(of app: NSRunningApplication) throws(Refusal) {
@@ -118,18 +131,28 @@ struct Field: Typed {
     func part() throws(Refusal) -> Part {
         let (all, selected) = (text as NSString, selected)
         if blank { throw .empty }
-        let range: NSRange = if let selected, selected.length > 0 {
+        let whole: NSRange = if let selected, selected.length > 0 {
             selected
         } else if all.length <= Self.most {
             NSRange(location: 0, length: all.length)
         } else {
             all.paragraphRange(for: NSRange(location: min(selected?.location ?? 0, all.length), length: 0))
         }
-        guard range.length <= Self.most else { throw .long }
-        guard NSMaxRange(range) <= all.length else { throw .none }
+        guard whole.length <= Self.most else { throw .long }
+        guard NSMaxRange(whole) <= all.length else { throw .none }
+        let range = Self.worded(whole, in: all)
         let part = all.substring(with: range)
         guard part.contains(where: \.isLetter) else { throw .none }
         return Part(text: part, range: range)
+    }
+
+    /// `range` without the ends of lines it ends with. A page tells of one after the last line that nobody typed, and it
+    /// cannot be selected.
+    static func worded(_ range: NSRange, in text: NSString) -> NSRange {
+        var length = range.length
+        while length > 0, let last = Unicode.Scalar(text.character(at: range.location + length - 1)),
+              CharacterSet.newlines.contains(last) { length -= 1 }
+        return NSRange(location: range.location, length: length)
     }
 
     /// The letters of `range` all look alike, or the app has no word for how they look.
@@ -179,12 +202,12 @@ struct Field: Typed {
         return (error == .success ? out : nil, error)
     }
 
-    private static func value(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+    private nonisolated static func value(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
         var out: CFTypeRef?
         return AXUIElementCopyAttributeValue(element, name as CFString, &out) == .success ? out : nil
     }
 
-    private static func element(_ value: CFTypeRef?) -> AXUIElement? {
+    private nonisolated static func element(_ value: CFTypeRef?) -> AXUIElement? {
         guard let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
         return (value as! AXUIElement)
     }

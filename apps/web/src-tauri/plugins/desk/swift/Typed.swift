@@ -13,7 +13,7 @@ protocol Typed {
     /// Nothing is typed in it.
     var blank: Bool { get }
     /// The person's caret is in this field, and not in another of the app.
-    var focused: Bool { get }
+    func focused() async -> Bool
     /// Where the field stands, from the top left of the main screen.
     var place: CGRect? { get }
     /// The letters of a range all look alike, or the app has no word for how they look.
