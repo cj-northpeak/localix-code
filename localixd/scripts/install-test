@@ -79,8 +79,18 @@ release() {
   cp "$script" "$mirror/install.sh"
 }
 
+# The desktop's own commands, first on every PATH here: the address goes into $HOME/opened, never
+# to the browser of the person who runs this (2026-12-26: ten tabs a run).
+desk="$work/desk"
+mkdir -p "$desk"
+# The stand-in's own $1 and $HOME, kept literal on purpose.
+# shellcheck disable=SC2016
+printf '#!/bin/sh\necho "$1" >>"$HOME/opened"\n' >"$desk/open"
+chmod +x "$desk/open"
+cp "$desk/open" "$desk/xdg-open"
+
 # install <mirror> <home> [VAR=value...] [-- args...]: install.sh with an empty environment but
-# HOME, the system's PATH and the mirror; its stderr in $home.err, its status in $status.
+# HOME, the system's PATH (after `desk`) and the mirror; its stderr in $home.err, its status in $status.
 install() {
   mirror=$1 home=$2
   shift 2
@@ -90,7 +100,7 @@ install() {
   status=0
   # The extra variables are words of the form NAME=value with no spaces: split on purpose.
   # shellcheck disable=SC2086
-  (cd "$home" && env -i HOME="$home" PATH=/usr/bin:/bin \
+  (cd "$home" && env -i HOME="$home" PATH="$desk:/usr/bin:/bin" \
     LOCALIXD_RELEASE_URL="file://$mirror/localixd" $vars sh "$script" "$@") \
     >"$home.out" 2>"$home.err" || status=$?
 }
@@ -123,6 +133,7 @@ check [ "$status" = 0 ] &&
   check [ "$(readlink "$home/.local/bin/localixd")" = "$home/.localixd/bin/localixd-1.2.3" ] &&
   check grep -qF "localixd serve is running in the background" "$home.err" &&
   check grep -qF "Signing this computer in to your Localix Account" "$home.err" &&
+  { [ "$(uname -s)" != Darwin ] || check [ "$(cat "$home/opened")" = "https://id.localix.ai/oauth/authorize?x=1" ]; } &&
   check grep -qF "Remote access is off: localixd remote on" "$home.err" &&
   check not_said "approve" "$home.err" && done_case
 
