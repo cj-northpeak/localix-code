@@ -49,15 +49,20 @@ pub(super) fn address(name: &str, carry: &str) -> String {
     }
 }
 
+/// The app's windows a person has; the card over other apps (`crate::anywhere`) is none of them.
+pub(super) fn all(app: &AppHandle) -> impl Iterator<Item = WebviewWindow> + use<> {
+    let windows = app.webview_windows().into_values();
+    windows.filter(|window| window.label() != crate::anywhere::CARD)
+}
+
 /// The window in front, if one of the app's is.
 pub(super) fn in_front(app: &AppHandle) -> Option<WebviewWindow> {
-    (app.webview_windows().into_values()).find(|window| window.is_focused().unwrap_or(false))
+    all(app).find(|window| window.is_focused().unwrap_or(false))
 }
 
 /// The app's first window, else any it has.
 pub(super) fn first(app: &AppHandle) -> Option<WebviewWindow> {
-    app.get_webview_window("main")
-        .or_else(|| app.webview_windows().into_values().next())
+    app.get_webview_window("main").or_else(|| all(app).next())
 }
 
 /// Where a new window opens: a step from the one in front, where one is.

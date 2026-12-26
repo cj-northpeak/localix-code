@@ -3,7 +3,7 @@
  * the machine in use (Enter sends, thoughts, what is open as context, a finished command's notice,
  * the starred models, how a commit message is written) and, where the host serves its window to
  * its chats' agents, whether they may work it and, only while they may, the person's own Chrome
- * too (both this device's).
+ * too (both this device's); and the text of other apps, where the host has a way there.
  */
 import type { ViewState } from '@localix-code/contracts'
 import { SettingsSection } from '@localix-code/ui-kit'
@@ -12,6 +12,7 @@ import { setPreference, usePreferences } from '../lib/preferences.ts'
 import { useSlots } from '../slots.tsx'
 import { ChatSettings, CommitRules } from './chat-settings.tsx'
 import { SwitchRow } from './daemon-rows.tsx'
+import { OtherApps } from './settings-other-apps.tsx'
 import { BrowserAlertsSetting, FinishedCommands, NotificationsSetting } from './settings-look.tsx'
 import { StarredModels } from './starred-models.tsx'
 
@@ -44,6 +45,7 @@ export function GeneralSection({ state }: { readonly state: ViewState }) {
           ) : null}
         </SettingsSection>
       ) : null}
+      <OtherApps />
       <StarredModels state={state} />
       <CommitRules text={state.settings.commitInstructions} />
     </>

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- On the Mac, Localix Code can work on the text in any other app. Press ⌃⌥F where you type: mistakes
+  are marked and put right, and Tab translates the text or goes on with it. Where nothing is typed you
+  get three replies to choose from. ⌃⌥T translates at once. The answers come from the model of the chat
+  you have open and know the project you have open. It is off until you turn it on in Settings ›
+  General › Other Apps.
 - Localix Code for Chrome is in the Chrome Web Store, and Chrome keeps it up to date.
 - A localixd too old for the app is told in plain words, with the command that updates it where the app
   cannot do it itself. It named two protocol numbers.

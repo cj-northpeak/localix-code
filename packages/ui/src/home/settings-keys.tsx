@@ -5,7 +5,7 @@
  * browser's (`workspace/shortcuts.ts`).
  */
 import { SettingsSection } from '@localix-code/ui-kit'
-import { Fragment, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 
 import { Button } from '../controls/button.tsx'
 import { hostKeys } from '../workspace/anywhere.ts'
@@ -15,6 +15,7 @@ import { keyLabel } from '../workspace/keys.ts'
 import type { Bindings } from '../workspace/shortcuts.ts'
 import { clashes, resetKeys, useShortcuts } from '../workspace/shortcuts.ts'
 import { useRecorder } from './key-recorder.ts'
+import { keysFound, keysToFind } from './settings-at.ts'
 import { keyFound } from './key-search.ts'
 import { KeyAsk, KeyRow } from './settings-key-row.tsx'
 import { SearchField } from '../controls/fields.tsx'
@@ -96,7 +97,9 @@ const sharing = (key: WorkspaceKey, bound: Bindings, mac: boolean) => {
 }
 
 export function KeysSection() {
-  const [query, setQuery] = useState('')
+  // A setting with shortcuts of its own leads to them here (`askKeys`).
+  const [query, setQuery] = useState(keysToFind)
+  useEffect(keysFound, [])
   const mac = onMac()
   const { bound, changed } = useShortcuts()
   const recorder = useRecorder(bound, mac)

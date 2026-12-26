@@ -159,7 +159,7 @@ pub(super) fn keep(app: &AppHandle, windows: &[WebviewWindow]) {
 
 /// Every window's frame kept, as the app ends.
 pub(super) fn keep_all(app: &AppHandle) {
-    let windows: Vec<WebviewWindow> = app.webview_windows().into_values().collect();
+    let windows: Vec<WebviewWindow> = super::windows::all(app).collect();
     keep(app, &windows);
 }
 

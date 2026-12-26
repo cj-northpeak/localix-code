@@ -45,6 +45,7 @@
 | **A session per task** | Each task gets its own chat beside its terminals, files, diffs and board cards. Run several at once; pending questions and active work surface in one place. |
 | **Every device** | Start on the Mac, continue from a browser or your phone. Turn on Remote Access once and your signed-in devices reach your machines over end-to-end encryption. |
 | **Emulators in a tab** | An iPhone simulator, an Android emulator or a virtual machine that [twin](https://localix.ai/twin) runs on your computer opens beside the chat: its screen is live, you click and type in it, and your agent checks its work there. |
+| **In any app on the Mac** | Press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>F</kbd> where you type and your agent corrects the text, translates it, continues it or suggests a reply, knowing the project you have open. Off until you turn it on in Settings › General. |
 | **All your computers** | Add each computer that runs your agents and switch between them in one window. Each keeps its own projects, sessions and terminals. |
 | **Free and open** | MIT-licensed, from a small lab without investors. |
 

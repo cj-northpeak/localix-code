@@ -9,6 +9,8 @@
  */
 import { useSyncExternalStore } from 'react'
 
+import { isLanguage } from '../write/language.ts'
+
 export const THEMES = ['system', 'light', 'dark'] as const
 type Theme = (typeof THEMES)[number]
 
@@ -72,6 +74,11 @@ export interface Preferences {
    * localixd), offered as `browser: "chrome"`; off until chosen, and never without `agentAccess`.
    */
   readonly agentChrome: boolean
+  /** Whether this device's shortcuts put right, translate and go on with the text of any other app
+   *  (`write/write-on.ts`), where a host has a way there; off until chosen. */
+  readonly writeAnywhere: boolean
+  /** The language, by its tag, a text of another app is translated into: the one chosen last. */
+  readonly translateInto: string
 }
 
 export const DEFAULTS: Preferences = {
@@ -85,6 +92,8 @@ export const DEFAULTS: Preferences = {
   haptics: true,
   agentAccess: true,
   agentChrome: false,
+  writeAnywhere: false,
+  translateInto: 'en',
 }
 
 const KEPT = 'lx-preferences'
@@ -170,6 +179,10 @@ function decodePreferences(raw: string | null): Preferences {
       typeof kept['agentAccess'] === 'boolean' ? kept['agentAccess'] : DEFAULTS.agentAccess,
     agentChrome:
       typeof kept['agentChrome'] === 'boolean' ? kept['agentChrome'] : DEFAULTS.agentChrome,
+    writeAnywhere: kept['writeAnywhere'] === true,
+    translateInto: isLanguage(kept['translateInto'])
+      ? kept['translateInto']
+      : DEFAULTS.translateInto,
   }
 }
 

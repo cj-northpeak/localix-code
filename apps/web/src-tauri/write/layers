@@ -1,0 +1,8 @@
+# The modules of the crate, a layer a line. Each may know only those that stand before it, in its own line too, so
+# there is no cycle. `tests/layers.rs` reads this table.
+#   pure    values in, values out: no file, clock, process, thread or task
+#   daemon  localixd, the sessions there and the tasks that hold them
+#   edge    a question taken apart, and what a shell calls
+pure:   limits diff contract place words
+daemon: task daemon live talks
+edge:   answer write

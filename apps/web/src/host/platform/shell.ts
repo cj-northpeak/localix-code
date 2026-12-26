@@ -24,6 +24,7 @@ export const SHELL_CAPABILITIES = [
   'shared',
   'recents',
   'anywhere-key',
+  'write',
   'on-disk',
   'updates',
   'windows',

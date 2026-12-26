@@ -5,7 +5,7 @@
  * again on resume, the app's own updates by the shell's commands, web pages inside the window.
  */
 import { consoleLog } from '@localix-code/runtime'
-import type { NoticeTeller, OnDisk } from '@localix-code/ui'
+import type { AnywhereKeyId, NoticeTeller, OnDisk, WriteCardPort } from '@localix-code/ui'
 import { askAboutLink, eventFired, openInside } from '@localix-code/ui'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
@@ -35,6 +35,7 @@ import { watchResume } from './tauri-ground.ts'
 import { playTouch } from './tauri-haptics.ts'
 import { windowKeys, windowLight } from './window-bridge.ts'
 import { followTitle, openAppWindow } from './tauri-windows.ts'
+import { tauriWrite } from './tauri-write.ts'
 import { readText } from '@tauri-apps/plugin-clipboard-manager'
 
 const warn = (text: string) => consoleLog.warn(text)
@@ -58,10 +59,11 @@ const lookWindow = (light: boolean, follows: boolean): void =>
     warn(`the window's look: ${String(error)}`),
   )
 
-/** The chord that works in any app, taken from the system by the shell (macOS's `anywhere`). */
-const anywhereKey = (keys: string | null): Promise<unknown> =>
-  invoke('anywhere', { keys }).catch((error: unknown) => {
-    warn(`the key of any app: ${String(error)}`)
+/** The chord of a key that works in any app, taken from the system by the shell (macOS's
+ *  `anywhere`), or given back. */
+const anywhereKey = (id: AnywhereKeyId, keys: string | null): Promise<unknown> =>
+  invoke('anywhere', { id, keys }).catch((error: unknown) => {
+    warn(`the key of any app ${id}: ${String(error)}`)
     throw error
   })
 
@@ -100,6 +102,10 @@ const shellCalls = (prefix: string): ShellCalls => ({
   invoke: (command, args) => invoke(`${prefix}${command}`, args),
   listen: async (event, heard) => listen(event, ({ payload }) => heard(payload)),
 })
+
+/** What the page of the card over other apps has of the shell, and all it has: that window is no
+ *  window of the app's, and starts nothing else (`app/card.tsx`). */
+export const shellCard = (): WriteCardPort => tauriWrite(shellCalls(''), warn).card
 
 /** The in-app browser over the shell's commands; this window hears its own pages' events. */
 const shellPages = (cuts: boolean) =>
@@ -199,6 +205,7 @@ export function tauriPlatform(capabilities: ReadonlySet<ShellCapability>): Platf
     keeper: has('keeper') ? tauriKeeper : null,
     menuBar: has('menu-bar') ? (keeper) => followMenuBar(keeper, warn) : null,
     anywhereKey: given('anywhere-key', anywhereKey),
+    write: given('write', tauriWrite(shellCalls(''), warn)),
     computerFiles: given('computer-files', tauriComputerFiles),
     returns: given('returns', tauriReturns),
     kept: given('kept', tauriKept),

@@ -7,8 +7,8 @@
 //! one keeper the app holds (`keeper.rs`); the app's menu bar made from the page's shortcut table
 //! (`menu.rs`); files dropped from the Finder given to the page with their real places
 //! (`drop.rs`); what waits for the person told as the system's notices and the Dock's count
-//! (`notices.rs`); the last chats in the menu of the app's icon in the Dock (`dock.rs`); the one
-//! shortcut that works in any app (`anywhere.rs`); the app's own updates from the product's one channel, made ready as the
+//! (`notices.rs`); the last chats in the menu of the app's icon in the Dock (`dock.rs`); the
+//! shortcuts that work in any app (`chords.rs`), and the card that writes there (`over.rs`); the app's own updates from the product's one channel, made ready as the
 //! person works and finished by a restart (`update.rs`); several windows, a tab torn out into its
 //! own (`windows.rs`), each kept where it was left between launches (`placement.rs`); Minimize
 //! putting a window out of sight still drawing, the app's icon bringing it back, and Quit
@@ -19,7 +19,7 @@
 //! Localix Account comes back from it by the app's scheme (`ai.localix.code:`, RFC 8252's
 //! private-use scheme, `tauri.macos.conf.json`), as on the phone.
 
-mod anywhere;
+mod chords;
 mod dock;
 mod downloads;
 mod drop;
@@ -32,6 +32,7 @@ mod menu_symbols;
 mod notice_answers;
 mod notices;
 mod open;
+mod over;
 mod pages;
 mod pick;
 mod placement;
@@ -47,6 +48,7 @@ use std::sync::Arc;
 use tauri::{AppHandle, Builder, Emitter as _, Manager, RunEvent, Wry};
 
 use super::Platform;
+use crate::anywhere::{self, Anywhere};
 use crate::loopback;
 
 /// The app on macOS.
@@ -59,7 +61,9 @@ impl Platform for Macos {
         builder
             .plugin(told::plugin())
             .plugin(tauri_plugin_deep_link::init())
-            .plugin(anywhere::plugin())
+            .plugin(chords::plugin())
+            .manage(chords::Taken::default())
+            .manage(Anywhere::of(over::SYSTEM))
             .manage(machine::Lines::default())
             .manage(drop::Dropped::default())
             .manage(downloads::MacDownloads::default())
@@ -118,7 +122,18 @@ impl Platform for Macos {
                 keeper::commands::keeper_reveal,
                 menu::menu,
                 dock::recents,
-                anywhere::anywhere,
+                chords::anywhere,
+                anywhere::write_on,
+                anywhere::write_there,
+                anywhere::write_allow,
+                anywhere::write_now,
+                anywhere::write_ask,
+                anywhere::write_change,
+                anywhere::write_stop,
+                anywhere::write_leave,
+                anywhere::write_size,
+                anywhere::write_put,
+                anywhere::write_chat,
                 menu_off::menu_off,
                 notices::notices,
                 drop::dropped,
@@ -187,6 +202,13 @@ impl Platform for Macos {
             })
     }
 
+    fn in_front(app: &AppHandle) -> Option<String> {
+        presence::reopened(app);
+        let window = windows::in_front(app).or_else(|| windows::first(app))?;
+        window.set_focus().ok()?;
+        Some(window.label().to_owned())
+    }
+
     fn ran(app: &AppHandle, event: &RunEvent) {
         match event {
             // The app's icon pressed: the windows put away come back, others in sight or not.
@@ -211,6 +233,7 @@ impl Platform for Macos {
         "notices",
         "recents",
         "anywhere-key",
+        "write",
         "on-disk",
         "updates",
         "windows",

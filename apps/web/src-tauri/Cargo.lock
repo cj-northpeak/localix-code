@@ -1145,6 +1145,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "flowapi"
+version = "0.6.0"
+source = "git+https://github.com/localixai/flowapi?tag=v0.6.0#7ab80b70d5ba653a5dbceae299246595d6672fbb"
+
+[[package]]
+name = "flowapi-rpc"
+version = "0.6.0"
+source = "git+https://github.com/localixai/flowapi?tag=v0.6.0#7ab80b70d5ba653a5dbceae299246595d6672fbb"
+dependencies = [
+ "flowapi",
+]
+
+[[package]]
+name = "flowapi-rpc-rust"
+version = "0.6.0"
+source = "git+https://github.com/localixai/flowapi?tag=v0.6.0#7ab80b70d5ba653a5dbceae299246595d6672fbb"
+dependencies = [
+ "flowapi",
+ "flowapi-rpc",
+ "flowapi-rust",
+]
+
+[[package]]
+name = "flowapi-rust"
+version = "0.6.0"
+source = "git+https://github.com/localixai/flowapi?tag=v0.6.0#7ab80b70d5ba653a5dbceae299246595d6672fbb"
+dependencies = [
+ "flowapi",
+]
+
+[[package]]
 name = "fnv"
 version = "1.0.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2178,7 +2209,9 @@ dependencies = [
  "base64 0.23.1",
  "block2",
  "localix-code-update",
+ "localix-desk",
  "localix-macos",
+ "localix-write",
  "localixd-sdk",
  "objc2",
  "objc2-app-kit",
@@ -2198,6 +2231,7 @@ dependencies = [
  "tauri-plugin-localix-phone",
  "tauri-plugin-localix-servers",
  "tauri-plugin-opener",
+ "tokio",
  "url",
 ]
 
@@ -2211,6 +2245,14 @@ dependencies = [
  "serde_json",
  "sha2 0.11.3",
  "ureq",
+]
+
+[[package]]
+name = "localix-desk"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -2229,8 +2271,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "localix-write"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "localixd-sdk",
+ "serde",
+ "serde_json",
+ "tokio",
+ "unicode-normalization",
+]
+
+[[package]]
 name = "localixd-sdk"
 version = "0.21.0"
+dependencies = [
+ "flowapi",
+ "flowapi-rpc",
+ "flowapi-rpc-rust",
+ "serde",
+ "serde_json",
+ "tokio",
+]
 
 [[package]]
 name = "lock_api"
@@ -4171,6 +4233,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "tinyvec"
+version = "1.13.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
+
+[[package]]
 name = "tokio"
 version = "1.54.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4180,8 +4248,21 @@ dependencies = [
  "libc",
  "mio",
  "pin-project-lite",
+ "signal-hook-registry",
  "socket2",
+ "tokio-macros",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "tokio-macros"
+version = "2.7.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "78773a2a397f451582ce068015985c33193cf6dea8b74d2a639fe457b2f07b0e"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -4387,6 +4468,15 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+
+[[package]]
+name = "unicode-normalization"
+version = "0.1.26"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "75cd3fb03d5288b3ba9a1ee103ac7e9cbb59f0b03d64f8ddfcc04dd42758a85d"
+dependencies = [
+ "tinyvec",
+]
 
 [[package]]
 name = "unicode-segmentation"

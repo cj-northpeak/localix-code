@@ -6,7 +6,14 @@ import type { Intent } from '@localix-code/contracts'
 import type { PageClient } from '@localix-code/runtime'
 import { consoleLog } from '@localix-code/runtime'
 import type { PageStore } from '@localix-code/ui'
-import { followEvents, followRecents, goTo, routeNow } from '@localix-code/ui'
+import {
+  followEvents,
+  followOpenNow,
+  followRecents,
+  goTo,
+  routeNow,
+  takeShared,
+} from '@localix-code/ui'
 import { useEffect, useRef, useState } from 'react'
 
 import { followAppLinks } from '../src/host/app-links.ts'
@@ -68,6 +75,8 @@ export function useWindowSubscriptions(
   platform: Platform,
   machine: ThisMachine | null,
   store: PageStore | null,
+  /** The window is on this computer, whose folders and models the shell knows. */
+  here: boolean,
 ): void {
   const linksFollowed = useRef(false)
   useEffect(() => {
@@ -78,6 +87,19 @@ export function useWindowSubscriptions(
     if (platform.recents === null || store === null) return undefined
     return followRecents(store, platform.recents)
   }, [platform.recents, store])
+  // The text of other apps: what is open here is what its answers come from, and one the person
+  // goes on with in a chat stands in a new one's field, not sent.
+  useEffect(() => {
+    const { write } = platform
+    if (write === null || store === null) return undefined
+    const stops = [
+      followOpenNow(store, here, write.now),
+      write.chats((text) => takeShared(store, { subject: null, text, files: [], missed: [] })),
+    ]
+    return () => {
+      for (const stop of stops) stop()
+    }
+  }, [platform, store, here])
   useEffect(() => {
     if (linksFollowed.current || machine === null || platform.returns === null) return
     if (windowOf(location.search) !== null) return

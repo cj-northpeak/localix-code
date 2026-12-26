@@ -19,7 +19,7 @@ use tauri::{AppHandle, CloseRequestApi, Emitter as _, Manager, Url, WebviewWindo
 
 use super::keeper::held;
 use super::placement;
-use super::windows::{first, in_front};
+use super::windows::{self, first, in_front};
 
 /// The shortcut table's Minimize.
 pub(super) const COLLAPSE: &str = "collapse";
@@ -79,15 +79,14 @@ fn collapse(app: &AppHandle) {
 /// The window named `label` asked to close: the app's last one is put away instead, and a window
 /// with others beside it closes.
 pub(super) fn closing(app: &AppHandle, label: &str, api: &CloseRequestApi) {
-    let windows = app.webview_windows();
-    if windows.len() > 1 {
-        return;
-    }
-    let Some(window) = windows.get(label) else {
+    let mut windows = windows::all(app);
+    let (Some(window), None) = (windows.next(), windows.next()) else {
         return;
     };
-    api.prevent_close();
-    put_away(app, window);
+    if window.label() == label {
+        api.prevent_close();
+        put_away(app, &window);
+    }
 }
 
 /// `window` out of sight, its place kept; the app hidden when none is left in sight. Hidden while
@@ -107,7 +106,7 @@ fn put_away(app: &AppHandle, window: &WebviewWindow) {
         eprintln!("Localix Code: the window was not put away: {why}");
         return;
     }
-    let shown = (app.webview_windows().values()).any(|window| window.is_visible().unwrap_or(false));
+    let shown = windows::all(app).any(|window| window.is_visible().unwrap_or(false));
     if !shown && let Err(why) = app.hide() {
         eprintln!("Localix Code: the keys were not given back: {why}");
     }
@@ -133,7 +132,7 @@ pub(super) fn left_full_screen(app: &AppHandle) {
 pub(super) fn reopened(app: &AppHandle) {
     let _ = app.show();
     let mut back = None;
-    for window in app.webview_windows().into_values() {
+    for window in windows::all(app) {
         let hidden = !window.is_visible().unwrap_or(true);
         let minimized = window.is_minimized().unwrap_or(false);
         if minimized && let Err(why) = window.unminimize() {

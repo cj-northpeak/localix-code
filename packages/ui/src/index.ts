@@ -92,6 +92,21 @@ export type { NoticeTeller, WaitingNotice } from './workspace/follow-events.ts'
 export type { NoticeAnswer, NoticePress } from './workspace/notice-answers.ts'
 export type { WorkNow } from './workspace/work-notice.ts'
 export { takeAnywhereKeys } from './workspace/anywhere.ts'
+export type { AnywhereKeyId } from './workspace/key-table.ts'
+// The text of other apps, where the host's shell has a way there: its card, and what is open.
+export { WRITE_MODES, WRITE_REFUSALS, WRITE_UNASKED } from './write/write-port.ts'
+export type {
+  WriteCardPort,
+  WriteEvent,
+  WritePiece,
+  WritePort,
+  WritePut,
+  WriteThere,
+  WriteTold,
+} from './write/write-port.ts'
+export { WriteCard } from './write/write-card.tsx'
+export { followOpenNow } from './write/open-now.ts'
+export { setWrite } from './write/write-on.ts'
 export type { RecentChat } from './workspace/recent-chats.ts'
 export { followRecents } from './workspace/recent-chats.ts'
 export type { SharedIn } from './workspace/shared-in.ts'

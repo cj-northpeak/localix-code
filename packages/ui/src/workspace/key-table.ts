@@ -96,17 +96,36 @@ export const WORKSPACE_KEYS = [
     keys: 'ctrl+alt+cmd+n',
     anywhere: true,
   },
+  // Of the text in any other app, there while the person has that on (`write/write-on.ts`).
+  {
+    id: 'write-anywhere',
+    title: 'Fix or Reply in Any App',
+    group: 'Localix Code',
+    keys: 'ctrl+alt+f',
+    anywhere: true,
+  },
+  {
+    id: 'translate-anywhere',
+    title: 'Translate in Any App',
+    group: 'Localix Code',
+    keys: 'ctrl+alt+t',
+    anywhere: true,
+  },
   { id: 'quit', title: 'Quit Localix Code', group: 'Localix Code', keys: 'cmd+q', kept: true },
 ] as const
 
 export type WorkspaceKey = (typeof WORKSPACE_KEYS)[number]
 export type WorkspaceKeyId = WorkspaceKey['id']
+/** The keys that work in any app. */
+export type AnywhereKeyId = Extract<WorkspaceKey, { readonly anywhere: true }>['id']
 
 /** Whether a browser tab takes this key before the page: an installed app's window has it. */
 export const keptByTab = (key: WorkspaceKey): boolean => 'kept' in key && key.kept
 
 /** Whether a key works in any app, by a shell that takes it from the system. */
-export const isAnywhere = (key: WorkspaceKey): boolean => 'anywhere' in key && key.anywhere
+export const isAnywhere = (
+  key: WorkspaceKey,
+): key is Extract<WorkspaceKey, { readonly anywhere: true }> => 'anywhere' in key && key.anywhere
 
 /** Whether a shortcut is a row of places (its chord ends in `digit`): it records a digit only. */
 export const isRow = (key: WorkspaceKey): boolean => key.keys?.endsWith('+digit') === true

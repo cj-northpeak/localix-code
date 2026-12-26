@@ -1,0 +1,78 @@
+// A picture of the one window the person types in, for the model to read what is said there: taken
+// into memory alone, no wider than a model looks at, with the field outlined so that it is known.
+import AppKit
+import ScreenCaptureKit
+
+@available(macOS 14, *)
+enum Shot {
+    enum Refusal: Error {
+        /// The system does not let the app see other windows.
+        case leave
+        /// There is no window to see.
+        case none
+    }
+
+    /// The system takes it in a moment, or does not at all.
+    static let patience = Duration.seconds(10)
+
+    /// The longest side, in pixels: models make a larger one smaller.
+    private static let most = CGFloat(1568)
+
+    /// The window of `app` with the field at `field` in it, from the top left of the main screen; its
+    /// first one where that is not told.
+    static func taken(of app: pid_t, field: CGRect?) async throws -> Data {
+        guard CGPreflightScreenCaptureAccess() else { throw Refusal.leave }
+        guard let running = NSRunningApplication(processIdentifier: app), await !Field.closed(running) else { throw Refusal.none }
+        guard let (id, frame) = window(of: app, with: field) else { throw Refusal.none }
+        let seen = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+        guard let window = seen.windows.first(where: { $0.windowID == id }) else { throw Refusal.none }
+        let scale = min(2, most / max(frame.width, frame.height))
+        let shape = SCStreamConfiguration()
+        shape.width = Int(frame.width * scale)
+        shape.height = Int(frame.height * scale)
+        shape.showsCursor = false
+        let filter = SCContentFilter(desktopIndependentWindow: window)
+        let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: shape)
+        let place = field.map { $0.offsetBy(dx: -frame.minX, dy: -frame.minY).scaled(by: scale) }
+        guard let data = jpeg(image, marked: place) else { throw Refusal.none }
+        return data
+    }
+
+    /// The app's windows on the screen, the front one first.
+    private static func window(of app: pid_t, with field: CGRect?) -> (CGWindowID, CGRect)? {
+        let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+        let own = (all as? [[CFString: Any]] ?? []).compactMap { info -> (CGWindowID, CGRect)? in
+            guard info[kCGWindowOwnerPID] as? pid_t == app, let id = info[kCGWindowNumber] as? CGWindowID,
+                  let bounds = info[kCGWindowBounds] as? NSDictionary,
+                  let frame = CGRect(dictionaryRepresentation: bounds), frame.width > 100, frame.height > 60
+            else { return nil }
+            return (id, frame)
+        }
+        guard let field else { return own.first }
+        return own.first { $0.1.contains(CGPoint(x: field.midX, y: field.midY)) } ?? own.first
+    }
+
+    private static func jpeg(_ image: CGImage, marked place: CGRect?) -> Data? {
+        let whole = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+        guard let board = CGContext(
+            data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ) else { return nil }
+        board.draw(image, in: whole)
+        if let place {
+            board.setStrokeColor(CGColor(srgbRed: 1, green: 0, blue: 1, alpha: 1))
+            board.setLineWidth(3)
+            // A picture is drawn from its bottom left.
+            board.stroke(CGRect(x: place.minX, y: whole.height - place.maxY, width: place.width, height: place.height))
+        }
+        return board.makeImage().flatMap {
+            NSBitmapImageRep(cgImage: $0).representation(using: .jpeg, properties: [.compressionFactor: 0.7])
+        }
+    }
+}
+
+private extension CGRect {
+    func scaled(by scale: CGFloat) -> CGRect {
+        CGRect(x: minX * scale, y: minY * scale, width: width * scale, height: height * scale)
+    }
+}

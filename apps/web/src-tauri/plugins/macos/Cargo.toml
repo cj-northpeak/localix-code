@@ -62,7 +62,9 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
   "block2",
   "objc2-core-foundation",
   "objc2-quartz-core",
+  "NSAccessibility",
   "NSAlert",
+  "NSAppearance",
   "NSApplication",
   "NSBitmapImageRep",
   "NSButton",
@@ -81,6 +83,9 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
   "NSTextField",
   "NSView",
   "NSWindow",
+  "NSVisualEffectView",
+  "NSScreen",
+  "NSColor",
   "NSWorkspace",
 ] }
 # The in-app browser's pages (`src/pages`): WebKit's own view, its store, its worlds and delegates.

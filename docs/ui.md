@@ -982,10 +982,12 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   Session, then the project's last three chats by title, the last written first. A chat's row
   brings the window in front on it; one that is gone gives way to a new session. The list is the
   window's in front, and is emptied as the person signs out.
-- **One shortcut works in any app** (`anywhere.ts`, the Mac): New Session from Any App, ⌃⌥⌘N, in
-  the one shortcut table and changed or taken off in Settings › Keyboard as any other. It is
-  listed only where the host takes it from the system, and is in no menu: in the window New
-  Session is its item. Chords another app holds are said when the person chooses them.
+- **Some shortcuts work in any app** (`anywhere.ts`, the Mac): New Session from Any App, ⌃⌥⌘N, and
+  while the person has the text of other apps on ([Over other apps](#over-other-apps)) Fix or Reply
+  in Any App, ⌃⌥F, and Translate in Any App, ⌃⌥T. They are in the one shortcut table and changed or
+  taken off in Settings › Keyboard as any other. Each is listed only where the host takes it from
+  the system and only while it is wanted, and is in no menu: in the window New Session is the first
+  one's item. Chords another app holds are said when the person chooses them.
 - **A program at work**, by its own report (OSC 7501), is a still ring of 8 pt on its tab's
   icon, in the dot's corner: the share it says it has done in `--lx-fg-soft`, the rest in `--lx-fg-faint`,
   as two arcs that meet and never overlap; with no share told, the whole ring in `--lx-fg-soft`. It
@@ -1057,6 +1059,38 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   - one with a timer pauses while the pointer or focus is on it, and has a close button;
   - they keep off the window's bottom edge;
   - they speak to VoiceOver (`role=status`, or `alert` for errors).
+
+### Over other apps
+
+The text in any other app, put right, translated, gone on with, or replied to where nothing is typed
+(`packages/ui/src/write/`, the Mac; TERM-190). It is off until the person turns it on (Settings,
+General, Other Apps), and off means nothing of it is there: no key taken or listed, nothing told.
+
+- **The card is a window of its own, at just its own size** (`write-card.tsx`, `index.html?card=1`):
+  the page tells the shell what it measures and the shell shows it so, so nothing in it is laid out
+  by the window's width, and it is never taken for a phone's (`data-frame`). It draws no frame of a window: its ground is the raised ground (nine tenths of it
+  on glass, since it stands over light apps and dark ones; all of it where the window is solid), the composer's line round it, the 12 pt corner.
+  A dialog's width; an answer longer than 340 pt scrolls inside it, and the field and foot stay.
+- **It asks for the keyboard only once it is open.** A line of 36 pt says that the agent is asked,
+  with what it does in the agent's own words and a cross; the app under it keeps the keys. A line
+  that says what came of it goes by itself after 4 s (10 s where it offers something), waits while
+  the pointer is over it, and goes at a click.
+- **The answer is the loudest thing on it.** Its text is 14 / 22; the modes, the glyphs (Open in a
+  Chat, Copy, Stop) and the field are quiet, and what Return does is the one word in the text's
+  ink, never filled. A changed word stands on a veil; given back, it is dotted under. Replies and
+  ways to go on are the rows of a question's answers (`AnswerRows`), and Return is said on the row
+  chosen, not again at the foot. While a change is made the last answer steps back to the soft ink.
+- **One field, "Describe a change".** While it is empty the digits, the arrows and Space choose;
+  with words in it Return asks for the change. Tab goes round the modes; a mode come back to is not
+  asked again. Escape clears what is typed, then leaves.
+- **The project and the model are what is open in the window** (`open-now.ts`): the card names
+  neither and has no list of either. The translation's language is chosen in the ui's one menu, for
+  which the card grows while it is open; the menu is solid, since no glass lies on glass.
+- **Settings has one switch and says no chord**: a row leads to the two shortcuts in Keyboard, and a
+  row asks for the system's leave while it is missing. The leave to see the screen is asked at the
+  first reply.
+- **A failure says why in one line**, with Try Again on Return, and Open Localix Code where the fix
+  is in its window.
 
 ## Words
 

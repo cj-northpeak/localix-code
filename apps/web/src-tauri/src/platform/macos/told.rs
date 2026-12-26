@@ -114,7 +114,8 @@ fn now(window: &Window) -> Told {
         reduced,
         contrast,
         full: window.is_fullscreen().unwrap_or(false),
-        inactive: !window.is_focused().unwrap_or(true),
+        // The card over other apps is never dimmed: it is what the person looks at, whoever has the keys.
+        inactive: window.label() != crate::anywhere::CARD && !window.is_focused().unwrap_or(true),
     }
 }
 

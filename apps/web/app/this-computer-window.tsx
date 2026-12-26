@@ -159,21 +159,21 @@ function acquireComputer(
   })
 }
 
+/** Whether the window is on this computer's own localixd. */
+const isHere = (located: ReturnType<typeof machineLocation<Listed>> | null): boolean =>
+  located?.machine.id === THIS
+
 const followsDaemonOthers = (
   located: ReturnType<typeof machineLocation<Listed>> | null,
   side: ThisSide,
-): boolean =>
-  located !== null &&
-  located.machine.id === THIS &&
-  side.web === undefined &&
-  Boolean(side.machine?.other)
+): boolean => isHere(located) && side.web === undefined && Boolean(side.machine?.other)
 
 /** The app's account as the window's machine follows it: this Mac's own localixd alone. Another
  *  machine's word of its account starts nothing here; it is signed in from its Settings. */
 const followedBy = (
   located: ReturnType<typeof machineLocation<Listed>> | null,
   side: ThisSide,
-): ThisSide['signed'] => (located?.machine.id === THIS ? side.signed : undefined)
+): ThisSide['signed'] => (isHere(located) ? side.signed : undefined)
 
 const builtHandles = (built: ReturnType<typeof machineWindow> | null) =>
   built === null
@@ -208,7 +208,7 @@ function LiveComputerWindow(props: {
   const { store, act, request } = builtHandles(built)
   const follower = useSignedFollower(followedBy(located, side), store, act, platform)
   const refresh = useOthersFollower(followsDaemonOthers(located, side), store, request)
-  useWindowSubscriptions(platform, side.machine, store)
+  useWindowSubscriptions(platform, side.machine, store, isHere(located))
   if (located === null || built === null) return null
   const email = side.signed?.view().email ?? ''
   const over = follower === null ? null : <OtherAccountAsk other={follower} page={email} />

@@ -119,3 +119,14 @@ html[data-glass]:is([data-reduced], [data-contrast], [data-full], [data-level='o
     --lx-popover-backdrop: none;
   }
 }
+/* The page of the card over other apps (`write.css`): the document is clear round the card, which
+   is the ground, whatever the window is told. */
+html[data-card]:root,
+html[data-card] body {
+  background: transparent;
+}
+/* It stands over any app, light over dark and dark over light, so where the window is glass its ground
+   lets only a tenth of that through: with a menu's tone the text greyed out over the other scheme. */
+html[data-card][data-glass]:not([data-reduced], [data-contrast], [data-full], [data-level='off']) {
+  --lx-popover-bg: color-mix(in srgb, var(--lx-popover-solid) 90%, transparent);
+}

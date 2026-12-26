@@ -21,6 +21,10 @@ pub(crate) trait Platform {
     fn attach(builder: Builder<Wry>) -> Builder<Wry>;
     /// What the system does as the app runs (its icon pressed again, its end); nothing by default.
     fn ran(_app: &AppHandle, _event: &RunEvent) {}
+    /// Brings a window of the person's in front, and says its name; none where there is none.
+    fn in_front(_app: &AppHandle) -> Option<String> {
+        None
+    }
     /// What the page may use here, by the names the page knows (`host/platform/shell.ts`).
     const CAPABILITIES: &'static [&'static str];
 }

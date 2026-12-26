@@ -7,6 +7,7 @@
 import type { StreamSource } from '@localix-code/runtime'
 import type { relayTransport } from '@localix-code/transport-relay'
 import type {
+  AnywhereKeyId,
   ComputerFiles,
   FileSaver,
   HandTouch,
@@ -17,6 +18,7 @@ import type {
   RecentChat,
   SharedIn,
   WebPages,
+  WritePort,
 } from '@localix-code/ui'
 import type { Carry } from '@localix-code/ui'
 
@@ -70,9 +72,13 @@ export interface Platform {
   readonly keeper: Keeper | null
   /** The app's menu bar, made from the page's shortcut table (macOS); null where there is none. */
   readonly menuBar: ((keeper: Keeper | null) => void) | null
-  /** Takes a chord from the system for the shortcut that works in any app (macOS), none with null;
-   *  rejects where another app has it. Null where the page hears only its own keys. */
-  readonly anywhereKey: ((keys: string | null) => Promise<unknown>) | null
+  /** Takes a chord from the system for the shortcut `id` that works in any app (macOS), or gives
+   *  its chord back with null; rejects where another app has it. Null where the page hears only its
+   *  own keys. */
+  readonly anywhereKey: ((id: AnywhereKeyId, keys: string | null) => Promise<unknown>) | null
+  /** The text of other apps, put right, translated, gone on with or replied to where it stands
+   *  (macOS); null where the shell has no way there. */
+  readonly write: WritePort | null
   /** Files dropped from the computer with their real places (macOS); null where a drop brings
    *  only the browser's files. */
   readonly computerFiles: ComputerFiles | null

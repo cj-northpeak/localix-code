@@ -22,7 +22,7 @@
       }
     ],
     "security": {
-      "capabilities": ["phone", "ios", "desktop", "macos-returns"],
+      "capabilities": ["phone", "ios", "desktop", "card", "macos-returns"],
       "csp": {
         "default-src": "'self'",
         "script-src": "'self'",

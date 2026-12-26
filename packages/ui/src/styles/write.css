@@ -1,0 +1,309 @@
+/*
+ * The card over another app (docs/ui.md "Over other apps", `write/write-card.tsx`): the whole page
+ * of a window that is shown at the card's own size, so the document is clear (`page.css`,
+ * `data-card`) and the card is the ground, as a menu's panel is: the window's tone where the window
+ * is glass, the raised ground where it is solid. Its measures are its own, never the window's.
+ */
+.lx-write {
+  position: relative;
+  width: max-content;
+  overflow: hidden;
+  border-radius: var(--lx-radius-4);
+  background: var(--lx-popover-bg);
+  color: var(--lx-popover-fg);
+  -webkit-backdrop-filter: var(--lx-popover-backdrop, none);
+  backdrop-filter: var(--lx-popover-backdrop, none);
+}
+
+/* The composer's line round it, over what scrolls to its edge. */
+.lx-write::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--lx-edge, var(--lx-popover-border));
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* A line: that the agent is asked, or what came of it. */
+.lx-write-line {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-3);
+  min-height: var(--lx-row-lg);
+  padding: 0 var(--lx-space-3) 0 var(--lx-space-4);
+  font-size: var(--lx-text-md);
+  line-height: var(--lx-leading-row);
+  white-space: nowrap;
+}
+
+.lx-write-line > :last-child:not(button) {
+  padding-inline-end: var(--lx-space-1);
+}
+
+/* What the agent does, in its own words: one line, cut at its end. */
+.lx-write-doing {
+  max-width: var(--lx-pop-width);
+  overflow: hidden;
+  color: var(--lx-fg-soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-write-check {
+  color: var(--lx-fg-soft);
+}
+
+.lx-write-open {
+  display: flex;
+  flex-direction: column;
+  width: var(--lx-dialog-width);
+}
+
+.lx-write-answer {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The language's name on the text's own line, its ground reaching past it. */
+.lx-write-head {
+  padding: var(--lx-space-3) var(--lx-space-5) 0;
+}
+
+.lx-write-head .lx-button {
+  margin-inline-start: calc(-1 * var(--lx-button-inset));
+}
+
+/* The menu of languages drops inside the card, which has no room outside its window: open, the card
+   is as tall as the menu asks. */
+.lx-write-head .lx-popover {
+  /* Solid, as no glass lies on glass: the answer would be read through it. */
+  background: var(--lx-popover-solid, var(--lx-popover-bg));
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.lx-write-head .lx-menu-panel {
+  width: var(--lx-column-md);
+  max-height: var(--lx-well-md);
+}
+
+.lx-write-answer:has([aria-haspopup='menu'][aria-expanded='true']) {
+  min-height: calc(var(--lx-well-md) + var(--lx-touch-lg) + var(--lx-space-3));
+}
+
+/* As tall as the answer, up to a height it scrolls from. */
+.lx-write-roll {
+  max-height: var(--lx-well-lg);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.lx-write-text {
+  margin: 0;
+  padding: var(--lx-space-4) var(--lx-space-5);
+  font-size: var(--lx-text-lg);
+  line-height: var(--lx-leading-title);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.lx-write-head + .lx-write-roll .lx-write-text {
+  padding-block-start: var(--lx-space-1);
+}
+
+/* The last answer, while a change of it is made: it steps back in ink. */
+.lx-write-roll [data-past],
+.lx-write-roll [data-past] .lx-choice-label {
+  color: var(--lx-fg-soft);
+}
+
+/* A corrected word: a mark behind it; given back, the typed one over a dotted line. */
+.lx-write-word {
+  padding: var(--lx-space-hair) var(--lx-space-0);
+  margin: 0 calc(-1 * var(--lx-space-0));
+  border-radius: var(--lx-radius-1);
+  background: var(--lx-veil-3);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  cursor: default;
+  transition: background-color var(--lx-duration-fast) var(--lx-ease-soft);
+}
+
+/* Words left out: the mark alone, wide enough to press. */
+.lx-write-word:empty {
+  margin-inline: var(--lx-space-1) 0;
+}
+
+.lx-write-word:empty::before {
+  content: '\2002';
+}
+
+.lx-write-word[data-kept] {
+  background: transparent;
+  text-decoration: underline dotted var(--lx-fg-soft);
+  text-underline-offset: var(--lx-space-1);
+}
+
+@media (hover: hover) {
+  .lx-write-word:hover {
+    background: var(--lx-veil-4);
+  }
+}
+
+.lx-write-word[data-here] {
+  background: var(--lx-veil-4);
+  outline: var(--lx-ring);
+  outline-offset: var(--lx-ring-in);
+}
+
+.lx-write-word:active {
+  opacity: var(--lx-press-opacity);
+}
+
+/* The rows are a question's answers (`dock.css`), at the size of a text that is read. */
+.lx-write-rows {
+  padding: var(--lx-space-2);
+}
+
+.lx-write-rows .lx-choice {
+  padding: var(--lx-space-2) var(--lx-space-3);
+  font-size: var(--lx-text-md);
+  line-height: var(--lx-leading-hint);
+}
+
+/* A row's number and its Return stand by the first line of a long one; under a finger, whose row is
+   taller than a line, in its middle as every row's do. */
+@media (pointer: fine) {
+  .lx-write-rows .lx-choice {
+    align-items: flex-start;
+  }
+
+  .lx-write-rows .lx-choice .lx-kbd {
+    margin-block-start: var(--lx-space-hair);
+  }
+}
+
+/* A line of the card in the answer's place. */
+.lx-write-said,
+.lx-write-trouble {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-3);
+  padding: var(--lx-space-4) var(--lx-space-5);
+  font-size: var(--lx-text-md);
+  line-height: var(--lx-leading-row);
+}
+
+.lx-write-head ~ :is(.lx-write-said, .lx-write-trouble) {
+  padding-block-start: var(--lx-space-2);
+}
+
+.lx-write-trouble {
+  flex-direction: column;
+  align-items: flex-start;
+  color: var(--lx-fg-soft);
+}
+
+.lx-write-trouble > p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.lx-write-trouble > .lx-button {
+  margin-inline-start: calc(-1 * var(--lx-button-inset));
+}
+
+.lx-write-note {
+  margin: 0;
+  padding: 0 var(--lx-space-5) var(--lx-space-3);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  line-height: var(--lx-leading-hint);
+}
+
+/* The field: no frame of its own, over a hairline, its text on the answer's line; with no foot
+   under it what is done with the answer ends its line. */
+.lx-write-ask {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--lx-space-3);
+  margin: 0 var(--lx-space-5);
+  border-top: 1px solid var(--lx-line);
+}
+
+.lx-write-ask > .lx-write-acts {
+  height: calc(var(--lx-leading-hint) + 2 * var(--lx-space-3));
+  margin-inline-end: calc(-1 * var(--lx-space-2));
+}
+
+.lx-write-grow {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.lx-write-sizer,
+.lx-write-field {
+  grid-area: 1 / 1;
+  width: 100%;
+  min-width: 0;
+  max-height: calc(6 * var(--lx-leading-hint) + 2 * var(--lx-space-3));
+  margin: 0;
+  padding: var(--lx-space-3) 0;
+  border: 0;
+  font-size: var(--lx-text-md);
+  line-height: var(--lx-leading-hint);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.lx-write-sizer {
+  overflow: hidden;
+  visibility: hidden;
+}
+
+.lx-write-field {
+  resize: none;
+  overflow-y: auto;
+  outline: 0;
+  background: transparent;
+  color: var(--lx-field-fg);
+}
+
+.lx-write-field::placeholder {
+  color: var(--lx-field-placeholder);
+}
+
+/* The modes from the text's own line, and at the end what is done with the answer. */
+.lx-write-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-3);
+  padding: 0 var(--lx-space-3) var(--lx-space-3) var(--lx-space-5);
+}
+
+.lx-write-foot > .lx-segmented {
+  flex-wrap: nowrap;
+  margin-inline-start: calc(-1 * var(--lx-space-3) - var(--lx-space-0));
+  background: transparent;
+}
+
+.lx-write-acts {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-1);
+}
+
+.lx-write-foot > .lx-write-acts {
+  margin-inline-start: auto;
+}
+
+/* What Return does is the one word here in the text's own ink: the answer stays the loudest. */
+.lx-write-acts .lx-button {
+  color: var(--lx-fg);
+}

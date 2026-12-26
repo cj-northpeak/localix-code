@@ -72,7 +72,8 @@ export const PLACE_WORDS: { readonly [P in SettingsPlace]: PlaceWords } = {
     icon: 'gear',
     lead: 'How chats behave, kept by the computer for every device.',
     group: 'App',
-    words: 'chat enter thoughts context commit starred models agent access finished commands',
+    words:
+      'chat enter thoughts context commit starred models agent access finished commands other apps fix translate reply',
   },
   appearance: {
     label: 'Appearance',
@@ -181,6 +182,21 @@ function openAt(target: SettingsRoute): void {
 /** Shows `place` in Settings (`here`: the machine in use's page, where the place is Machines). */
 export function askSettings(place: SettingsPlace, here = false): void {
   openAt({ section: place, machine: null, here: place === 'computers' && here })
+}
+
+/** What Keyboard is opened to find, until it has opened. */
+let keysAsked = ''
+
+/** Shows Keyboard with the shortcuts `query` finds: a setting that has some leads to them there. */
+export function askKeys(query: string): void {
+  keysAsked = query
+  askSettings('keyboard')
+}
+
+/** What Keyboard was asked to find, once: opened by its own name it shows every shortcut. */
+export const keysToFind = (): string => keysAsked
+export const keysFound = (): void => {
+  keysAsked = ''
 }
 
 /** Narrow, back from the section's page: to Settings' list when entered from it, or straight back

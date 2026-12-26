@@ -300,11 +300,9 @@ pub(super) fn forget(app: &AppHandle, label: &str) {
     if let Some(center) = center() {
         take(&center, &gone(&mine, &after));
     }
-    if let Some(window) = app
-        .webview_windows()
-        .into_values()
+    if let Some(window) = windows::all(app)
         .find(|each| each.label() != label)
-        .or_else(|| app.webview_windows().into_values().next())
+        .or_else(|| windows::all(app).next())
         && let Err(error) = window.set_badge_count(count(&after))
     {
         eprintln!("the Dock's count was not updated after closing {label}: {error}");

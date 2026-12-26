@@ -2,13 +2,14 @@
  * Everything the catalogue shows, in groups (TERM-123, owner 2026-12-14): the foundations, the
  * primitives, the dialogs (stories and questions), the steps of signing in, the phone's server
  * and the first agent, the terminal's states,
- * a web page's, and the screens, the fixtures' stories sorted by what they show. Each entry is a frame of its
+ * a web page's, the card over other apps, and the screens, the fixtures' stories sorted by what they show. Each entry is a frame of its
  * own, its address the one the page opens alone; how it is laid out (`fit`): a page of
  * specimens, a window, or a screen at several widths. A story no group names lands in Other, so
  * a new one is never lost (`entries.test.ts` keeps Other empty).
  */
 import { STORY_NAMES, TERMINAL_STATE_NAMES } from '@localix-code/fixtures'
 
+import { CARD_FRAMES } from './card-frame.tsx'
 import { CONTROLS } from './control-frame.tsx'
 import { FOUNDATIONS } from './foundation-frame.tsx'
 import { DEVICE_FRAMES } from './device-frame.tsx'
@@ -311,6 +312,13 @@ export const ENTRIES: readonly Entry[] = [
     group: 'Device',
     src: `?device=${state}`,
     fit: 'window' as const,
+  })),
+  ...CARD_FRAMES.map(([state, label]) => ({
+    id: `card:${state}`,
+    label,
+    group: 'Over other apps',
+    src: `?card=${state}`,
+    fit: 'page' as const,
   })),
   ...WINDOWS.map(([state, press, label]) => ({
     id: `window:${label}`,

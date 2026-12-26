@@ -65,12 +65,17 @@ const WAIT_MS = 10_000
 
 /** The control whose words start with `name`, now or once a change of the page draws it, within
  *  [`WAIT_MS`]; none after that. Nothing is asked on a timer: each change of the page looks once. */
-function appears(name: string): Promise<HTMLElement | undefined> {
-  const now = named(name)
+const appears = (name: string): Promise<HTMLElement | undefined> => comes(() => named(name))
+
+/** What `find` finds, now or once a change of the page draws it, within [`WAIT_MS`]. */
+export function comes(
+  find: () => HTMLElement | null | undefined,
+): Promise<HTMLElement | undefined> {
+  const now = find() ?? undefined
   if (now !== undefined) return Promise.resolve(now)
   return new Promise((done) => {
     const watch = new MutationObserver(() => {
-      const control = named(name)
+      const control = find() ?? undefined
       if (control === undefined) return
       watch.disconnect()
       clearTimeout(late)
