@@ -1,6 +1,6 @@
 /**
- * The home route is a new chat, as an empty session (the view's title bar carries New Chat and
- * History; nothing stands over it here): a quiet empty state, and the composer, focused, whose toolbar is a session's: the new chat's mode, model (the
+ * The home route is a new chat, as an empty session (the host's corner carries New Session
+ * and History; nothing stands over it here): a quiet empty state, and the composer, focused, whose toolbar is a session's: the new chat's mode, model (the
  * model decides the harness) with its settings in the model's picker (`ViewState.draft`, set by
  * `draft.option`), and the folder when the workspace has several. There is no session until the
  * first prompt: sending it asks the host for one with that prompt (`use-first-prompt.ts`); the

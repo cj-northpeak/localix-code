@@ -128,7 +128,7 @@
   container-name: lx;
 }
 
-/* A host's own actions, at the chat's top right, when it has no title bar to put them in. */
+/* A host's own actions, at the chat's top right. */
 .lx-corner {
   display: flex;
   flex: none;

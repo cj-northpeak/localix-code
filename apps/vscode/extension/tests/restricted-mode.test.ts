@@ -15,7 +15,9 @@ const MANIFEST = JSON.parse(
 ) as Record<string, unknown> & {
   readonly contributes: {
     readonly commands: readonly { readonly command: string }[]
-    readonly menus: Readonly<Record<string, readonly { command?: string; when?: string }[]>>
+    readonly menus: Readonly<
+      Record<string, readonly { command?: string; when?: string; group?: string }[]>
+    >
   }
 }
 const COMMANDS = MANIFEST.contributes.commands.map((entry) => entry.command)
@@ -265,5 +267,21 @@ describe("the chat view's title", () => {
     )
     expect(titles.length).toBeGreaterThan(0)
     for (const entry of titles) expect(entry.when).toContain('isWorkspaceTrusted')
+  })
+
+  test('is one menu: what a chat is steered by is in the page, where no narrow bar hides it', () => {
+    const { menus, commands: named } = MANIFEST.contributes
+    const ours = [
+      ...(menus['view/title'] ?? []).filter((entry) => entry.when?.includes('localix.chat')),
+      ...(menus['editor/title'] ?? []).filter((entry) => entry.when?.includes('localix.panel')),
+    ]
+    expect(ours.length).toBeGreaterThan(0)
+    // A group other than `navigation` is in the title's own … menu.
+    for (const { group } of ours) expect(group).not.toStartWith('navigation')
+    for (const inPage of ['localix.newChat', 'localix.history', 'localix.settings']) {
+      expect(ours.map(({ command }) => command)).not.toContain(inPage)
+      // Each is still a command, for the palette and a key of the person's own.
+      expect(named.map(({ command }) => command)).toContain(inPage)
+    }
   })
 })

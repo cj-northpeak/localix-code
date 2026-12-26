@@ -1,6 +1,6 @@
 /**
  * What a host has of its own, as each host has its own look: widgets in the ui's places (the
- * chat's corner, for a host with no title bar). A host passes them to `mount`; a place no host
+ * chat's corner, where its chat is a panel). A host passes them to `mount`; a place no host
  * filled draws nothing. What a host does and its commands' keys are data, `HostView`.
  */
 import type { ReactNode } from 'react'
@@ -37,8 +37,8 @@ export interface Slots {
    * chats then leave theirs out, so the account is in one place on the screen.
    */
   readonly ownAccount?: boolean
-  /** The chat's top corner, over every screen: a host with no title bar of its own puts its
-   *  actions there (New Chat, History); one that has one (the editor's view) gives nothing. */
+  /** The chat's top corner, over every screen: where a host whose chat is a panel puts what the
+   *  chat is steered by (New Session, History, Settings). */
   readonly corner?: ReactNode
   /** The host's own places for the chats and the app's pages: given, no panel opens over the
    *  screen, each goes there (`HostPlaces`). */

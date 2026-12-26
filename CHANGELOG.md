@@ -11,6 +11,8 @@
   The agent reads the words and the attachments in that same order, so it knows which picture "this
   one" is. A file still on its way holds its place while you type on. The sent message and the queue
   show the same order.
+- In VS Code, New Session, Session History and Settings are in the panel itself. The editor hid them
+  where the side bar was narrow or shared with another extension. The rest is in the title's … menu.
 - Localix Code for Chrome is in the Chrome Web Store, and Chrome keeps it up to date.
 - A localixd too old for the app is told in plain words, with the command that updates it where the app
   cannot do it itself. It named two protocol numbers.

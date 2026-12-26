@@ -2,7 +2,8 @@
  * The page inside a webview: connects the page store to the editor through `acquireVsCodeApi()`
  * (intents out with `postMessage`, the host's messages in from the window), keeps the route and
  * drafts in the webview's saved state (chips a page of an older shape saved are dropped), mounts
- * the ui, and says `ready` so the host sends a snapshot and the route.
+ * the ui with New Session, History and Settings in its corner (the editor hides a title's buttons
+ * where the side bar is narrow or shared), and says `ready` so the host sends a snapshot and the route.
  */
 // A stylesheet is imported for its effect: Vite bundles it.
 // oxlint-disable-next-line import/no-unassigned-import
@@ -17,7 +18,7 @@ import './tailwind.css'
 import './editor-theme.css'
 
 import { decodeHostMessage } from '@localix-code/contracts'
-import { createPageStore, mount, savedState } from '@localix-code/ui'
+import { ChatCorner, createPageStore, mount, savedState } from '@localix-code/ui'
 
 interface VsCodeApi {
   readonly postMessage: (message: unknown) => void
@@ -44,6 +45,6 @@ window.addEventListener('message', (event: MessageEvent) => {
 // The host's page carries `<div id="root">`; a page without one gets it here.
 const root =
   document.getElementById('root') ?? document.body.appendChild(document.createElement('div'))
-mount(root, store, { here: 'vscode' })
+mount(root, store, { here: 'vscode', corner: <ChatCorner tell={store.receive} /> })
 // oxlint-disable-next-line unicorn/require-post-message-target-origin
 vscode.postMessage({ type: 'ready' })

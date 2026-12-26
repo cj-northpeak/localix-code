@@ -10,7 +10,7 @@
  * `model=<value>` (the new chat's model), `probe=picker`, `drag=over|drop` (`probe.ts`),
  * `show=history` (the host's `show`), `setup=<step>` (the host setting localixd up), `here=<product>`
  * (the host names its product: its welcome shows first, `vscode|chrome`),
- * `corner` (the host has no title bar and gives the chat's corner, as the app and Chrome do).
+ * `corner=off` (a host that gives the chat no corner).
  */
 // A stylesheet is imported for its effect: Vite bundles it.
 // oxlint-disable-next-line import/no-unassigned-import
@@ -87,7 +87,7 @@ const element = document.getElementById('root')
 if (element)
   mount(element, store, {
     ...(here === undefined ? {} : { here }),
-    ...(query.has('corner') ? { corner: <ChatCorner tell={store.receive} /> } : {}),
+    ...(query.get('corner') !== 'off' ? { corner: <ChatCorner tell={store.receive} /> } : {}),
   })
 
 const editor = query.get('editor') ?? 'selection'
