@@ -30,6 +30,9 @@ Every change a person who runs localixd would notice. The format is
 
 ### Fixed
 
+- A client that writes a long message, a picture for one, while localixd tells it something as long is no
+  longer left waiting for good: `localixd acp` carries each way by itself, and the Rust SDK reads while it
+  writes.
 - An agent's models stayed old for days when it was signed out as localixd asked for them: that it did not
   answer was kept as if it had none to say. It is asked again as you open the model picker.
 - A chat opened before an agent had new models (a subscription paid, a model released) did not offer them.

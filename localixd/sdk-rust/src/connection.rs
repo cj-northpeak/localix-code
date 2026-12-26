@@ -97,12 +97,14 @@ impl<R: AsyncRead + Unpin, W: AsyncWrite + Unpin> Connection<R, W> {
             method: M::METHOD,
             why: why.to_string(),
         })?;
-        self.write(&sent.text).await?;
+        queue(&mut self.unsent, &sent.text);
         loop {
-            self.read().await?;
+            self.send().await?;
+            // It may have come while the last of that was written.
             if let Ok(given) = answered.try_recv() {
                 return given.map_err(|why| Failed::of(M::METHOD, why));
             }
+            self.read().await?;
         }
     }
 
@@ -146,7 +148,10 @@ impl<R: AsyncRead + Unpin, W: AsyncWrite + Unpin> Connection<R, W> {
             if let Some(heard) = self.kept.pop_front() {
                 return Ok(heard);
             }
-            self.read().await?;
+            self.send().await?;
+            if self.kept.is_empty() {
+                self.read().await?;
+            }
         }
     }
 
@@ -155,10 +160,15 @@ impl<R: AsyncRead + Unpin, W: AsyncWrite + Unpin> Connection<R, W> {
         self.kept.pop_front()
     }
 
-    /// Reads one message, once what was left unsent is sent, and keeps what it asks or tells.
+    /// Reads one message.
     async fn read(&mut self) -> Result<(), Failed> {
-        self.send().await?;
-        let line = self.lines.next().await.map_err(|_broken| Failed::Closed)?;
+        let line = self.lines.next().await;
+        self.take(line)
+    }
+
+    /// Keeps what a message asks or tells; what is to be sent for it waits for [`Self::send`].
+    fn take(&mut self, line: std::io::Result<Option<String>>) -> Result<(), Failed> {
+        let line = line.map_err(|_broken| Failed::Closed)?;
         let line = line.ok_or(Failed::Closed)?;
         for event in self.peer.receive(&line) {
             match event {
@@ -176,7 +186,7 @@ impl<R: AsyncRead + Unpin, W: AsyncWrite + Unpin> Connection<R, W> {
                 Event::Issue(issue) => self.kept.push_back(Heard::Issue(issue)),
             }
         }
-        self.send().await
+        Ok(())
     }
 
     async fn write(&mut self, text: &str) -> Result<(), Failed> {
@@ -184,11 +194,21 @@ impl<R: AsyncRead + Unpin, W: AsyncWrite + Unpin> Connection<R, W> {
         self.send().await
     }
 
-    /// Sends what is unsent. Dropped, it leaves what it did not send yet for the next call.
+    /// Sends what is unsent, and reads meanwhile: the other end may be writing too, and takes nothing
+    /// until that is read. Dropped, it leaves what it did not send yet for the next call.
     async fn send(&mut self) -> Result<(), Failed> {
-        let written = self.writer.write_all_buf(&mut self.unsent).await;
-        let written = written.and(self.writer.flush().await);
-        written.map_err(|_broken| Failed::Closed)
+        while !self.unsent.is_empty() {
+            let line = tokio::select! {
+                biased;
+                written = self.writer.write_buf(&mut self.unsent) => match written {
+                    Ok(1..) => continue,
+                    Ok(0) | Err(_) => return Err(Failed::Closed),
+                },
+                line = self.lines.next() => line,
+            };
+            self.take(line)?;
+        }
+        self.writer.flush().await.map_err(|_broken| Failed::Closed)
     }
 }
 

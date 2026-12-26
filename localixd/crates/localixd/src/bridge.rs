@@ -15,6 +15,7 @@ pub mod opening;
 pub mod probe;
 
 use std::borrow::Cow;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;
 use std::time::Duration;
 
@@ -143,7 +144,8 @@ enum Ended {
     Daemon,
 }
 
-/// Carries lines both ways until one side ends.
+/// Carries lines both ways until one side ends. Neither way waits for the other: a client that writes
+/// a long line before it reads again would else wait for this, and this for it.
 async fn relay(
     (mut to_stdout, mut from_stdin): (LineSink, LineStream),
     (to_daemon, from_daemon): (&mut LineSink, &mut LineStream),
@@ -157,35 +159,85 @@ async fn relay(
         owed.down(&line);
         to_stdout.send(line).await?;
     }
-    let mut input_ended = false;
-    loop {
-        if input_ended && owed.calls.is_empty() {
-            return Ok(Ended::Client);
+    // Held for a line at a time, never over a wait.
+    let owed = RefCell::new(owed);
+    let input_ended = Cell::new(false);
+    let settled = || input_ended.get() && owed.borrow().calls.is_empty();
+    let up = async {
+        while let Some(line) = from_stdin.next().await {
+            let line = line?;
+            owed.borrow_mut().up(&line);
+            to_daemon.send(line).await?;
         }
-        tokio::select! {
-            line = from_stdin.next(), if !input_ended => match line {
-                Some(line) => {
-                    let line = line?;
-                    owed.up(&line);
-                    to_daemon.send(line).await?;
-                }
-                None => input_ended = true,
-            },
-            line = from_daemon.next() => match line {
-                Some(line) => {
-                    let line = line?;
-                    owed.down(&line);
-                    to_stdout.send(line).await?;
-                }
-                None => return Ok(Ended::Daemon),
-            },
+        input_ended.set(true);
+        if !settled() {
+            std::future::pending::<()>().await;
         }
+        Ok(Ended::Client)
+    };
+    let down = async {
+        while let Some(line) = from_daemon.next().await {
+            let line = line?;
+            owed.borrow_mut().down(&line);
+            to_stdout.send(line).await?;
+            if settled() {
+                return Ok(Ended::Client);
+            }
+        }
+        Ok(Ended::Daemon)
+    };
+    tokio::select! {
+        ended = up => ended,
+        ended = down => ended,
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::Owed;
+    use std::io::Error;
+    use std::time::Duration;
+
+    use futures::channel::mpsc;
+    use futures::{SinkExt as _, StreamExt as _};
+    use localixd_transport::{LineSink, LineStream};
+
+    use super::{Owed, opening, relay};
+
+    /// A way for lines that holds next to nothing until it is read.
+    fn way() -> (LineSink, LineStream) {
+        let (to, from) = mpsc::channel::<String>(0);
+        (
+            Box::pin(to.sink_map_err(Error::other)),
+            Box::pin(from.map(Ok)),
+        )
+    }
+
+    #[tokio::test]
+    async fn a_client_that_reads_nothing_is_heard_all_the_same() {
+        let (to_client, _unread) = way();
+        let (mut client, from_client) = way();
+        let (mut to_serve, mut serve_reads) = way();
+        let (mut serve, mut from_serve) = way();
+        let carried = relay(
+            (to_client, from_client),
+            (&mut to_serve, &mut from_serve),
+            opening::Opened::default(),
+        );
+        // More than its ways hold, so that it stands with a line nobody takes.
+        let telling = async { while serve.send("told".to_owned()).await.is_ok() {} };
+        let asking = async {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            client.send("asked".to_owned()).await?;
+            serve_reads.next().await.transpose()
+        };
+        let heard = tokio::select! {
+            _ = carried => None,
+            () = telling => None,
+            heard = tokio::time::timeout(Duration::from_secs(5), asking) => heard.ok(),
+        };
+        let heard = heard.and_then(Result::ok).flatten();
+        assert_eq!(heard.as_deref(), Some("asked"));
+    }
 
     #[test]
     fn an_answer_settles_its_request_whatever_its_result() {
