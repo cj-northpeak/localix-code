@@ -7,6 +7,10 @@
   get three replies to choose from. ⌃⌥T translates at once. The answers come from the model of the chat
   you have open and know the project you have open. It is off until you turn it on in Settings ›
   General › Other Apps.
+- What you attach stands in your words, where the caret is: a picture, a file, anything picked with @.
+  The agent reads the words and the attachments in that same order, so it knows which picture "this
+  one" is. A file still on its way holds its place while you type on. The sent message and the queue
+  show the same order.
 - Localix Code for Chrome is in the Chrome Web Store, and Chrome keeps it up to date.
 - A localixd too old for the app is told in plain words, with the command that updates it where the app
   cannot do it itself. It named two protocol numbers.

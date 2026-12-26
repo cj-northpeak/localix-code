@@ -1,15 +1,17 @@
 /**
  * What the person said: a card at the right, their words as they wrote them (folded past a dozen
- * lines, with Show more), and under it what they attached as the composer's chips: a file or a
- * snippet opens in the editor on a click, a page opens at its address (`sent-opens.ts`), other
- * gathered context opens to show the text that was sent. Until the agent echoes the prompt back it
+ * lines, with Show more), what they attached standing among them where they put it, as the
+ * composer's chips: a file or a snippet opens in the editor on a click, a page opens at its address
+ * (`sent-opens.ts`), other gathered context opens under the card to show the text that was sent. Until the agent echoes the prompt back it
  * shows a touch lighter.
  */
 import type { Intent, PromptPart, UserItem } from '@localix-code/contracts'
-import { memo, useState } from 'react'
+import type { ReactNode } from 'react'
+import { Fragment, memo, useState } from 'react'
 
 import { useAbilities } from '../../abilities.tsx'
 import { PartChip } from '../../composer/part-chip.tsx'
+import { pictureNames, sentName } from '../../composer/part-name.ts'
 import { SOURCE_GLYPHS } from '../../composer/ref-face.ts'
 import { RefGlyph } from '../../composer/ref-glyph.tsx'
 import { messageContext } from '../../lib/vscode-context.ts'
@@ -24,21 +26,22 @@ const FOLD_CHARS = 900
 const wordsOf = (part: PromptPart): string | null =>
   'text' in part && !('label' in part) ? part.text : null
 
+/** The message as words alone, each thing in it by its name: what is folded and copied by. */
 function textOf(parts: readonly PromptPart[]): string {
-  return parts.flatMap((part) => wordsOf(part) ?? []).join('\n\n')
+  return parts.map((part) => wordsOf(part) ?? `@${sentName(part)}`).join('')
 }
 
 function isLong(text: string): boolean {
   return text.length > FOLD_CHARS || text.split('\n').length > FOLD_LINES
 }
 
-function Words({ text }: { readonly text: string }) {
+function Folding({ long, children }: { readonly long: boolean; readonly children: ReactNode }) {
   const [open, setOpen] = useState(false)
-  if (!isLong(text)) return <div className="lx-user-text">{text}</div>
+  if (!long) return <div className="lx-user-text">{children}</div>
   return (
     <>
       <div className="lx-user-text" data-folded={open ? undefined : ''}>
-        {text}
+        {children}
       </div>
       <button
         type="button"
@@ -93,46 +96,55 @@ function ContextChip(props: {
 
 const isContext = (part: PromptPart): part is ContextPart => 'source' in part && 'label' in part
 
-function Attached({ parts }: { readonly parts: readonly PromptPart[] }) {
-  const scope = useSessionScope()
-  const [shown, setShown] = useState<number | null>(null)
-  const at = shown === null ? undefined : parts[shown]
-  const opened = at && isContext(at) ? at : null
+/** One thing attached, in its place among the words. */
+function Attached(props: {
+  readonly part: PromptPart
+  readonly name: string | null
+  readonly open: boolean
+  readonly toggle: () => void
+}) {
+  const { part, name, open, toggle } = props
+  const { post } = useSessionScope()
   return (
-    <>
-      <div className="lx-user-parts">
-        {parts.map((part, index) =>
-          // Parts of one sent message never reorder: the position is their identity.
-          isContext(part) ? (
-            <ContextChip
-              // oxlint-disable-next-line react/no-array-index-key
-              key={index}
-              part={part}
-              open={shown === index}
-              toggle={() => setShown(shown === index ? null : index)}
-              post={scope.post}
-            />
-          ) : (
-            // oxlint-disable-next-line react/no-array-index-key
-            <PartChip key={index} part={part} post={scope.post} />
-          ),
-        )}
-      </div>
-      <Collapse open={opened !== null}>
-        {opened ? <pre className="lx-user-context">{opened.text}</pre> : null}
-      </Collapse>
-    </>
+    <span className="lx-in-text">
+      {isContext(part) ? (
+        <ContextChip part={part} open={open} toggle={toggle} post={post} />
+      ) : (
+        <PartChip part={part} name={name} post={post} />
+      )}
+    </span>
   )
 }
 
 export const UserMessage = memo(function UserMessage({ item }: { readonly item: UserItem }) {
-  const text = textOf(item.parts)
-  const attached = item.parts.filter((part) => wordsOf(part) === null)
+  const { parts } = item
+  const [shown, setShown] = useState<number | null>(null)
+  const at = shown === null ? undefined : parts[shown]
+  const opened = at && isContext(at) ? at : null
+  const text = textOf(parts)
+  const names = pictureNames(parts)
   return (
     <div className="lx-user" data-echo={item.echo} data-vscode-context={messageContext(text)}>
-      {text ? <Words text={text} /> : null}
-      <Collapse open={attached.length > 0}>
-        <Attached parts={attached} />
+      {parts.length === 0 ? null : (
+        <Folding long={isLong(text)}>
+          {parts.map((part, index) => (
+            // Parts of one sent message never reorder: the position is their identity.
+            // oxlint-disable-next-line react/no-array-index-key
+            <Fragment key={index}>
+              {wordsOf(part) ?? (
+                <Attached
+                  part={part}
+                  name={names[index] ?? null}
+                  open={shown === index}
+                  toggle={() => setShown(shown === index ? null : index)}
+                />
+              )}
+            </Fragment>
+          ))}
+        </Folding>
+      )}
+      <Collapse open={opened !== null}>
+        {opened ? <pre className="lx-user-context">{opened.text}</pre> : null}
       </Collapse>
     </div>
   )

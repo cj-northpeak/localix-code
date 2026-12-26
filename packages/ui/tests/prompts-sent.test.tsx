@@ -4,6 +4,7 @@
  * chat did not start, keeps its words and goes again as a prompt of its own.
  */
 import { afterAll, afterEach, expect, test } from 'bun:test'
+import { EditorView } from '@codemirror/view'
 import { MotionGlobalConfig } from 'motion/react'
 import type { ReactNode } from 'react'
 import { act } from 'react'
@@ -26,7 +27,7 @@ import { DraftScreen } from '../src/home/draft-screen.tsx'
 import { HistoryProvider } from '../src/home/history.tsx'
 import type { Draft, Signal, UiHost } from '../src/host.tsx'
 import { EMPTY_DRAFT, HostProvider } from '../src/host.tsx'
-import { openPage, typeInto } from './support/page.ts'
+import { openPage } from './support/page.ts'
 
 const page = openPage()
 Object.assign(globalThis, {
@@ -159,9 +160,11 @@ test('a new chat’s first prompt starts it; one that failed keeps its words and
       <DraftScreen state={NEW_CHAT} />
     </HistoryProvider>,
   )
-  const field = node.querySelector('textarea')
+  const field = node.querySelector<HTMLElement>('.lx-composer-input')
   if (field === null) throw new Error('no composer')
-  await act(async () => typeInto(field, 'Fix the cart'))
+  await act(async () =>
+    EditorView.findFromDOM(field)?.dispatch({ changes: { from: 0, insert: 'Fix the cart' } }),
+  )
   await act(async () => {
     const enter = new page.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
     field.dispatchEvent(enter as unknown as Event)

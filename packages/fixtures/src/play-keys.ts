@@ -3,12 +3,12 @@
  * the page its next frames (what a press opened, a host's answer), `=text` types the text into
  * the field that has the focus, else the screen's search field (a phone leaves the chats' search
  * unfocused, so no keyboard rises), else the composer's; any other token is a key pressed there
- * (`Mod+.` holds Cmd and Ctrl). The text goes through the field's own setter, so React hears an
- * input event. The catalogue plays them on a story drawn alone, so a story that types (a search
+ * (`Mod+.` holds Cmd and Ctrl). A plain field's text goes through its own setter, so React hears
+ * an input event; the composer's, an editor of its own, is typed as the browser types. The catalogue plays them on a story drawn alone, so a story that types (a search
  * that finds nothing) shows what it types.
  */
 
-/** A field a story types into: the composer's textarea or a search's input. */
+/** A plain field a story types into: a search's input, a note's area. */
 type Field = HTMLTextAreaElement | HTMLInputElement
 
 const isField = (node: Element | null): node is Field =>
@@ -17,7 +17,7 @@ const isField = (node: Element | null): node is Field =>
 /** Where a key goes: the focused field, else the screen's search, else the composer. */
 function target(): Element | null {
   const focused = document.activeElement
-  if (isField(focused)) return focused
+  if (isField(focused) || typesItself(focused)) return focused
   return (
     document.querySelector('input[type="search"]') ??
     document.querySelector('.lx-composer-input') ??
@@ -34,6 +34,15 @@ function setText(field: Field, text: string): void {
   descriptor?.set?.call(field, text)
   field.setSelectionRange(text.length, text.length)
   field.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
+/** The composer's field: the browser types into it where its caret is. */
+const typesItself = (node: Element | null): node is HTMLElement =>
+  node instanceof HTMLElement && node.isContentEditable
+
+function typeText(field: HTMLElement, text: string): void {
+  field.focus()
+  document.execCommand('insertText', false, text)
 }
 
 /** `Mod+.` is the key `.` with Cmd and Ctrl held; any other token is that key alone. */
@@ -54,6 +63,7 @@ export async function playKeys(keys: readonly string[], pause: () => Promise<voi
     if (key !== 'wait') {
       const field = target()
       if (key.startsWith('=') && isField(field)) setText(field, key.slice(1))
+      else if (key.startsWith('=') && typesItself(field)) typeText(field, key.slice(1))
       else field?.dispatchEvent(keyEvent(key))
     }
     // One after another, as typing is: each key's effect is drawn before the next.

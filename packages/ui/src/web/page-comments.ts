@@ -7,6 +7,7 @@
 import type { ContextRef, DraftPart, ElementEvidence } from '@localix-code/contracts'
 import { ELEMENT_LIMITS } from '@localix-code/contracts'
 
+import { placeLast, withoutParts } from '../composer/draft-text.ts'
 import type { Draft } from '../host.tsx'
 import type { PageMarks, PickedElement } from './web-pages.ts'
 
@@ -75,18 +76,17 @@ export const commentAt = (all: readonly Comment[], picked: PickedElement): Comme
 
 /** The draft with `comment`: in its own place where it was, else after the rest. */
 export function withComment(draft: Draft, comment: Comment): Draft {
-  const part: DraftPart = { kind: 'ref', ref: comment }
+  const part: RefPart = { kind: 'ref', ref: comment }
   const own = (one: DraftPart) => commentOf(one, pageOf(comment) ?? '')?.id === comment.id
-  return draft.parts.some(own)
-    ? { ...draft, parts: draft.parts.map((one) => (own(one) ? part : one)) }
-    : { ...draft, parts: [...draft.parts, part] }
+  if (draft.parts.some(own))
+    return { ...draft, parts: draft.parts.map((one) => (own(one) ? part : one)) }
+  const { caret: _, ...next } = placeLast(draft, [part])
+  return next
 }
 
 /** The draft without the comment `id` of the page `page`. */
-export const withoutComment = (draft: Draft, page: string, id: string): Draft => ({
-  ...draft,
-  parts: draft.parts.filter((part) => commentOf(part, page)?.id !== id),
-})
+export const withoutComment = (draft: Draft, page: string, id: string): Draft =>
+  withoutParts(draft, (part) => commentOf(part, page)?.id === id)
 
 /** What the page at `url` shows of `all`: each one's number, and `on`, the element written about. */
 export const marksOf = (

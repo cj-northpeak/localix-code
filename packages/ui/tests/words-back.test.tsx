@@ -5,10 +5,11 @@
  * alone, until it is sent again or hidden.
  */
 import { afterAll, afterEach, expect, test } from 'bun:test'
-import { act, useRef } from 'react'
+import { act, useCallback, useRef } from 'react'
 import type { Root } from 'react-dom/client'
 import { createRoot } from 'react-dom/client'
 
+import type { MessageField } from '../src/composer/field/message-field.ts'
 import { useDraft } from '../src/composer/use-draft.ts'
 import { AlertLine } from '../src/dock/alert-line.tsx'
 import { useSaidAlert } from '../src/dock/said-alert.ts'
@@ -26,10 +27,16 @@ afterEach(async () => {
   document.body.innerHTML = ''
 })
 
+/** What a field is asked beside its keyboard: this one is drawn by React from the draft. */
+const UNSEEN = { show: () => undefined, awaitedAt: () => null, caret: () => ({ from: 0, to: 0 }) }
+
 /** A chat's field with the line over it, as the dock has them. */
 function Chat({ id }: { readonly id: string }) {
-  const input = useRef<HTMLTextAreaElement>(null)
-  const { draft, clear } = useDraft(id, input)
+  const field = useRef<MessageField>(null)
+  const { draft, clear } = useDraft(id, field)
+  const input = useCallback((node: HTMLTextAreaElement | null) => {
+    field.current = node && ({ node, ...UNSEEN } as unknown as MessageField)
+  }, [])
   const alert = useSaidAlert(id)
   return (
     <>

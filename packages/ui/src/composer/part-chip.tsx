@@ -11,15 +11,18 @@ import type { FC, ReactNode } from 'react'
 import { lineSuffix } from '../lib/linkify.ts'
 import { basename } from '../lib/paths.ts'
 import { fileContext } from '../lib/vscode-context.ts'
+import { sentName } from './part-name.ts'
 import type { Glyph } from './ref-face.ts'
 import { fileGlyph } from './ref-face.ts'
-import { ImagePreview, useImageChip } from './ref-chip.tsx'
+import { PictureChip } from './picture-chip.tsx'
 import { RefGlyph } from './ref-glyph.tsx'
 
 type ChipPart = Exclude<PromptPart, { kind: 'context' }>
 
 interface PartChipProps {
   readonly part: ChipPart
+  /** What a picture is called where it stands (`part-name.ts`). */
+  readonly name?: string | null
   readonly post: (intent: Intent) => void
 }
 
@@ -89,20 +92,9 @@ const CHIPS: ChipViews = {
       open={() => post({ type: 'file.open', path: part.path, lines: part.lines, side: false })}
     />
   ),
-  image: function ImageChip({ part, post }) {
-    const name = part.name ?? 'Image'
-    const { src, large, press } = useImageChip(part, name, post)
-    return (
-      <span className="lx-chip lx-chip-image">
-        <button type="button" className="lx-chip-main" title={`Open ${name}`} onClick={press}>
-          <img ref={large.small} className="lx-chip-thumb" src={src} alt="" />
-          <span className="lx-chip-name">{name}</span>
-        </button>
-        <ImagePreview mime={part.mime} data={part.data} />
-        {large.view}
-      </span>
-    )
-  },
+  image: ({ part, name, post }) => (
+    <PictureChip part={part} name={name ?? sentName(part)} post={post} />
+  ),
 }
 
 export function PartChip(props: PartChipProps) {

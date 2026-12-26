@@ -20,9 +20,20 @@ const PARTS: {
 
 const partText = (part: PromptPart) => (PARTS[part.kind] as (part: PromptPart) => string)(part)
 
+/** What the person said, each thing attached by its name where it stood, a space from the words. */
+function saidText(parts: readonly PromptPart[]): string {
+  return parts
+    .map(partText)
+    .reduce(
+      (all, next) =>
+        /\S$/.test(all) && /^[^\s.,;:!?)]/.test(next) ? `${all} ${next}` : all + next,
+      '',
+    )
+}
+
 const LINES: { readonly [K in Item['kind']]: (item: Extract<Item, { kind: K }>) => string | null } =
   {
-    user: (item) => `You: ${item.parts.map(partText).join(' ')}`,
+    user: (item) => `You: ${saidText(item.parts)}`,
     text: (item) => `Agent: ${item.markdown}`,
     tool: (item) => `[tool] ${item.title} — ${item.status}`,
     thought: () => null,

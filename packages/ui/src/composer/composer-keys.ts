@@ -1,12 +1,11 @@
 /**
  * The composer field's keys: Ctrl+Space opens the list again at a token, Cmd/Ctrl+. the model
  * picker, then the `@` list's level
- * keys (→ in, ← or Backspace on an empty query out), then the popup's keys (`popup-keys.ts`), then Backspace at the very start taking the last chip, then Escape as Stop
+ * keys (→ in, ← or Backspace on an empty query out), then the popup's keys (`popup-keys.ts`), then Escape as Stop
  * while the agent works and the field is empty, then sending by the person's setting (Enter, or
- * Cmd/Ctrl+Enter).
+ * Cmd/Ctrl+Enter). Every other key is the field's own (`field/message-field.ts`), which asks here
+ * first and never while a word is being composed.
  */
-import type { KeyboardEvent } from 'react'
-
 import type { PopupStep } from './popup-keys.ts'
 import { popupStep } from './popup-keys.ts'
 import { shownItems } from './suggest-popup.tsx'
@@ -23,8 +22,6 @@ export interface KeyDeps {
   /** Cmd/Ctrl+.: opens the model picker. */
   readonly openModel: () => void
   readonly enterSends: boolean
-  /** Takes the last chip; false when there is none. */
-  readonly takeChip: () => boolean
   /** A turn runs and the field is empty: the round button is Stop, and so is Escape. */
   readonly stops: boolean
   readonly stop: () => void
@@ -37,24 +34,15 @@ export interface KeyDeps {
 export const entersSend = (setting: boolean, touch: boolean): boolean => setting && !touch
 
 function sendKey(event: KeyboardEvent, enterSends: boolean): boolean {
-  if (event.key !== 'Enter' || event.nativeEvent.isComposing) return false
+  if (event.key !== 'Enter' || event.isComposing) return false
   const modified = event.metaKey || event.ctrlKey
   return enterSends ? !event.shiftKey && !modified : modified
 }
 
-/** Backspace with the caret at the very start and nothing selected. */
-const atStart = (event: KeyboardEvent<HTMLTextAreaElement>): boolean =>
-  event.key === 'Backspace' &&
-  event.currentTarget.selectionStart === 0 &&
-  event.currentTarget.selectionEnd === 0 &&
-  !event.altKey &&
-  !event.metaKey &&
-  !event.ctrlKey
-
 function popupKey(event: KeyboardEvent, suggest: Suggest): PopupStep | null {
   const open = suggest.open
   if (!open) return null
-  const other = event.altKey || event.metaKey || event.ctrlKey || event.nativeEvent.isComposing
+  const other = event.altKey || event.metaKey || event.ctrlKey || event.isComposing
   const press = { key: event.key, shift: event.shiftKey, other }
   return popupStep(press, suggest.active, shownItems(open).length)
 }
@@ -108,20 +96,17 @@ export function keyHandler(deps: KeyDeps) {
     accept: (step) => deps.pick(step.index),
     close: () => deps.suggest.close(),
   }
-  return (event: KeyboardEvent<HTMLTextAreaElement>) => {
+  /** Whether the key was taken: the field then does nothing with it. */
+  return (event: KeyboardEvent): boolean => {
     const step = popupKey(event, deps.suggest)
-    if (shortcutKey(event, deps) || levelKey(event, deps)) {
-      event.preventDefault()
-    } else if (step) {
-      event.preventDefault()
+    if (shortcutKey(event, deps) || levelKey(event, deps)) return true
+    if (step) {
       ;(steps[step.type] as (step: PopupStep) => void)(step)
-    } else if (atStart(event) && deps.takeChip()) {
-      event.preventDefault()
-    } else if (stopKey(event, deps)) {
-      event.preventDefault()
-    } else if (sendKey(event, deps.enterSends)) {
-      event.preventDefault()
-      deps.send()
+      return true
     }
+    if (stopKey(event, deps)) return true
+    if (!sendKey(event, deps.enterSends)) return false
+    deps.send()
+    return true
   }
 }

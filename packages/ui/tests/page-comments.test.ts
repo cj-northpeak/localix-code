@@ -6,6 +6,7 @@ import { expect, test } from 'bun:test'
 
 import { commentNumber } from '../src/composer/draft-parts.ts'
 import type { Draft } from '../src/host.tsx'
+import { unmarked } from '../src/composer/draft-text.ts'
 import { EMPTY_DRAFT } from '../src/host.tsx'
 import { commentRef } from '../src/web/page-comments.ts'
 import type { Comment } from '../src/web/page-comments.ts'
@@ -66,7 +67,8 @@ test('an element pressed again is its comment; one without a selector is always 
 test('a comment changed keeps its number, and the words typed in the message stay', () => {
   const now = withComment(two, comment('a', 'smaller'))
   expect(commentsOn(now, 'p1').map(({ note }) => note)).toEqual(['smaller', 'blue'])
-  expect(now.text).toBe('Look at these')
+  expect(now.text).toBe(two.text)
+  expect(unmarked(now.text).trim()).toBe('Look at these')
 })
 
 test('one taken away leaves the rest, numbered anew', () => {

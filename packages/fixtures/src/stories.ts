@@ -13,6 +13,7 @@ import { LOG_STORIES } from './log-stories.ts'
 import { MARKDOWN_STORIES } from './markdown-story.ts'
 import { ASK_STORIES } from './ask-stories.ts'
 import { COMPOSER_STORIES } from './composer-story.ts'
+import { inlineStory } from './inline-story.ts'
 import { CWD, EDITOR_HOST, iid, listState, must, session, sid, tool, user } from './fixtures.ts'
 import { QUEUE_STORIES } from './queue-stories.ts'
 import { chainItems, editBody, turn } from './scenes.ts'
@@ -38,6 +39,7 @@ const BARE = { ...EMPTY_STATE, host: EDITOR_HOST }
 
 const STORIES: Readonly<Record<string, (now: number) => Story>> = {
   ...COMPOSER_STORIES,
+  'composer-inline': inlineStory,
   ...TRANSCRIPT_STORIES,
   ...AGENTS_STORIES,
   ...LOG_STORIES,

@@ -2,7 +2,7 @@
   "raw-px": {
     "apps/vscode/page/src/dev/themes.css": 1,
     "packages/ui/src/styles/composer-context.css": 3,
-    "packages/ui/src/styles/composer.css": 2,
+    "packages/ui/src/styles/composer.css": 1,
     "packages/ui/src/styles/controls.css": 8,
     "packages/ui/src/styles/history.css": 1,
     "packages/ui/src/styles/home.css": 2,

@@ -32,7 +32,13 @@ export function readImages(files: readonly File[]): Promise<DraftPart[]> {
   )
 }
 
-/** The images in a clipboard or drop, as parts; empty when there are none. */
-export function imageParts(data: DataTransfer): Promise<DraftPart[]> {
-  return readImages([...data.files])
+/** What a browser calls every picture copied from a screen or a page: no name of its own. */
+const NAMELESS = 'image.png'
+
+/** The images in a clipboard, as parts; empty when there are none. */
+export async function imageParts(data: DataTransfer): Promise<DraftPart[]> {
+  const parts = await readImages([...data.files])
+  return parts.map((part) =>
+    'data' in part && part.name === NAMELESS ? { ...part, name: null } : part,
+  )
 }

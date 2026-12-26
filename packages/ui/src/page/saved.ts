@@ -2,6 +2,7 @@
  * What a host kept of the page (`Saved`: its route and drafts), read back as the page starts:
  * null when it is none, and chips a page of an older shape saved are dropped.
  */
+import { inStep, withoutParts } from '../composer/draft-text.ts'
 import type { Draft } from '../host.tsx'
 import type { Saved } from './store.ts'
 
@@ -9,11 +10,10 @@ import type { Saved } from './store.ts'
 const CHIP_KINDS: ReadonlySet<unknown> = new Set(['ref', 'image'])
 
 function cleanDraft(draft: Draft): Draft {
+  const text = typeof draft.text === 'string' ? draft.text : ''
   const parts = Array.isArray(draft.parts) ? draft.parts : []
-  return {
-    text: typeof draft.text === 'string' ? draft.text : '',
-    parts: parts.filter((part: { readonly kind?: unknown }) => CHIP_KINDS.has(part.kind)),
-  }
+  // In step as it was kept, then without what this page does not know, each with its mark.
+  return withoutParts(inStep({ text, parts }), (part) => !CHIP_KINDS.has(part.kind))
 }
 
 export function savedState(raw: unknown): Saved | null {

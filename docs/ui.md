@@ -557,27 +557,27 @@ weight goes no further than 500 on a control and 600 on a title.
   28 pt under a hairline: Back (a 24 pt icon button), then `@` and each level opened in
   Callout (a folder's name, "Commits"), each a way back to its level, the last in `--lx-fg` and
   semibold; Backspace with nothing typed after the `@` goes up one. Return or Tab on a file, a
-  source or a commit, or Tab on a folder, attaches it as a chip and takes the `@` and its word
-  out of the draft.
-- **The draft's context** is a row of chips between the suggestions and the field, 8 pt over
-  the field's text and on its left edge; it is not there while it holds nothing. It is the
-  sideways row (`.across`) and never wraps. A chip is 24 pt, `--lx-radius-2`, the inner hairline and
-  no fill at rest, `--lx-veil-2` pointed at: a 20 pt place for its picture (14 pt), the name in
-  Callout and medium weight, then the rest in `--lx-fg-soft` (`:12-20`, a folder's `/`), at most
-  240 pt with the name cut at its end; the path from the session's folder is its tooltip, and
-  a press opens it (a file in the session's editor at its line, a folder in Files). Pointed
-  at or reached by the keyboard, its act takes the picture's place as a 20 pt icon button:
-  Remove (×). The editor's file, or its selection, is a chip of its own, first and taken by
-  default ("From the editor" in its tooltip); its act is Leave Out (the crossed eye). Left
-  out, the crossed eye stays in its picture's place and its name turns `--lx-fg-soft`, until the
-  editor's file or selection changes or the message goes; Include takes it back. A chip
-  attached for the same file and lines stands in for it. Send works with chips and no words.
-- **A file picked shows at once** (`composer/attaching-chip.tsx`): its chip stands in the row from
+  source or a commit, or Tab on a folder, attaches it in the place of
+  the `@` and its word.
+- **What is attached stands in the words** (`composer/field/`, `composer/draft-text.ts`), at the
+  caret, and goes to the agent there: the message is read in the order it is seen. It reads as a word
+  of the message: its picture (a file's as the side's tree draws it, a source's line glyph, a
+  picture's own thumbnail), then its name in the words' size and ink, its lines in `--lx-fg-soft`
+  (`:12-20`), at most 240 pt and cut at its end, with no frame, no ground and no line taller than the
+  rest. It is one thing to the caret, to a selection and to Backspace; an undo puts it back, and a
+  copied stretch keeps it. The path is its tooltip, and a press opens it. Pointed at, Remove (×) takes
+  its picture's place, and a picture shows larger over it. Pictures with no name are Image 1, Image 2.
+  Send works with attachments and no words.
+- **What the editor offers** (its file, or its selection) is no word of the message: a chip in a row
+  of its own over the field, taken by default, its act Leave Out (the crossed eye) or Include, until
+  the editor's file or selection changes or the message goes. The same file and lines attached in the
+  words stand in for it.
+- **A file picked shows at once** (`composer/attaching-chip.tsx`): it stands in the words from
   the pick, a picture or a video by its first frame, dim under a ring that fills with what the
   computer has taken of it (`leaving`, never a guess; it turns until the first of it has gone),
   and clears as it arrives in the same place. Files go one after another, each to the chat it was
   picked in. × takes one back on its way. Send pressed meanwhile waits and goes by itself with
-  every file in it. Under a finger a picture and a video are 56px tiles with no name in sight.
+  every file in it.
 - **A source of the session is a chip too**: the uncommitted changes ("Changes", then the
   project folder's name), the session's terminal ("Terminal", then its title) and a commit (its
   short name, then its subject), each with its line glyph (14 pt) in the picture's place and the
@@ -590,7 +590,7 @@ weight goes no further than 500 on a control and 600 on a title.
   becomes chips; a picture goes with the message as itself. While a drag the chat takes is
   over it, a 2 pt line of `--focus` runs round the page 4 pt in, `--lx-radius-4`, over everything and
   moving nothing; it fades in and out over `--lx-t-fade`.
-- **A sent message shows its parts** as the same chips under its words, without acts; a press
+- **A sent message shows its parts** where they stood among its words, without acts; a press
   opens the file or shows what a source names, as in the field. A chat opened again reads them
   back from what was sent.
 - **Paths in an answer open where they point**: inline code that reads as a path, a Markdown

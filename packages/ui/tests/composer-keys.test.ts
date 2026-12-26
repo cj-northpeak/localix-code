@@ -4,33 +4,20 @@
  * words in the field Escape stops nothing.
  */
 import { expect, test } from 'bun:test'
-import type { KeyboardEvent } from 'react'
 
 import type { KeyDeps } from '../src/composer/composer-keys.ts'
 import { keyHandler } from '../src/composer/composer-keys.ts'
 import type { Suggest } from '../src/composer/use-suggest.ts'
 
-interface Pressed {
-  readonly prevented: () => boolean
-  readonly event: KeyboardEvent<HTMLTextAreaElement>
-}
-
-function press(key: string): Pressed {
-  let prevented = false
-  const event = {
+const press = (key: string): KeyboardEvent =>
+  ({
     key,
     altKey: false,
     metaKey: false,
     ctrlKey: false,
     shiftKey: false,
-    nativeEvent: { isComposing: false },
-    currentTarget: { selectionStart: 0, selectionEnd: 0 },
-    preventDefault: () => {
-      prevented = true
-    },
-  } as unknown as KeyboardEvent<HTMLTextAreaElement>
-  return { prevented: () => prevented, event }
-}
+    isComposing: false,
+  }) as unknown as KeyboardEvent
 
 function deps(over: Partial<KeyDeps>): { readonly deps: KeyDeps; readonly stopped: () => number } {
   let stopped = 0
@@ -49,7 +36,6 @@ function deps(over: Partial<KeyDeps>): { readonly deps: KeyDeps; readonly stoppe
     send: () => undefined,
     openModel: () => undefined,
     enterSends: true,
-    takeChip: () => false,
     stops: false,
     stop: () => {
       stopped += 1
@@ -60,18 +46,14 @@ function deps(over: Partial<KeyDeps>): { readonly deps: KeyDeps; readonly stoppe
 
 test('Escape stops the turn while the agent works and the field is empty', () => {
   const made = deps({ stops: true })
-  const key = press('Escape')
-  keyHandler(made.deps)(key.event)
+  expect(keyHandler(made.deps)(press('Escape'))).toBe(true)
   expect(made.stopped()).toBe(1)
-  expect(key.prevented()).toBe(true)
 })
 
 test('Escape stops nothing when no turn runs, or the field holds words', () => {
   const idle = deps({ stops: false })
-  const key = press('Escape')
-  keyHandler(idle.deps)(key.event)
+  expect(keyHandler(idle.deps)(press('Escape'))).toBe(false)
   expect(idle.stopped()).toBe(0)
-  expect(key.prevented()).toBe(false)
 })
 
 test('an open list takes Escape first and the turn keeps running', () => {
@@ -85,7 +67,7 @@ test('an open list takes Escape first and the turn keeps running', () => {
       closed += 1
     },
   } as unknown as Suggest
-  keyHandler({ ...made.deps, suggest })(press('Escape').event)
+  keyHandler({ ...made.deps, suggest })(press('Escape'))
   expect(closed).toBe(1)
   expect(made.stopped()).toBe(0)
 })

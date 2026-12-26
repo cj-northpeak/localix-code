@@ -1,9 +1,8 @@
 /**
  * A chip in the composer: a ref (its glyph, label and dimmed suffix; the full path on hover; a
  * click opens files, selections and symbols in the editor, another chat here, and anything else
- * where the editor keeps it: Problems, a terminal, Source Control, GitHub) or an image (opened in
- * the editor's preview on a click) (a small thumbnail), each
- * with a remove button. The implicit chip is the focused editor offered as context: dimmed while
+ * where the editor keeps it: Problems, a terminal, Source Control, GitHub) or a picture
+ * (`picture-chip.tsx`), each with a remove button. The implicit chip is the focused editor offered as context: dimmed while
  * left out, with an eye that takes it in or leaves it out of this prompt.
  */
 import type { ContextRef, DraftPart, Intent } from '@localix-code/contracts'
@@ -11,11 +10,10 @@ import { sessionId } from '@localix-code/contracts'
 import type { FC, KeyboardEvent } from 'react'
 import { useEffect, useRef } from 'react'
 
-import { useCan } from '../abilities.tsx'
-import { useEnlarged } from '../controls/picture-view.tsx'
 import { Icon } from '../icons/icon.tsx'
-import { useCoarse } from '../lib/screen.ts'
 import { fileContext } from '../lib/vscode-context.ts'
+import { nameOf } from './part-name.ts'
+import { PictureChip } from './picture-chip.tsx'
 import type { RefFace } from './ref-face.ts'
 import { refFace } from './ref-face.ts'
 import { AttachThumb } from './attaching-chip.tsx'
@@ -26,6 +24,8 @@ interface ChipProps {
   readonly part: DraftPart
   /** A comment's number on its page. */
   readonly n?: number | null
+  /** What a picture is called where it stands (`part-name.ts`). */
+  readonly name?: string | null
   readonly post: (intent: Intent) => void
   readonly remove: () => void
 }
@@ -49,12 +49,10 @@ function Remove({ remove, name }: { readonly remove: () => void; readonly name: 
 function removeKey(event: KeyboardEvent, remove: () => void): void {
   if (event.key !== 'Backspace' && event.key !== 'Delete') return
   event.preventDefault()
-  const chip = event.currentTarget.closest('.lx-chip')
-  const next = chip?.nextElementSibling?.querySelector<HTMLElement>('.lx-chip-main')
+  // The words it stands in take the keys back, the caret where it stood.
+  const words = event.currentTarget.closest<HTMLElement>('.lx-composer-input')
   remove()
-  // The next chip takes the focus, else the field the chips belong to.
-  if (next) next.focus()
-  else document.querySelector<HTMLElement>('.lx-composer-input')?.focus()
+  words?.focus()
 }
 
 /** What the editor's menu needs of a chip that names a file or a folder. */
@@ -72,6 +70,9 @@ const previewOf = (target: ContextRef) =>
   'path' in target && target.path !== null && 'lines' in target && target.lines === null
     ? previewAt(target.path)
     : null
+
+/** Lines join the file's name (`cart.ts:3-9`); a folder is a word of its own (`Changes shop`). */
+const beside = (suffix: string): string => (suffix.startsWith(':') ? suffix : ` ${suffix}`)
 
 function RefBody({
   target,
@@ -101,7 +102,7 @@ function RefBody({
       )}
       <span className="lx-chip-name">
         {face.label}
-        {face.suffix ? <span className="lx-chip-range">{face.suffix}</span> : null}
+        {face.suffix ? <span className="lx-chip-range">{beside(face.suffix)}</span> : null}
       </span>
     </>
   )
@@ -135,27 +136,12 @@ type Views = {
   >
 }
 
-type ImagePart = Extract<DraftPart, { readonly kind: 'image' }>
-
-/**
- * What an image chip draws and what a press on it does, in the draft and once sent: the host's own
- * preview where it has one and a mouse is the pointer, else the picture large in the page.
- */
-export function useImageChip(part: ImagePart, name: string, post: ChipProps['post']) {
-  const opens = useCan('image.open')
-  const byHand = useCoarse()
-  const src = `data:${part.mime};base64,${part.data}`
-  const large = useEnlarged(src, name)
-  const show = () => post({ type: 'image.open', mime: part.mime, data: part.data, name: part.name })
-  return { src, large, press: opens && !byHand ? show : large.open }
-}
-
 const VIEWS: Views = {
   text: () => null,
   ref: function DraftRef({ part, n = null, post, remove }) {
     const face = refFace(part.ref)
     const chip = useRef<HTMLSpanElement>(null)
-    // A comment made on a page comes into sight in the row, which may be longer than the field.
+    // A comment made on a page comes into sight in the message, which may be longer than the field.
     useEffect(() => {
       if (n !== null) chip.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     }, [n])
@@ -171,39 +157,20 @@ const VIEWS: Views = {
       </span>
     )
   },
-  image: function ImageChip({ part, post, remove }) {
-    const name = part.name ?? 'Pasted image'
-    const { src, large, press } = useImageChip(part, name, post)
-    // A button either way: it is where the keyboard removes the chip.
+  // A button either way: it is where the keyboard removes the chip.
+  image: ({ part, name: called, post, remove }) => {
+    const name = called ?? nameOf(part)
     return (
-      <span className="lx-chip lx-chip-image">
-        <button
-          type="button"
-          className="lx-chip-main"
-          title={`Open ${name}`}
-          onClick={press}
-          onKeyDown={(event) => removeKey(event, remove)}
-        >
-          <span className="lx-chip-media">
-            <img ref={large.small} className="lx-chip-thumb" src={src} alt="" />
-          </span>
-          <span className="lx-chip-name">{name}</span>
-        </button>
-        <ImagePreview mime={part.mime} data={part.data} />
+      <PictureChip
+        part={part}
+        name={name}
+        post={post}
+        onKeyDown={(event) => removeKey(event, remove)}
+      >
         <Remove remove={remove} name={name} />
-        {large.view}
-      </span>
+      </PictureChip>
     )
   },
-}
-
-/** A larger look at an attached image while the chip is pointed at or focused. */
-export function ImagePreview({ mime, data }: { readonly mime: string; readonly data: string }) {
-  return (
-    <span className="lx-chip-preview" aria-hidden="true">
-      <img src={`data:${mime};base64,${data}`} alt="" />
-    </span>
-  )
 }
 
 export function RefChip(props: ChipProps) {

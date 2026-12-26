@@ -21,11 +21,11 @@ test('keys typed at once after a click on New task go to the field', async ({ pa
   await field.click()
   await page.keyboard.type('Fix the login')
   await expect(field).toHaveValue('Fix the login')
-  await expect(composer).toHaveValue('')
+  await expect(composer).toHaveText('')
   // A second time, after the chat took the keys back.
   await composer.click()
   await field.click()
   await page.keyboard.type('Fi')
   await expect(field).toHaveValue('Fix the loginFi')
-  await expect(composer).toHaveValue('')
+  await expect(composer).toHaveText('')
 })

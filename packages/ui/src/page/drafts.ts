@@ -5,6 +5,7 @@
  */
 import type { Insert } from '../composer/draft-parts.ts'
 import { inserted } from '../composer/draft-parts.ts'
+import { inStep } from '../composer/draft-text.ts'
 import type { Draft } from '../host.tsx'
 import { EMPTY_DRAFT } from '../host.tsx'
 
@@ -24,6 +25,10 @@ function updateDrafts(
   return Object.fromEntries(next.slice(-MAX_DRAFTS))
 }
 
+/** Kept drafts as this page has them: an older page kept its attachments beside the words. */
+const opened = (kept: Readonly<Record<string, Draft>>): Record<string, Draft> =>
+  Object.fromEntries(Object.entries(kept).map(([key, draft]) => [key, inStep(draft)]))
+
 export interface Drafts {
   readonly all: () => Readonly<Record<string, Draft>>
   readonly read: (key: string) => Draft
@@ -40,7 +45,7 @@ export interface Drafts {
 }
 
 export function createDrafts(first: Readonly<Record<string, Draft>>, persist: () => void): Drafts {
-  let drafts: Record<string, Draft> = { ...first }
+  let drafts = opened(first)
   let saving: ReturnType<typeof setTimeout> | undefined
   const listeners = new Set<() => void>()
   const tell = () => {
@@ -75,7 +80,7 @@ export function createDrafts(first: Readonly<Record<string, Draft>>, persist: ()
       persist()
     },
     replace: (next) => {
-      drafts = { ...next }
+      drafts = opened(next)
       tell()
     },
   }

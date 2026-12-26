@@ -148,7 +148,7 @@ test('a swipe down over the chat puts the keyboard away; the text stays', async 
   await finger.move(top, [top[0], top[1] + 120], 8)
   await finger.up(top[0], top[1] + 120)
   await expect(field).not.toBeFocused()
-  await expect(field).toHaveValue('kept')
+  await expect(field).toHaveText('kept')
 })
 
 test('a changed file in Git: held and lifted, its actions open as the sheet', async ({ page }) => {

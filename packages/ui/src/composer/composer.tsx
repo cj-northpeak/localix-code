@@ -1,7 +1,7 @@
 /**
- * The composer: one row of chips over the field (the focused editor offered as implicit context,
- * then what the person attached), the field that grows with the text, the `@` and `/` popup, and
- * the toolbar under it (`toolbar.tsx`). Sending while a turn runs queues the prompt (localixd
+ * The composer: the focused editor offered as implicit context over the field, the field that
+ * grows with the message, what is attached standing among its words (`composer-field.tsx`), the
+ * `@` and `/` popup, and the toolbar under it (`toolbar.tsx`). Sending while a turn runs queues the prompt (localixd
  * holds it). Enter sends and Shift+Enter breaks a line, or Cmd/Ctrl+Enter sends, by the person's
  * setting. Pasted images attach; a drop anywhere on the screen attaches through the composer's
  * handle (`composer-handle.tsx`, `drop-zone.tsx`), as the new chat's start rows write through it.
@@ -9,7 +9,7 @@
  * person takes the field's place (`instead`). The behaviour is `use-composer.ts`; this draws it.
  */
 import type { DraftPart, HarnessView, SessionView, SettingsView } from '@localix-code/contracts'
-import type { ReactNode, RefObject } from 'react'
+import type { ReactNode } from 'react'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 
 import { entryId } from '../controls/option-list.tsx'
@@ -20,7 +20,8 @@ import type { FolderSlot } from './folder-button.tsx'
 import type { DraftSlot } from './toolbar.tsx'
 import { ComposerField } from './composer-field.tsx'
 import { useComposerHandle } from './composer-handle.tsx'
-import { DraftChips } from './draft-chips.tsx'
+import { OfferedRow } from './offered-row.tsx'
+import type { FieldRef } from './use-draft.ts'
 import { SuggestPopup } from './suggest-popup.tsx'
 import { Toolbar } from './toolbar.tsx'
 import { useComposer } from './use-composer.ts'
@@ -88,7 +89,7 @@ function useAskDefer(
 }
 
 function isComposingDraft(
-  input: HTMLTextAreaElement | null,
+  input: HTMLElement | undefined,
   draft: { readonly text: string; readonly parts: readonly DraftPart[] },
 ): boolean {
   if (draft.text.trim().length > 0 || draft.parts.length > 0) return true
@@ -97,20 +98,17 @@ function isComposingDraft(
 
 /** Gives the field its caret back once what stood in its place is gone, at once where the person
  *  asked to write there; the returned call is that asking. */
-function useRestoreOnClear(
-  active: boolean,
-  input: RefObject<HTMLTextAreaElement | null>,
-): () => void {
+function useRestoreOnClear(active: boolean, field: FieldRef): () => void {
   const stood = useRef(active)
   const asked = useRef(false)
   useEffect(() => {
     if (stood.current && !active) {
-      if (asked.current) input.current?.focus({ preventScroll: true })
-      else offerCaret(input.current)
+      if (asked.current) field.current?.node.focus({ preventScroll: true })
+      else offerCaret(field.current?.node)
       asked.current = false
     }
     stood.current = active
-  }, [active, input])
+  }, [active, field])
   return useCallback(() => {
     asked.current = true
   }, [])
@@ -149,14 +147,14 @@ export function Composer(props: ComposerProps) {
   const { deferred, setDeferred } = useAskDefer(
     askCount,
     c.sent,
-    isComposingDraft(c.input.current, c.draft),
+    isComposingDraft(c.field.current?.node, c.draft),
   )
   const showingAsk = Boolean(ask) && !deferred
   const activeInstead = showingAsk ? ask : instead
   const showAskStrip = Boolean(ask) && deferred && !instead
   const later = useCallback(() => setDeferred(true), [setDeferred])
-  const restore = useCallback(() => offerCaret(c.input.current), [c.input])
-  const write = useRestoreOnClear(activeInstead !== null && activeInstead !== undefined, c.input)
+  const restore = useCallback(() => offerCaret(c.field.current?.node), [c.field])
+  const write = useRestoreOnClear(activeInstead !== null && activeInstead !== undefined, c.field)
   useComposerHandle({
     write,
     mention: c.mention,
@@ -180,14 +178,7 @@ export function Composer(props: ComposerProps) {
       {head}
       {showAskStrip ? <AskWaitingStrip count={askCount} review={() => setDeferred(false)} /> : null}
       <Suggestions c={c} idPrefix={prefix} />
-      <DraftChips
-        way={c.way}
-        implicit={c.implicit}
-        parts={c.draft.parts}
-        lit={c.lit}
-        detach={c.detach}
-        post={host.post}
-      />
+      <OfferedRow implicit={c.implicit} parts={c.draft.parts} post={host.post} />
       <ComposerField
         c={c}
         commands={session.commands}

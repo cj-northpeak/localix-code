@@ -29,7 +29,7 @@ function focusUnseen(): string | null {
 /**
  * Showing the focus is judged by what changes when it leaves: the control's or one of its three
  * nearest ancestors' outline, shadow, border or fill (a text field shows it on the frame around
- * it). Measured with transitions off, since a colour that eases still reads as the focused one;
+ * it, an editor on the frame around the whole of it). Measured with transitions off, since a colour that eases still reads as the focused one;
  * the focus is put back after.
  */
 function focusUnshown(): string | null {
@@ -50,7 +50,8 @@ function focusUnshown(): string | null {
         [style.outlineStyle, style.outlineWidth, style.outlineColor, style.boxShadow].join(' '),
         [style.borderColor, style.backgroundColor].join(' '),
       )
-      at = at.parentElement
+      // An editor's field is a few boxes of its own, one control: its frame is what is around them.
+      at = (depth === 0 ? (at.closest<HTMLElement>('.cm-editor') ?? at) : at).parentElement
     }
     return parts.join('|')
   }

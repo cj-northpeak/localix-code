@@ -127,41 +127,11 @@
   font-size: var(--lx-text-xs);
 }
 
-/* The field and the copy behind it that paints a leading `/command` (`slash-mirror.tsx`). */
-.lx-composer-field {
-  position: relative;
-}
-
-.lx-composer-mirror {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  padding: var(--lx-space-3) var(--lx-space-4) var(--lx-space-1);
-  overflow: hidden;
-  color: var(--lx-field-fg);
-  font: inherit;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: break-word;
-  pointer-events: none;
-}
-
-.lx-composer-input[data-painted] {
-  position: relative;
-  color: transparent;
-  caret-color: var(--lx-field-fg);
-}
-
+/* A leading `/command` the agent has, in the field (`field/message-field.ts`). */
 .lx-slash-token {
   border-radius: var(--lx-radius-1);
   background: var(--lx-slash-bg);
   color: var(--lx-slash-fg);
-}
-
-@container lx (max-width: 320px) {
-  .lx-composer-mirror {
-    padding-inline: var(--lx-space-3);
-  }
 }
 
 /* A row that opens a level ends in a chevron. */

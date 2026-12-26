@@ -1,22 +1,25 @@
 /**
- * The composer's behaviour without its look: the draft (text and chips), the implicit editor
- * chip, the popup, sending (a new idempotency key per prompt, `DraftPart[]` text first), stopping,
- * accepting a row (a mention becomes a chip and its typed `@query` goes; a command is written at
- * the start), the keys, and attaching. `composer.tsx` draws it.
+ * The composer's behaviour without its look: the draft (words with things standing among them),
+ * the implicit editor chip, the popup, sending (a new idempotency key per prompt, `DraftPart[]` in
+ * the order they are read), stopping, accepting a row (a mention becomes a chip in the place of its
+ * typed `@query`; a command is written at the start), the keys, and attaching. `composer.tsx`
+ * draws it.
  */
 import type { DraftPart, SessionView } from '@localix-code/contracts'
-import type { RefObject } from 'react'
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 
 import type { Draft } from '../host.tsx'
 import { useHost } from '../host.tsx'
 import { withCommand, withMention } from '../lib/composer-text.ts'
 import { feelTouch } from '../lib/feel.ts'
 import { BUSY } from '../lib/session-facts.ts'
-import { addParts, draftParts, dropLast, insertParts } from './draft-parts.ts'
+import { draftParts, insertParts } from './draft-parts.ts'
+import type { Placed } from './draft-text.ts'
 import { keyHandler } from './composer-keys.ts'
 import { useAttaching } from './use-attaching.ts'
+import type { DraftChange, FieldRef } from './use-draft.ts'
 import { useDraft } from './use-draft.ts'
+import type { MessageField } from './field/message-field.ts'
 import { useImplicit } from './use-implicit.ts'
 import { useRowPicks } from './use-row-picks.ts'
 import { useSuggest } from './use-suggest.ts'
@@ -25,18 +28,6 @@ import { offerCaret } from '../lib/caret.ts'
 import type { Sent } from '../lib/message-ways.ts'
 import { useMessageWays } from '../lib/message-ways.ts'
 
-/** Puts the caret where an edit left it, once the field shows the edit; a field opened on a kept
- *  draft has it after the last word, where the next one goes. */
-export function useCaret(input: RefObject<HTMLTextAreaElement | null>, draft: Draft) {
-  const caret = useRef<number | null>(draft.text.length)
-  useLayoutEffect(() => {
-    if (caret.current === null || !input.current) return
-    input.current.setSelectionRange(caret.current, caret.current)
-    caret.current = null
-  }, [input, draft])
-  return caret
-}
-
 export interface ComposerOptions {
   readonly enterSends: boolean
   readonly implicitContext: boolean
@@ -44,29 +35,11 @@ export interface ComposerOptions {
   readonly openModel: () => void
 }
 
-/** Chips added and taken off, and a prompt's parts put back, words and all. */
-function draftEdits(
-  update: (change: (draft: Draft) => Draft) => void,
-  input: RefObject<HTMLTextAreaElement | null>,
-) {
-  return {
-    attach: (more: readonly DraftPart[]) =>
-      update((now) => ({ ...now, parts: addParts(now.parts, more) })),
-    restore: (more: readonly DraftPart[]) => {
-      update((now) => insertParts(now, more))
-      offerCaret(input.current)
-    },
-    detach: (index: number) =>
-      update((now) => ({ ...now, parts: now.parts.filter((_, at) => at !== index) })),
-  }
-}
-
-/** Ref-backed stable callbacks so toolbar and chip children do not re-render on each keystroke. */
+/** Ref-backed stable callbacks so the toolbar does not re-render on each keystroke. */
 function useStableActs(acts: {
   readonly press: () => void
   readonly mention: () => void
   readonly command: () => void
-  readonly detach: (index: number) => void
 }) {
   const latest = useRef(acts)
   latest.current = acts
@@ -74,39 +47,43 @@ function useStableActs(acts: {
     press: useCallback(() => latest.current.press(), []),
     mention: useCallback(() => latest.current.mention(), []),
     command: useCallback(() => latest.current.command(), []),
-    detach: useCallback((index: number) => latest.current.detach(index), []),
   }
 }
 
 /** The field's own signs, written from the buttons: an `@` at the caret, a `/` at the start. */
-const signsOf = (
-  input: RefObject<HTMLTextAreaElement | null>,
-  draft: Draft,
-  edit: (next: Draft & { caret: number }) => void,
-) => ({
+const signsOf = (field: FieldRef, draft: Draft, edit: (next: Placed) => void) => ({
   mention: () => {
-    input.current?.focus()
-    const at = input.current?.selectionStart ?? draft.text.length
+    field.current?.node.focus()
+    const at = field.current?.caret().to ?? draft.text.length
     edit({ ...withMention(draft.text, at), parts: draft.parts })
   },
   command: () => {
-    input.current?.focus()
+    field.current?.node.focus()
     edit({ ...withCommand(draft.text), parts: draft.parts })
   },
 })
 
+/** Every part of the two alike: then the ones there stay, and what reads them is not drawn again. */
+const sameParts = (a: readonly DraftPart[], b: readonly DraftPart[]): boolean =>
+  a.length === b.length && a.every((part, at) => part === b[at])
+
+/** The message as the field has it after the person's edit. */
+const typedInto = (message: Draft): DraftChange => {
+  return (now) => ({
+    ...now,
+    text: message.text,
+    parts: sameParts(now.parts, message.parts) ? now.parts : message.parts,
+  })
+}
+
 /** The message as the window beside it reaches it: sent, or shown with the caret in its field.
  *  Returned: a number that grows each time it is shown, its comments lit then. */
-function useReached(
-  key: string,
-  input: RefObject<HTMLTextAreaElement | null>,
-  send: () => Sent | null,
-): number {
+function useReached(key: string, field: FieldRef, send: () => Sent | null): number {
   const [lit, setLit] = useState(0)
   useMessageWays(key, {
     send,
     show: () => {
-      offerCaret(input.current)
+      offerCaret(field.current?.node)
       setLit((value) => value + 1)
     },
   })
@@ -115,12 +92,11 @@ function useReached(
 
 export function useComposer(session: SessionView, options: ComposerOptions) {
   const host = useHost()
-  const input = useRef<HTMLTextAreaElement>(null)
+  const field = useRef<MessageField>(null)
   const [sent, setSent] = useState(0)
-  const { draft, update, clear } = useDraft(session.id, input)
+  const { draft, update, attach, clear } = useDraft(session.id, field)
   const suggest = useSuggest(session.commands)
   const implicit = useImplicit(options.implicitContext)
-  const caret = useCaret(input, draft)
 
   const busy = BUSY[session.turn.state]
   const parts = draftParts(draft, implicit.included ? implicit.ref : null)
@@ -128,9 +104,8 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
   const going = way.files.length > 0
   const ready = (parts.length > 0 || going) && session.open === 'live' && !way.waiting
   const stops = busy && parts.length === 0 && !going
-  const edit = (next: Draft & { caret: number }) => {
-    caret.current = next.caret
-    update((now) => ({ ...now, text: next.text, parts: next.parts }))
+  const edit = (next: Placed) => {
+    update((now) => ({ ...now, ...next }))
     suggest.refresh(next.text, next.caret)
   }
   const send = (): Sent | null => {
@@ -144,7 +119,7 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
     suggest.close()
     return busy ? 'later' : 'now'
   }
-  const lit = useReached(session.id, input, send)
+  const lit = useReached(session.id, field, send)
   const stop = () => host.post({ type: 'cancel', session: session.id })
   const { pick, toLevel } = useRowPicks(suggest, draft, edit)
   const onKeyDown = keyHandler({
@@ -155,18 +130,20 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
     send,
     openModel: options.openModel,
     enterSends: options.enterSends,
-    takeChip: () => (draft.parts.length === 0 ? false : (update(dropLast), true)),
     stops,
     stop,
   })
-  const { attach, restore, detach: rawDetach } = draftEdits(update, input)
+  /** Puts a prompt's parts back, words and all, and the caret after them. */
+  const restore = (more: readonly DraftPart[]) => {
+    update((now) => insertParts(now, more))
+    offerCaret(field.current?.node)
+  }
   const stable = useStableActs({
     press: () => (stops ? stop() : send()),
-    ...signsOf(input, draft, edit),
-    detach: rawDetach,
+    ...signsOf(field, draft, edit),
   })
   return {
-    input,
+    field,
     draft,
     suggest,
     implicit,
@@ -180,10 +157,10 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
     /** Back to a crumb's level (null: the top), from the breadcrumb. */
     jump: (scope: string | null) => toLevel({ type: 'jump', scope }),
     onKeyDown,
-    type: (text: string, at: number) => {
-      update((now) => ({ ...now, text }))
+    type: (message: Draft, at: number) => {
+      update(typedInto(message))
       // Refresh during IME composition too: Android keyboards compose whole words until Space.
-      suggest.refresh(text, at)
+      suggest.refresh(message.text, at)
     },
     attach,
     restore,

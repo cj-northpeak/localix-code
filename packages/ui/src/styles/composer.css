@@ -1,4 +1,4 @@
-/* The composer: the field, its chips, its popup and its foot. */
+/* The composer: the field, what stands in it, its popup and its foot. */
 .lx-composer {
   position: relative;
   display: flex;
@@ -38,8 +38,132 @@
   }
 }
 
-/* One pure-CSS grid sizer shares the exact cell and typography of the textarea so multi-line
-   growth needs zero JS scrollHeight reflows or scrollTop mutations during mobile IME typing. */
+/* The words of the message: they grow to a third of the window, then scroll. */
+.lx-composer-editor {
+  min-width: 0;
+}
+
+.lx-composer-editor .cm-editor {
+  outline: none;
+}
+
+.lx-composer-editor .cm-editor .cm-scroller {
+  max-height: var(--lx-field-most, min(15rem, 32dvh));
+  overflow: hidden auto;
+  font-family: inherit;
+  line-height: 1.5;
+}
+
+.lx-composer-editor .cm-editor .lx-composer-input {
+  max-height: none;
+  padding: var(--lx-space-3) var(--lx-field-edge, var(--lx-space-4)) var(--lx-space-1);
+  overflow: visible;
+  color: var(--lx-field-fg);
+  caret-color: var(--lx-field-fg);
+}
+
+.lx-composer-editor .cm-editor .cm-line {
+  padding: 0;
+}
+
+/* What an empty field asks for takes no room, so the caret stands before it. */
+.lx-composer-editor [data-asks]::before {
+  float: left;
+  height: 0;
+  color: var(--lx-field-placeholder);
+  content: attr(data-asks);
+  pointer-events: none;
+}
+
+/* A thing attached reads as a word of the message: its picture and its name in the words' own
+   size and ink, with no frame, no ground and no line taller than the rest. Every box of it is an
+   inline one: of a flex row the system reads each part as a line of its own, to a screen reader, to
+   what is copied and to a program that corrects the text. */
+.lx-in-text {
+  position: relative;
+  display: inline-block;
+  height: 1lh;
+  vertical-align: top;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.lx-in-text :is(.lx-chip, .lx-chip-main) {
+  display: inline;
+  height: auto;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  text-align: start;
+}
+
+.lx-in-text .lx-chip {
+  position: static;
+  border-radius: var(--lx-radius-1);
+  box-shadow: none;
+}
+
+/* Its picture stands on the middle of the line, a step before the name. */
+.lx-in-text .lx-chip-main > :first-child {
+  display: inline-grid;
+  margin-right: var(--lx-space-1);
+  vertical-align: middle;
+}
+
+.lx-in-text :is(.lx-chip-thumb, .lx-chip-n) {
+  width: 1.15em;
+  min-width: 0;
+  height: 1.15em;
+}
+
+.lx-in-text .lx-chip-name {
+  display: inline-block;
+  max-width: min(var(--lx-column-md), 64cqi);
+  vertical-align: top;
+}
+
+.lx-in-text .lx-chip-main > .lx-chip-media {
+  display: inline-block;
+  line-height: 0;
+}
+
+/* What lies over the picture lies over the whole of it: a video's mark, the ring of a file on its
+   way. */
+.lx-in-text .lx-chip-media > :is(.lx-chip-play, .lx-attach-ring) {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Inside a selection it is selected with the words round it. */
+.lx-in-text[data-picked] .lx-chip {
+  background: var(--lx-selection);
+}
+
+/* Its × takes the place of its picture while it is pointed at; the keyboard has Backspace. */
+.lx-in-text .lx-chip-remove {
+  position: absolute;
+  top: calc((1lh - var(--lx-glyph-row)) / 2);
+  left: calc(-1 * var(--lx-space-hair));
+  display: none;
+}
+
+@media (hover: hover) {
+  .lx-in-text .lx-chip:has(> button.lx-chip-main:hover) {
+    box-shadow: none;
+  }
+
+  .lx-in-text .lx-chip:hover .lx-chip-remove {
+    display: inline-grid;
+  }
+
+  .lx-in-text .lx-chip:has(> .lx-chip-remove):hover .lx-chip-main > :first-child {
+    visibility: hidden;
+  }
+}
+
+/* The page's own note writes in a plain field: its copy in the same cell gives it its height. */
 .lx-composer-sizer,
 .lx-composer-input {
   grid-area: 1 / 1;
@@ -72,9 +196,13 @@
 }
 
 @media (pointer: coarse) {
+  .lx-composer {
+    --lx-field-most: min(10rem, 26dvh);
+  }
+
   .lx-composer .lx-composer-sizer,
-  .lx-composer .lx-composer-input {
-    max-height: min(10rem, 26dvh);
+  .lx-composer textarea.lx-composer-input {
+    max-height: var(--lx-field-most);
   }
 }
 
@@ -462,92 +590,30 @@ button.lx-chip-main {
   visibility: hidden;
 }
 
-/* Under a finger a picture and a video are tiles: what it is, is seen, and its name is its label. */
-@media (pointer: coarse) {
-  .lx-chip.lx-chip-image {
-    height: auto;
-    padding: 0;
-    border-radius: var(--lx-radius-3);
-    box-shadow: none;
-  }
-
-  .lx-chip-image .lx-chip-main {
-    padding: 0;
-  }
-
-  .lx-chip-image .lx-chip-thumb {
-    width: calc(var(--lx-mark-lg) + var(--lx-space-3));
-    height: calc(var(--lx-mark-lg) + var(--lx-space-3));
-    border-radius: var(--lx-radius-3);
-  }
-
-  /* A dark picture on the dark ground still has an edge. */
-  .lx-chip-image .lx-chip-media::after {
-    position: absolute;
-    inset: 0;
-    border-radius: var(--lx-radius-3);
-    box-shadow: inset 0 0 0 1px var(--lx-composer-border);
-    content: '';
-    pointer-events: none;
-  }
-
-  .lx-chip-image .lx-chip-name {
-    display: none;
-  }
-
-  .lx-chip-image .lx-chip-remove {
-    position: absolute;
-    top: var(--lx-space-1);
-    right: var(--lx-space-1);
-    border-radius: var(--lx-radius-round);
-    background: var(--lx-media-shade);
-    color: var(--lx-on-media);
-  }
-
-  .lx-chip-image .lx-attach-ring {
-    width: var(--lx-space-8);
-    height: var(--lx-space-8);
-  }
-}
-
 /* A narrow side bar: the field keeps its text off the edges. */
 @container lx (max-width: 320px) {
+  .lx-composer-field {
+    --lx-field-edge: var(--lx-space-3);
+  }
+
   .lx-composer-sizer,
   .lx-composer-input {
     padding-inline: var(--lx-space-3);
   }
 }
 
-/* An attached image, larger, over its chip while the chip is pointed at or focused. */
-.lx-chip-preview {
-  position: absolute;
-  bottom: calc(100% + var(--lx-space-2));
-  left: 0;
-  z-index: var(--lx-z-popover);
-  display: none;
-  padding: var(--lx-space-1);
-  border: 1px solid var(--lx-popover-border);
-  border-radius: var(--lx-radius-2);
-  background: var(--lx-popover-bg, var(--lx-bg));
-  box-shadow: var(--lx-shadow-pop);
+/* An attached picture, larger, over its chip while it is pointed at (`picture-chip.tsx`). */
+.lx-popover.lx-chip-preview {
+  min-width: 0;
   pointer-events: none;
 }
 
 .lx-chip-preview img {
   display: block;
-  max-width: 220px;
+  max-width: var(--lx-well-md);
   max-height: var(--lx-well-sm);
-  border-radius: var(--lx-radius-1);
+  border-radius: var(--lx-radius-3);
   object-fit: contain;
-}
-
-.lx-chip-image:has(.lx-chip-main:focus-visible) .lx-chip-preview {
-  display: block;
-}
-@media (hover: hover) {
-  .lx-chip-image:hover .lx-chip-preview {
-    display: block;
-  }
 }
 
 /* The touch "+" bottom sheet (`add-sheet.tsx`): quiet header, three soft media tiles with

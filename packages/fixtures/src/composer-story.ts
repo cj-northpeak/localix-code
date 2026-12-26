@@ -4,7 +4,8 @@
  * the agent's options menu and the popups can be seen; the same with full access chosen
  * (`composer-risky`, named in the row), with a model of a long name (`composer-long-model`), and
  * on an agent that reports few options (`composer-few`); the model picker on an agent signed out,
- * signing in, failed, or not installed. `composer-chips` starts with a draft of every chip kind.
+ * signing in, failed, or not installed. `composer-chips` starts with a draft of every chip kind
+ * among its words; pictures and files said one by one are `inline-story.ts`.
  */
 import type {
   AgentsView,
@@ -15,6 +16,7 @@ import type {
 } from '@localix-code/contracts'
 import { harnessId } from '@localix-code/contracts'
 import type { Draft } from '@localix-code/ui'
+import { MARK } from '@localix-code/ui/draft-text'
 
 import { CWD, listState, must, session, user } from './fixtures.ts'
 import { GROUPS } from './models.ts'
@@ -48,7 +50,9 @@ const SETTINGS_PAGE: PageSeen = {
 }
 
 const CHIPS: Draft = {
-  text: 'Why does the queue drop items when the retry gives up?',
+  text:
+    `Why does ${MARK} drop items when ${MARK} gives up? ${MARK} should keep them; see ${MARK}, ` +
+    `${MARK} and ${MARK}. Say so in ${MARK} and on ${MARK}, where ${MARK} is.`,
   parts: [
     { kind: 'ref', ref: { kind: 'file', path: `${CWD}/src/sync/queue.ts`, lines: null } },
     {
@@ -101,7 +105,7 @@ const withMode = (options: readonly OptionView[], mode: string): readonly Option
 /** OpenCode's first model: an agent that reports a mode and an agent, nothing more. */
 const OPENCODE_MODEL = GROUPS.find((group) => group.id === 'opencode')?.values[0]?.value ?? ''
 
-function composerStory(
+export function composerStory(
   now: number,
   draft: Draft | null,
   options: readonly OptionView[] = OPTIONS,

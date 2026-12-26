@@ -271,8 +271,8 @@ html:is([data-reduced], [data-contrast], [data-level='off'])
 /* Everything in the composer starts 16px in: what is attached, the words, the + under them. The +
    and Send stand in slots of 44, so the foot's own padding is what is left of the 16 and the 10
    round Send, the same at its side and under it. */
-.lx-window[data-phone] .lx-composer :is(.lx-composer-sizer, .lx-composer-input) {
-  padding-inline: var(--lx-space-5);
+.lx-window[data-phone] .lx-composer-field {
+  --lx-field-edge: var(--lx-space-5);
 }
 
 .lx-window[data-phone] .lx-composer > .lx-chip-row {

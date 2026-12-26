@@ -1,17 +1,18 @@
 /**
- * The composer's draft as data: its chips (refs and images) kept once each, the host's inserts
- * folded in, and what a prompt sends, `DraftPart[]` with the text first, then the refs, then the
- * images. The implicit editor chip joins the refs only when the person kept it. Pure, so the
- * whole model is tested without a page.
+ * What goes into the composer's draft and what comes out of it: chips told apart, the host's
+ * inserts folded in, and what a prompt sends, `DraftPart[]` in the order the person sees them
+ * (`draft-text.ts`), so what is said beside a file or a picture is read beside it. The implicit
+ * editor chip is no word of the person's: it goes last, when they kept it. Pure, so the whole
+ * model is tested without a page.
  */
 import type { ContextRef, DraftPart, Lines, PageTarget } from '@localix-code/contracts'
 
 import type { Draft, Signal } from '../host.tsx'
+import type { Placed, Standing } from './draft-text.ts'
+import { piecesOf, placeLast, stands } from './draft-text.ts'
 
 /** What of an insert is kept in a draft. */
 export type Insert = Pick<Extract<Signal, { type: 'insert' }>, 'parts' | 'back'>
-type RefPart = Extract<DraftPart, { kind: 'ref' }>
-type ImagePart = Extract<DraftPart, { kind: 'image' }>
 
 const range = (lines: Lines | null): string => (lines ? `:${lines.start}-${lines.end}` : '')
 
@@ -66,31 +67,50 @@ function partKey(part: DraftPart): string {
   return key(part)
 }
 
-/** `parts` with `more` added, each kept once, in the order first seen; text parts are dropped. */
-export function addParts(
-  parts: readonly DraftPart[],
-  more: readonly DraftPart[],
-): readonly DraftPart[] {
-  const seen = new Set(parts.map(partKey))
-  const added = more.filter((part) => {
+/** What of `more` the draft does not hold yet, each once; words are no part of it. */
+export function newTo(draft: Draft, more: readonly DraftPart[]): readonly Standing[] {
+  const seen = new Set(draft.parts.map(partKey))
+  return more.filter(stands).filter((part) => {
     const key = partKey(part)
-    if ('text' in part || seen.has(key)) return false
+    if (seen.has(key)) return false
     seen.add(key)
     return true
   })
-  return added.length === 0 ? parts : [...parts, ...added]
 }
 
-/** The host's insert: text joins the typed text on a line of its own, the rest become chips. */
-export function insertParts(draft: Draft, parts: readonly DraftPart[]): Draft {
-  const words = parts.flatMap((part) => ('text' in part ? [part.text] : []))
-  const text =
-    words.length === 0 ? draft.text : [draft.text.trimEnd(), ...words].filter(Boolean).join('\n')
-  return { ...draft, text, parts: addParts(draft.parts, parts) }
+/** Whether `more` is a message, words and what stands among them, or only things to attach. */
+export const hasWords = (more: readonly DraftPart[]): boolean => more.some((part) => !stands(part))
+
+/** Two pieces of a message side by side, with the space or the line that keeps them apart. */
+function joined(before: string, words: string, afterWords: boolean): string {
+  if (before === '') return words
+  if (afterWords) return `${before}\n${words}`
+  return /^[\p{L}\p{N}]/u.test(words) ? `${before.trimEnd()} ${words}` : before.trimEnd() + words
+}
+
+/**
+ * The host's insert after what the draft holds: things to attach, each once; a message on a line
+ * of its own, whole, each of its attachments where it stood among its words.
+ */
+export function insertParts(draft: Draft, parts: readonly DraftPart[]): Placed {
+  if (!hasWords(parts)) {
+    const fresh = newTo(draft, parts)
+    return fresh.length === 0 ? { ...draft, caret: draft.text.length } : placeLast(draft, fresh)
+  }
+  const kept = draft.text.trimEnd()
+  let message: Draft = { text: '', parts: [] }
+  let afterWords = false
+  for (const part of parts) {
+    if (stands(part)) message = placeLast(message, [part])
+    else message = { ...message, text: joined(message.text, part.text, afterWords) }
+    afterWords = !stands(part)
+  }
+  const text = kept === '' ? message.text : `${kept}\n${message.text}`
+  return { ...draft, text, parts: [...draft.parts, ...message.parts], caret: text.length }
 }
 
 /** The insert `signal` in the draft, with why its words came back when they say it. */
-export function inserted(draft: Draft, { parts, back }: Insert): Draft {
+export function inserted(draft: Draft, { parts, back }: Insert): Placed {
   const next = insertParts(draft, parts)
   return back && back.said !== null ? { ...next, said: back.said } : next
 }
@@ -102,25 +122,15 @@ export function attachedAlready(implicit: ContextRef | null, parts: readonly Dra
   return parts.some((part) => 'ref' in part && refKey(part.ref) === key)
 }
 
-/** The draft without its last chip (Backspace at the start of the field). */
-export function dropLast(draft: Draft): Draft {
-  return draft.parts.length === 0 ? draft : { ...draft, parts: draft.parts.slice(0, -1) }
-}
-
 /**
- * What a prompt sends: the trimmed text (when there is any), then the refs (the implicit one
- * first when kept and not attached already), then the images. Empty when there is nothing.
+ * What a prompt sends: the draft piece by piece as it is read, the blank at its ends let go, then
+ * the implicit ref, when kept and not attached already. Empty when there is nothing.
  */
 export function draftParts(draft: Draft, implicit: ContextRef | null): DraftPart[] {
-  const words = draft.text.trim()
-  const text: DraftPart[] = words === '' ? [] : [{ kind: 'text', text: words }]
-  const refs = draft.parts.filter((part): part is RefPart => 'ref' in part)
-  const images = draft.parts.filter((part): part is ImagePart => 'data' in part)
-  const extra: RefPart[] = implicit ? [{ kind: 'ref', ref: implicit }] : []
-  const all = addParts(extra, refs)
-  return text.length === 0 && images.length === 0 && refs.length === 0
-    ? []
-    : [...text, ...all, ...images]
+  const pieces = piecesOf({ ...draft, text: draft.text.trim() })
+  if (pieces.length === 0) return []
+  const extra = implicit !== null && !attachedAlready(implicit, draft.parts)
+  return extra ? [...pieces, { kind: 'ref', ref: implicit }] : pieces
 }
 
 /** Whether `part` is a comment on an element of a page. */

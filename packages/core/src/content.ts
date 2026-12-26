@@ -186,10 +186,15 @@ const BLOCKS: {
   image: (part) => ({ type: 'image', data: part.data, mimeType: part.mime }),
 }
 
+/** Whether a part says something: a blank between two attachments does not, and a model's API
+ *  refuses a text that is nothing else. */
+const says = (part: PromptPart): boolean => plainOf(part)?.trim() !== ''
+
 /**
- * What a prompt sends: a file or folder as a link (a file's lines in the URI's fragment), a
- * snippet or gathered context embedded with its text, an image inline.
+ * What a prompt sends, in the order the person wrote it, so each thing is read beside the words
+ * about it: a file or folder as a link (a file's lines in the URI's fragment), a snippet or
+ * gathered context embedded with its text, an image inline.
  */
 export function blocksOf(parts: readonly PromptPart[]): Block[] {
-  return parts.map((part) => (BLOCKS[part.kind] as (part: PromptPart) => Block)(part))
+  return parts.filter(says).map((part) => (BLOCKS[part.kind] as (part: PromptPart) => Block)(part))
 }

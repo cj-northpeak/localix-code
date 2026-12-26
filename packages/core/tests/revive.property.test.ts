@@ -69,6 +69,9 @@ const carried = (part: PromptPart): PromptPart => {
   return { ...part, label: `${baseName(part.path)}:${start}-${end}` }
 }
 
+/** A blank between two attachments is not sent, so no agent gives it back. */
+const says = (part: PromptPart): boolean => part.kind !== 'text' || part.text.trim() !== ''
+
 const tidy = (parts: readonly PromptPart[]) =>
   parts
     .reduce<PromptPart[]>((all, part) => mergeParts(all, part), [])
@@ -101,7 +104,7 @@ describe('revive', () => {
     test(`a message flattened with ${name} reads as its parts`, () => {
       fc.assert(
         fc.property(parts, fc.array(fc.nat(), { maxLength: 6 }), (sent, cuts) => {
-          expect(readBack(flatten(flat(sent)), cuts)).toEqual(tidy(sent.map(carried)))
+          expect(readBack(flatten(flat(sent)), cuts)).toEqual(tidy(sent.filter(says).map(carried)))
         }),
         { numRuns: 400 },
       )

@@ -1,8 +1,8 @@
 /**
  * Prompt content both ways (S11): every part a prompt sends as ACP blocks reads back from those
  * blocks, the daemon's echo of it, as the same part but for what only this window keeps (a
- * snippet's own label, an image's name: ACP has no field for them); only adjacent texts join, as
- * a chunked message's do. A snippet of a file's lines and a link to them stay apart.
+ * snippet's own label, an image's name: ACP has no field for them), in the order it was sent; only adjacent texts join, as a chunked
+ * message's do, and a text that is only a blank is not sent: a model's API refuses one. A snippet of a file's lines and a link to them stay apart.
  */
 import { describe, expect, test } from 'bun:test'
 
@@ -21,6 +21,8 @@ const carried = (part: PromptPart): PromptPart => {
   return { ...part, label: `${baseName(part.path)}:${start}-${end}` }
 }
 
+const says = (part: PromptPart): boolean => part.kind !== 'text' || part.text.trim() !== ''
+
 const merged = (parts: readonly PromptPart[]) =>
   parts.reduce<PromptPart[]>((all, part) => mergeParts(all, part), [])
 
@@ -33,7 +35,7 @@ describe('content', () => {
   test('partOf(blocksOf(parts)) is the parts as the wire carries them, texts joined', () => {
     fc.assert(
       fc.property(fc.array(promptPart, { maxLength: 8 }), (parts) => {
-        expect(echoed(parts)).toEqual(merged(parts.map(carried)))
+        expect(echoed(parts)).toEqual(merged(parts.filter(says).map(carried)))
       }),
       { numRuns: 500 },
     )

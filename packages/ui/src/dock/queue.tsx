@@ -16,19 +16,21 @@ import type {
 } from '@localix-code/contracts'
 import { AnimatePresence, motion } from 'motion/react'
 
+import { pictureNames, sentName } from '../composer/part-name.ts'
 import { IconButton } from '../controls/button.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { useHost } from '../host.tsx'
-import { basename } from '../lib/paths.ts'
 import { newPromptKey } from '../lib/prompt-key.ts'
 import { MOTION } from '../motion/transitions.ts'
 
+/** The message on one line as it reads, each thing in it by its name. */
 function preview(parts: readonly PromptPart[]): string {
-  const text = parts.flatMap((part) => ('text' in part ? [part.text] : [])).join(' ')
-  if (text.trim()) return text.replace(/\s+/g, ' ').trim()
-  const first = parts[0]
-  if (first && 'path' in first) return basename(first.path)
-  return parts.length > 0 ? 'An image' : ''
+  const names = pictureNames(parts)
+  return parts
+    .map((part, index) => names[index] ?? sentName(part))
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim()
 }
 
 /**

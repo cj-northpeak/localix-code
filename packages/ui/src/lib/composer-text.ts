@@ -1,7 +1,9 @@
 /**
  * The composer's text, read at the caret: whether the person is typing a mention (`@que`) or a
  * command (`/com` at the start), the commands that match what they typed, and the text after a
- * pick replaced the typed token (a command) or took it away (a mention, which becomes a chip). Pure, so the popup's whole logic is tested without a page.
+ * command was picked (a mention becomes a chip in its place, `composer/draft-text.ts`). What is
+ * attached stands in the text as one character, which ends a word as a space does. Pure, so the
+ * popup's whole logic is tested without a page.
  */
 import type { CommandView } from '@localix-code/contracts'
 
@@ -17,7 +19,8 @@ export interface Trigger {
   readonly end: number
 }
 
-const SPACE = /\s/
+/** What a word ends at: a space, or something attached. */
+const SPACE = /[\s\uFFFC]/
 
 /** The token the caret is at the end of, from the last whitespace before it. */
 function tokenAt(text: string, caret: number): { start: number; token: string } {
@@ -77,17 +80,6 @@ export function pickCommand(text: string, trigger: Trigger, command: CommandView
   return replaceRange(text, trigger.start, trigger.end, `/${command.name} `)
 }
 
-/**
- * The text after a mention was accepted as a chip: the typed `@query` is gone, and so is one space
- * that would be left doubled where it stood.
- */
-export function dropToken(text: string, trigger: Trigger): Edit {
-  const before = text.slice(0, trigger.start)
-  const after = text.slice(trigger.end)
-  const join = before.endsWith(' ') && after.startsWith(' ') ? after.slice(1) : after
-  return { text: before + join, caret: before.length }
-}
-
 /** `@` written at the caret, after a space when the caret follows a word, to open the popup. */
 export function withMention(text: string, caret: number): Edit {
   const before = text.slice(0, caret)
@@ -110,7 +102,7 @@ export function slashToken(
   text: string,
   commands: readonly CommandView[],
 ): { readonly start: number; readonly end: number } | null {
-  const match = /^(\s*)\/(\S+)/.exec(text)
+  const match = /^(\s*)\/([^\s\uFFFC]+)/.exec(text)
   if (!match) return null
   const lead = match[1]?.length ?? 0
   const name = match[2] ?? ''

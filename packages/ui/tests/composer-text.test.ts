@@ -6,13 +6,7 @@ import { expect, test } from 'bun:test'
 
 import type { CommandView } from '@localix-code/contracts'
 
-import {
-  dropToken,
-  filterCommands,
-  findTrigger,
-  pickCommand,
-  withMention,
-} from '../src/lib/composer-text.ts'
+import { filterCommands, findTrigger, pickCommand, withMention } from '../src/lib/composer-text.ts'
 
 const command = (name: string, description = ''): CommandView => ({
   name,
@@ -60,17 +54,10 @@ test('picking a command replaces the typed token and puts the caret after it', (
   })
 })
 
-function accept(text: string, caret: number) {
-  const trigger = findTrigger(text, caret)
-  if (!trigger) throw new Error('no trigger')
-  return dropToken(text, trigger)
-}
-
-test('accepting a mention takes the typed @query away, and one doubled space with it', () => {
-  expect(accept('see @ap', 7)).toEqual({ text: 'see ', caret: 4 })
-  expect(accept('see @ap now', 7)).toEqual({ text: 'see now', caret: 4 })
-  expect(accept('@', 1)).toEqual({ text: '', caret: 0 })
-  expect(accept('a @b\nc', 4)).toEqual({ text: 'a \nc', caret: 2 })
+test('something attached ends a word, as a space does', () => {
+  expect(findTrigger('\uFFFC@ap', 4)).toMatchObject({ trigger: 'mention', query: 'ap', start: 1 })
+  expect(findTrigger('@ap\uFFFC', 4)).toBeNull()
+  expect(findTrigger('\uFFFC /re', 5)).toBeNull()
 })
 
 test('the + menu writes @ at the caret, after a space when it follows a word', () => {

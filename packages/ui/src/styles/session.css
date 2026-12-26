@@ -130,13 +130,6 @@
   mask-image: linear-gradient(to bottom, black 70%, transparent);
 }
 
-.lx-user-parts {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--lx-space-1);
-}
-
 .lx-user .lx-link-button {
   font-size: var(--lx-text-xs);
 }

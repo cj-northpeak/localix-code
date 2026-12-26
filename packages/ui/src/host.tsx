@@ -16,8 +16,9 @@ import type {
 import { createContext, useContext } from 'react'
 
 /**
- * A composer's unsent text and its chips (refs and images, never text), kept per session (or `new`
- * for the home screen).
+ * A composer's unsent message, kept per session (or `new` for the home screen): its words, with a
+ * mark at the place of each thing attached among them (`composer/draft-text.ts`), and those things
+ * (refs and images, never text) in the marks' order.
  */
 export interface Draft {
   readonly text: string

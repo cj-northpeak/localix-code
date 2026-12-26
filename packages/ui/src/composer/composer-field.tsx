@@ -1,20 +1,23 @@
 /**
- * The composer's field: a CSS-grid auto-growing textarea (sized purely by an invisible mirrored
- * sizer in the same grid cell so typing triggers zero JS layout reflows or IME interruptions) and
- * behind it the mirror that paints a leading `/command` as the editor's chat does
- * (`slash-mirror.tsx`). It names the focused row of the open list for assistive technology and
- * hands typing, keys, clicks, focus and pasted images to the composer's behaviour
- * (`use-composer.ts`).
+ * The composer's field on the screen: the message field (`field/message-field.ts`) in its place,
+ * what stands in it drawn (`field/field-chips.tsx`), and its face: what it says while empty, by
+ * where the chat is, and what it tells assistive tools of the open list. What the person does in
+ * it goes to the composer's behaviour (`use-composer.ts`).
  */
 import type { CommandView } from '@localix-code/contracts'
-import type { ClipboardEvent, RefObject } from 'react'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
-import { slashToken } from '../lib/composer-text.ts'
-import { useNarrower } from '../lib/use-narrower.ts'
+import { useHost } from '../host.tsx'
+import { offerCaret } from '../lib/caret.ts'
 import { usePhoneWindow } from '../lib/screen.ts'
+import { useNarrower } from '../lib/use-narrower.ts'
+import type { Chip } from './field/chips.ts'
+import { chipsOf, placeOf } from './field/chips.ts'
+import { FieldChips, NOTHING } from './field/field-chips.tsx'
+import type { FieldEars, FieldFace } from './field/message-field.ts'
+import { openField } from './field/message-field.ts'
+import { awaitedIn } from './field/way.ts'
 import { imageParts } from './read-input.ts'
-import { SlashMirror } from './slash-mirror.tsx'
 import type { useComposer } from './use-composer.ts'
 
 /** What the field says it takes, by where the chat is: one table for every host. A phone's new
@@ -41,12 +44,6 @@ export function placeholderOf(at: {
 const hasImage = (data: DataTransfer): boolean =>
   [...data.files].some((file) => file.type.startsWith('image/'))
 
-/** Text placed in the invisible CSS-grid sizer so trailing newlines reserve their full line. */
-export function sizerText(text: string): string {
-  if (text === '') return ' '
-  return text.endsWith('\n') ? `${text} ` : text
-}
-
 /** The field's width in root ems the whole invitation needs. */
 const WHOLE_REM = 20
 
@@ -58,106 +55,102 @@ export interface ComposerFieldProps {
   readonly underWay: boolean
 }
 
-/** Max pending local keystroke snapshots remembered before clearing to stay bounded. */
-const MAX_TYPED = 32
-
-/** Keeps the textarea DOM value synced to external edits without clobbering active mobile IME composition. */
-function useSyncedField(
-  input: RefObject<HTMLTextAreaElement | null>,
-  text: string,
-  type: (next: string, at: number) => void,
-) {
-  const composing = useRef(false)
-  const typed = useRef<Set<string>>(new Set([text]))
-  useEffect(() => {
-    const field = input.current
-    if (!field) return undefined
-    const onStart = () => {
-      composing.current = true
-    }
-    const onEnd = () => {
-      composing.current = false
-    }
-    field.addEventListener('compositionstart', onStart)
-    field.addEventListener('compositionend', onEnd)
-    return () => {
-      field.removeEventListener('compositionstart', onStart)
-      field.removeEventListener('compositionend', onEnd)
-    }
-  }, [input])
-  useLayoutEffect(() => {
-    const field = input.current
-    if (!field) return
-    if (typed.current.has(text)) {
-      typed.current.delete(text)
-      return
-    }
-    if (composing.current && text.length > 0 && field.value.startsWith(text)) return
-    composing.current = false
-    if (field.value !== text) field.value = text
-  }, [input, text])
-  return {
-    composing,
-    record: (next: string, at: number) => {
-      if (typed.current.size >= MAX_TYPED) typed.current.clear()
-      typed.current.add(next)
-      type(next, at)
-    },
-  }
+/** How the field shows itself now; the same object while nothing of it changed. */
+function useFace(props: ComposerFieldProps, short: boolean, phone: boolean): FieldFace {
+  const { c, commands, activeId, underWay } = props
+  const listed = c.suggest.open !== null
+  const { busy } = c
+  return useMemo(
+    () => ({
+      placeholder: placeholderOf({ busy, underWay, short }),
+      commands,
+      attributes: {
+        class: 'lx-composer-input',
+        enterkeyhint: phone ? 'enter' : 'send',
+        spellcheck: 'true',
+        autocorrect: 'on',
+        autocapitalize: 'sentences',
+        writingsuggestions: 'true',
+        'aria-label': 'Message',
+        'aria-autocomplete': 'list',
+        'aria-expanded': String(listed),
+        ...(activeId === undefined ? {} : { 'aria-activedescendant': activeId }),
+      },
+    }),
+    [busy, underWay, short, phone, commands, listed, activeId],
+  )
 }
 
-export function ComposerField({ c, commands, activeId, underWay }: ComposerFieldProps) {
+/** What the field hears goes to the composer as it was last drawn. */
+function useEars(c: ComposerFieldProps['c'], standing: () => void): () => FieldEars {
+  const latest = useRef(c)
+  latest.current = c
+  const ears = useMemo<FieldEars>(
+    () => ({
+      typed: (message, caret) => latest.current.type(message, caret),
+      moved: (text, caret) => latest.current.suggest.refresh(text, caret),
+      standing,
+      key: (event) => latest.current.onKeyDown(event),
+      focus: (on) => latest.current.suggest.focus(on),
+      paste: ({ clipboardData }) => {
+        if (clipboardData === null || !hasImage(clipboardData)) return false
+        void imageParts(clipboardData).then((parts) => latest.current.attach(parts))
+        return true
+      },
+    }),
+    [standing],
+  )
+  return useCallback(() => ears, [ears])
+}
+
+export function ComposerField(props: ComposerFieldProps) {
+  const { c } = props
+  const { field, way } = c
+  const { post } = useHost()
+  const place = useRef<HTMLDivElement>(null)
+  const [standing, setStanding] = useState(NOTHING)
   const phone = usePhoneWindow()
-  const narrow = useNarrower(c.input, WHOLE_REM)
-  const text = c.draft.text
-  const painted = slashToken(text, commands) !== null
-  const { composing, record } = useSyncedField(c.input, text, c.type)
-  // The field's text is set once, as it mounts; after that `useSyncedField` writes an edit from
-  // elsewhere. Were React handed every draft as its default, it would rewrite the field's text node
-  // on each key, and the page would be restyled for it (TERM-152).
-  const [initial] = useState(text)
-  const paste = (event: ClipboardEvent) => {
-    if (!hasImage(event.clipboardData)) return
-    event.preventDefault()
-    void imageParts(event.clipboardData).then(c.attach)
-  }
+  const face = useFace(props, useNarrower(place, WHOLE_REM) || phone, phone)
+  const read = useCallback(() => {
+    const state = field.current?.view.state
+    if (state) setStanding({ chips: chipsOf(state), awaited: awaitedIn(state) })
+  }, [field])
+  const ears = useEars(c, read)
+  const first = useRef({ message: c.draft, face })
+  useLayoutEffect(() => {
+    const parent = place.current
+    if (parent === null) return undefined
+    const { message, face: worn } = first.current
+    const made = openField({ parent, first: message, face: worn, ears })
+    field.current = made
+    read()
+    return () => {
+      field.current = null
+      made.close()
+    }
+  }, [field, ears, read])
+  useLayoutEffect(() => field.current?.present(face), [field, face])
+  const { files } = way
+  useLayoutEffect(() => field.current?.expect(files.map((file) => file.id)), [field, files])
+  // A chip drawn in its node takes its width only now: the lines are measured again with it.
+  useLayoutEffect(() => field.current?.view.requestMeasure(), [field, standing])
+  const remove = useCallback(
+    (chip: Chip) => {
+      const view = field.current?.view
+      const at = view ? placeOf(view.state, chip) : null
+      if (!view || at === null) return
+      // The space it was given goes with it, where another is left between the words.
+      const spaced = view.state.sliceDoc(Math.max(0, at - 1), at).trim() === ''
+      const to = spaced && view.state.sliceDoc(at + 1, at + 2) === ' ' ? at + 2 : at + 1
+      view.dispatch({ changes: { from: at, to }, userEvent: 'delete' })
+      offerCaret(view.contentDOM)
+    },
+    [field],
+  )
   return (
     <div className="lx-composer-field">
-      <div className="lx-composer-sizer" aria-hidden="true">
-        {sizerText(text)}
-      </div>
-      <SlashMirror text={text} commands={commands} input={c.input} />
-      <textarea
-        ref={c.input}
-        className="lx-composer-input"
-        data-painted={painted ? '' : undefined}
-        rows={1}
-        enterKeyHint={phone ? 'enter' : 'send'}
-        defaultValue={initial}
-        placeholder={placeholderOf({ busy: c.busy, underWay, short: phone || narrow })}
-        aria-label="Message"
-        aria-autocomplete="list"
-        aria-expanded={c.suggest.open !== null}
-        aria-activedescendant={activeId}
-        onChange={(event) => record(event.target.value, event.target.selectionStart)}
-        onCompositionStart={() => {
-          composing.current = true
-        }}
-        onCompositionEnd={(event) => {
-          composing.current = false
-          const value = event.currentTarget.value
-          const at = event.currentTarget.selectionStart
-          if (value !== text) record(value, at)
-          else c.suggest.refresh(value, at)
-        }}
-        onKeyDown={c.onKeyDown}
-        onClick={(event) =>
-          c.suggest.refresh(event.currentTarget.value, event.currentTarget.selectionStart)
-        }
-        onBlur={() => c.suggest.focus(false)}
-        onFocus={() => c.suggest.focus(true)}
-        onPaste={paste}
-      />
+      <div ref={place} className="lx-composer-editor" />
+      <FieldChips standing={standing} way={way} lit={c.lit} remove={remove} post={post} />
     </div>
   )
 }

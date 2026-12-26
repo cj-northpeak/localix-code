@@ -14,8 +14,9 @@ const SRC = join(import.meta.dir, '..', 'src')
 /** What draws a skeleton or a placeholder block: the kit's primitives, the waiting parts made of
  *  them, and any element drawn with a skeleton's or a waiting place's class of its own (a chip's
  *  placeholder, a card or a row standing in for one still read). */
+// `aria-placeholder` is a field's own words for what it takes, and waits for nothing.
 const SKELETONS =
-  /\b(SkeletonBar|SkeletonRows|StartListWaiting|OpeningLog|ComposerWaiting|SettingsWaiting)\b|lx-skeleton|lx-waiting\b|-placeholder\b|data-waiting/
+  /\b(SkeletonBar|SkeletonRows|StartListWaiting|OpeningLog|ComposerWaiting|SettingsWaiting)\b|lx-skeleton|lx-waiting\b|(?<!\baria)-placeholder\b|data-waiting/
 
 /** The primitives themselves, and the places that wait on something other than the computer. */
 const NOT_THE_COMPUTER: Readonly<Record<string, string>> = {
