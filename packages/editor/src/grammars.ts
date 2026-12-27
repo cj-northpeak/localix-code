@@ -1,8 +1,7 @@
 /**
- * The editor's languages by the id `languageOf` tells (`@localix-code/view/language`), each
- * fetched when a file of it first opens, so a page carries none it does not show. The ids and
- * the packages that draw them are the desktop's editor's (`apps/desktop/editor/src`): the
- * language packages where there is one, the stream modes for the rest.
+ * The editor's languages by the id `languageOf` tells (`language.ts`), each fetched when a file of
+ * it first opens, so a page carries none it does not show: the language packages where there is
+ * one, the stream modes for the rest.
  */
 import type { Extension } from '@codemirror/state'
 import type { StreamParser } from '@codemirror/language'

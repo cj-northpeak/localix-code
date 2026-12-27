@@ -1,0 +1,748 @@
+/*
+ * The editor's and the difference's whole look, on the ui-kit's tokens (`--lx-*`), which the host
+ * loads before it: the text and its gutter, find and replace, a mistake and what is said of it, the
+ * list of words, and a difference. Plain CSS outside any cascade layer, so it reads the same in a
+ * page with Tailwind and in one without. The editor's library puts base rules of its own on the
+ * page, so a part of it is named through both of its boxes here, which is stronger than they are.
+ * The hues of the code are the language's (`hues.ts`). The glyphs' font comes with it.
+ */
+@import '@vscode/codicons/dist/codicon.css';
+
+/* Measured to the border whatever the page's own rule is; the editor's library says where not. */
+:where(.lx-code-editor, .lx-diff-hunks, .lx-find-field, .lx-find-button),
+:where(.lx-code-editor, .lx-diff-hunks) :where(*) {
+  box-sizing: border-box;
+}
+
+/* ─── The text ─── */
+.lx-code-editor {
+  height: 100%;
+  min-height: 0;
+}
+
+.lx-code-editor > .cm-editor {
+  height: 100%;
+  background: transparent;
+  color: var(--lx-fg);
+  font-size: var(--lx-editor-size, 0.8125rem);
+}
+
+.lx-code-editor > .cm-editor.cm-focused {
+  outline: none;
+}
+
+.lx-code-editor .cm-editor .cm-scroller {
+  overscroll-behavior: contain;
+  font-family: var(--lx-mono);
+  line-height: 1.55;
+}
+
+.lx-code-editor .cm-editor .cm-content {
+  padding: var(--lx-space-3) 0 40vh;
+  caret-color: var(--lx-fg);
+}
+
+.lx-code-editor .cm-editor :is(.cm-cursor, .cm-dropCursor) {
+  border-left-color: var(--lx-fg);
+}
+
+/* The pane's own ground; on a window's glass there is none, and the code is cut at the numbers
+   instead (`under-numbers.ts`). */
+.lx-code-editor .cm-editor .cm-gutters {
+  padding-left: var(--lx-space-1);
+  border: none;
+  background-color: var(--lx-bg);
+  color: var(--lx-fg-faint);
+}
+
+.lx-code-editor .cm-editor .cm-lineNumbers .cm-gutterElement {
+  min-width: 3ch;
+  padding: 0 var(--lx-space-4) 0 var(--lx-space-3);
+}
+
+.lx-code-editor .cm-editor .cm-activeLine {
+  background-color: var(--lx-veil-1);
+}
+
+.lx-code-editor .cm-editor .cm-activeLineGutter {
+  background-color: transparent;
+  color: var(--lx-fg-soft);
+}
+
+.lx-code-editor .cm-editor.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground,
+.lx-code-editor .cm-editor .cm-selectionBackground {
+  background-color: var(--lx-selection);
+}
+
+.lx-code-editor .cm-editor .cm-selectionMatch {
+  background-color: var(--lx-veil-3);
+}
+
+/* A find's match is marked once, by the find. */
+.lx-code-editor .cm-editor .cm-searchMatch .cm-selectionMatch {
+  background-color: transparent;
+}
+
+.lx-code-editor .cm-editor.cm-focused .cm-matchingBracket {
+  outline: 1px solid var(--lx-line-strong);
+  background-color: var(--lx-veil-3);
+}
+
+.lx-code-editor .cm-editor .cm-searchMatch {
+  background-color: var(--lx-match);
+}
+
+.lx-code-editor .cm-editor .cm-searchMatch.cm-searchMatch-selected {
+  background-color: var(--lx-match-current);
+}
+
+/* A glyph of the icon font in a box of its own, whatever the page's sheets say of the font. */
+.lx-editor-glyph.codicon[class*='codicon-'] {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+/* ─── Find and replace ─── */
+.lx-code-editor .cm-editor .cm-panels {
+  background-color: var(--lx-bg);
+  color: var(--lx-fg);
+}
+
+.lx-code-editor .cm-editor .cm-panels:is(.cm-panels-top, .cm-panels-bottom) {
+  border: none;
+}
+
+.lx-find {
+  padding: var(--lx-space-2) var(--lx-space-3);
+  border-bottom: 1px solid var(--lx-line);
+  background: var(--lx-bg);
+}
+
+/* One grid for both rows, so the two fields share their width and the replace buttons stand under
+   the find row's; as wide as a find needs, not the pane. */
+.lx-find-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: var(--lx-space-1);
+  max-width: 34rem;
+}
+
+/* The field's frame is every field's: one height, one hairline, one corner, the line firmer when
+   pointed at; it shows the focus of the input in it, which draws none of its own. */
+.lx-find-field {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-0);
+  width: 100%;
+  min-width: 0;
+  height: var(--lx-field-height);
+  padding: 0 var(--lx-space-3);
+  border: 1px solid var(--lx-composer-border);
+  border-radius: var(--lx-radius-2);
+  background-color: var(--lx-composer-bg);
+  color: var(--lx-field-fg);
+  transition: border-color var(--lx-duration-fast) var(--lx-ease-soft);
+}
+
+@media (hover: hover) {
+  .lx-find-field:hover {
+    border-color: var(--lx-composer-border-hover);
+  }
+}
+
+.lx-find-field:has(> input:focus-visible) {
+  outline: var(--lx-ring-field);
+  outline-offset: calc(-1 * var(--lx-space-hair));
+  border-color: var(--lx-focus);
+}
+
+.lx-find-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--lx-fg);
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+.lx-find-input::placeholder {
+  color: var(--lx-field-placeholder);
+}
+
+.lx-find-field > .lx-find-input:focus-visible {
+  outline: none;
+}
+
+/* Quiet glyphs, a finger's size unless the pointer is fine. */
+.lx-find-button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--lx-radius-2);
+  background: transparent;
+  color: var(--lx-fg);
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  transition:
+    transform var(--lx-duration-fast) var(--lx-ease-soft),
+    background-color var(--lx-duration-fast) var(--lx-ease-soft),
+    color var(--lx-duration-fast) var(--lx-ease-soft);
+}
+
+.lx-find-act {
+  width: var(--lx-touch);
+  height: var(--lx-touch);
+}
+
+/* A toggle stands inside the field, so it is a step smaller. */
+.lx-find-toggle {
+  width: var(--lx-row-lg);
+  height: var(--lx-row-lg);
+}
+
+@media (pointer: fine) {
+  .lx-find-act {
+    width: var(--lx-row-md);
+    height: var(--lx-row-md);
+  }
+
+  .lx-find-toggle {
+    width: var(--lx-row-sm);
+    height: var(--lx-row-sm);
+  }
+}
+
+.lx-find-button[aria-pressed='true'] {
+  background: var(--lx-veil-2);
+  color: var(--lx-fg);
+}
+
+@media (hover: hover) {
+  .lx-find-button:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+  }
+}
+
+.lx-find-button:active {
+  background: var(--lx-veil-3);
+  transform: scale(0.92);
+}
+
+.lx-find-button:focus-visible {
+  outline: var(--lx-ring);
+  outline-offset: var(--lx-ring-in);
+}
+
+/* Under a finger the field is a finger's height, with a large soft corner, and its text large
+   enough that a phone's browser does not zoom the page in on it. */
+@media (pointer: coarse) {
+  .lx-find-input {
+    font-size: var(--lx-field-text-touch);
+  }
+
+  .lx-find-field {
+    height: var(--lx-touch);
+    padding-inline: var(--lx-space-4);
+    border-color: var(--lx-field-border);
+    border-radius: var(--lx-radius-4);
+    background-color: var(--lx-field-bg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-find-button {
+    transition: none;
+  }
+
+  .lx-find-button:active {
+    transform: none;
+  }
+}
+
+/* The go-to-line row, the library's own markup in the find row's parts: the field, one quiet button
+   and Close at the end. */
+.lx-code-editor .cm-editor .cm-dialog {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-1);
+  padding: var(--lx-space-2) var(--lx-space-3);
+  border-top: 1px solid var(--lx-line);
+  font-size: var(--lx-text-sm);
+}
+
+.lx-code-editor .cm-editor .cm-dialog :is(form, label) {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  font-size: inherit;
+}
+
+.lx-code-editor .cm-editor .cm-dialog form {
+  flex: 1;
+}
+
+.lx-code-editor .cm-editor .cm-dialog .cm-textfield {
+  width: 7rem;
+  height: var(--lx-field-height);
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 var(--lx-space-3);
+  border: 1px solid var(--lx-composer-border);
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-composer-bg);
+  color: var(--lx-field-fg);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.lx-code-editor .cm-editor .cm-dialog .cm-textfield:focus-visible {
+  outline: var(--lx-ring-field);
+  outline-offset: calc(-1 * var(--lx-space-hair));
+  border-color: var(--lx-focus);
+}
+
+.lx-code-editor .cm-editor .cm-dialog :is(.cm-button, .cm-dialog-close) {
+  position: static;
+  height: var(--lx-field-height);
+  margin: 0;
+  padding: 0 var(--lx-space-4);
+  border: 0;
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-veil-2);
+  color: var(--lx-fg);
+  font: inherit;
+  cursor: pointer;
+}
+
+.lx-code-editor .cm-editor .cm-dialog .cm-dialog-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  width: var(--lx-field-height);
+  padding: 0;
+  background: transparent;
+  font-size: 0;
+}
+
+/* The find row's own glyph in place of the library's letter, which sits off the middle. */
+.lx-code-editor .cm-editor .cm-dialog .cm-dialog-close::before {
+  content: '\ea76';
+  position: absolute;
+  font-family: codicon;
+  font-size: var(--lx-glyph-row);
+  line-height: 1;
+}
+
+@media (hover: hover) {
+  .lx-code-editor .cm-editor .cm-dialog :is(.cm-button, .cm-dialog-close):hover {
+    background: var(--lx-veil-3);
+  }
+}
+
+.lx-code-editor .cm-editor .cm-dialog :is(.cm-button, .cm-dialog-close):active {
+  background: var(--lx-veil-4);
+}
+
+.lx-code-editor .cm-editor .cm-dialog :is(.cm-button, .cm-dialog-close):focus-visible {
+  outline: var(--lx-ring);
+  outline-offset: var(--lx-ring-in);
+}
+
+@media (pointer: coarse) {
+  .lx-code-editor .cm-editor .cm-dialog :is(.cm-textfield, .cm-button, .cm-dialog-close) {
+    height: var(--lx-touch);
+  }
+
+  .lx-code-editor .cm-editor .cm-dialog .cm-textfield {
+    border-radius: var(--lx-radius-4);
+    font-size: var(--lx-field-text-touch);
+  }
+
+  .lx-code-editor .cm-editor .cm-dialog .cm-dialog-close {
+    width: var(--lx-touch);
+  }
+}
+
+/* ─── A mistake: the line under it, and its mark beside the line's number ─── */
+.lx-mistake {
+  text-decoration: underline wavy var(--lx-error) 1px;
+  text-decoration-skip-ink: none;
+  text-underline-offset: 0.25em;
+}
+
+.lx-code-editor .cm-editor .lx-mistake-gutter .cm-gutterElement {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--lx-glyph-row);
+  color: var(--lx-error);
+  cursor: default;
+}
+
+.lx-mistake-gutter .lx-editor-glyph.codicon[class*='codicon-'] {
+  font-size: var(--lx-glyph-md);
+}
+
+/* ─── What floats over the text: words said of a place, and the list of words ─── */
+.lx-code-editor .cm-editor .cm-tooltip {
+  z-index: var(--lx-z-popover);
+  border: 0;
+  border-radius: var(--lx-radius-3);
+  background: var(--lx-popover-bg);
+  -webkit-backdrop-filter: var(--lx-popover-backdrop, none);
+  backdrop-filter: var(--lx-popover-backdrop, none);
+  color: var(--lx-popover-fg);
+  box-shadow: var(--lx-shadow-pop);
+  font-family: var(--lx-font);
+  font-size: var(--lx-text-sm);
+  line-height: var(--lx-leading-hint);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .lx-code-editor .cm-editor .cm-tooltip {
+    background: var(--lx-popover-solid, var(--lx-popover-bg));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+.lx-code-editor .cm-editor .cm-tooltip-hover {
+  max-width: min(calc(var(--lx-column-lg) + var(--lx-column-sm)), calc(100vw - var(--lx-space-7)));
+  max-height: min(var(--lx-well-md), 50vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  /* It lies beside the text it speaks of, so its shadow is short: a deep one dims that text. */
+  box-shadow:
+    0 0 0 0.5px var(--lx-popover-border),
+    0 2px 6px -3px var(--lx-shadow-color);
+}
+
+.lx-code-editor .cm-editor .cm-tooltip-section:not(:first-child) {
+  border-top: 1px solid var(--lx-line-soft);
+}
+
+.lx-said {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-1);
+  padding: var(--lx-space-2) var(--lx-space-3);
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.lx-said > p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.lx-said-mistake {
+  display: flex;
+  gap: var(--lx-space-2);
+}
+
+/* The mark stands in the middle of the first line of its words. */
+.lx-said-mistake > .lx-editor-glyph.codicon[class*='codicon-'] {
+  height: var(--lx-leading-hint);
+  color: var(--lx-error);
+  font-size: var(--lx-glyph-md);
+}
+
+.lx-said-words {
+  min-width: 0;
+}
+
+.lx-said-name {
+  font-family: var(--lx-mono);
+}
+
+.lx-said-about {
+  color: var(--lx-fg-soft);
+}
+
+/* The list: a menu's rows, each its kind's glyph and the word, what was typed of it in bold. */
+.lx-code-editor .cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul {
+  min-width: min(var(--lx-column-md), calc(100vw - var(--lx-space-7)));
+  max-width: min(var(--lx-column-lg), calc(100vw - var(--lx-space-7)));
+  max-height: calc(10 * var(--lx-row-sm) + 2 * var(--lx-space-1));
+  box-sizing: border-box;
+  padding: var(--lx-space-1);
+  overscroll-behavior: contain;
+  font-family: var(--lx-mono);
+  font-size: var(--lx-text-sm);
+}
+
+.lx-code-editor .cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  height: var(--lx-row-sm);
+  box-sizing: border-box;
+  padding: 0 var(--lx-space-2);
+  border-radius: var(--lx-radius-1);
+  line-height: var(--lx-leading-body);
+  cursor: default;
+}
+
+.lx-code-editor .cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] {
+  background: var(--lx-suggest-selected-bg);
+  color: var(--lx-suggest-selected-fg);
+}
+
+.lx-code-editor .cm-tooltip-autocomplete li > .lx-editor-glyph.codicon[class*='codicon-'] {
+  width: var(--lx-glyph-row);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-glyph-md);
+}
+
+.lx-code-editor .cm-editor .cm-completionLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lx-code-editor .cm-editor .cm-completionMatchedText {
+  color: var(--lx-suggest-highlight);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+@media (pointer: coarse) {
+  .lx-code-editor .cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul {
+    max-height: calc(5 * var(--lx-touch) + 2 * var(--lx-space-1));
+  }
+
+  .lx-code-editor .cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li {
+    height: var(--lx-touch);
+  }
+}
+
+/* The chosen word's description, a card of its own beside the list (`float-place.ts`). */
+.lx-code-editor .cm-editor .cm-tooltip.cm-completionInfo {
+  max-height: min(var(--lx-well-md), 50vh);
+  padding: var(--lx-space-2) var(--lx-space-3);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+/* ─── A difference ─── */
+.lx-diff-hunks {
+  width: 100%;
+  overflow-x: auto;
+  color: var(--lx-fg);
+  font-family: var(--lx-mono);
+  font-size: var(--lx-text-xs);
+  line-height: 1.5;
+}
+
+/* A diff that is a document of its own (a tab, the phone's sheet): its whole length, scrolled by
+   the document, never a short box inside it. */
+.lx-diff-hunks[data-whole] {
+  overflow: visible;
+}
+
+.lx-diff-header {
+  padding: var(--lx-space-1) var(--lx-space-3);
+  border-block: 1px solid var(--lx-line-soft);
+  background: var(--lx-veil-1);
+  color: var(--lx-fg-faint);
+  white-space: pre;
+}
+
+.lx-diff-hunk:first-child > .lx-diff-header {
+  border-top: 0;
+}
+
+/* In the chat a hunk is told by the function it is in, a word on the ground. */
+.lx-diff-hunks:not([data-whole]) .lx-diff-header {
+  padding: var(--lx-space-1) 0;
+  border: 0;
+  background: none;
+}
+
+/* A number's column is as wide as the greatest number needs, never less than two digits' room. */
+.lx-diff-line {
+  --lx-diff-num: max(3.5ch, calc(var(--lx-diff-digits, 1) * 1ch + 0.75ch));
+  display: grid;
+  grid-template-columns: var(--lx-diff-num) var(--lx-diff-num) 2ch 1fr;
+  width: max-content;
+  min-width: 100%;
+  padding-left: var(--lx-space-2);
+}
+
+.lx-diff-line[data-only] {
+  grid-template-columns: var(--lx-diff-num) 2ch 1fr;
+}
+
+.lx-diff-line[data-only='own'] {
+  padding-left: 0;
+}
+
+.lx-diff-line[data-kind='added'] {
+  background: var(--lx-added-bg);
+  box-shadow: inset 2px 0 0 var(--lx-added);
+}
+
+.lx-diff-line[data-kind='removed'] {
+  background: var(--lx-removed-bg);
+  box-shadow: inset 2px 0 0 var(--lx-removed);
+}
+
+.lx-diff-num {
+  padding-right: 0.75ch;
+  color: var(--lx-fg-faint);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  user-select: none;
+  opacity: 0.65;
+}
+
+.lx-diff-mark {
+  color: var(--lx-fg-faint);
+  text-align: center;
+  user-select: none;
+}
+
+.lx-diff-line[data-kind='added'] .lx-diff-mark {
+  color: var(--lx-added);
+}
+
+.lx-diff-line[data-kind='removed'] .lx-diff-mark {
+  color: var(--lx-removed);
+}
+
+.lx-diff-code {
+  padding-right: var(--lx-space-4);
+  white-space: pre;
+}
+
+.lx-diff-more {
+  display: block;
+  margin: var(--lx-space-2) var(--lx-space-3);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--lx-fg-soft);
+  font-family: var(--lx-font);
+  font-size: var(--lx-text-xs);
+  text-decoration: underline;
+  text-decoration-color: var(--lx-line-strong);
+  text-underline-offset: 3px;
+}
+
+/* In the chat it is as quiet as every other button for the rest. */
+.lx-diff-hunks:not([data-whole]) .lx-diff-more {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--lx-control-sm);
+  margin: 0;
+  color: var(--lx-fg-faint);
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  .lx-diff-hunks .lx-diff-more:hover {
+    color: var(--lx-fg);
+    text-decoration-color: currentColor;
+  }
+}
+
+.lx-diff-more:active {
+  opacity: var(--lx-press-opacity);
+}
+
+.lx-diff-more:focus-visible {
+  border-radius: var(--lx-radius-1);
+  outline: var(--lx-ring);
+  outline-offset: var(--lx-ring-out);
+}
+
+/* Two texts that are the same: one quiet line. */
+.lx-difference-none {
+  margin: 0;
+  padding: var(--lx-space-2) var(--lx-space-3);
+  color: var(--lx-fg-soft);
+  font-family: var(--lx-font);
+  font-size: var(--lx-text-md);
+  line-height: var(--lx-leading-row);
+}
+
+/* ─── Code that is read, not typed: a difference's lines and a word's type, in the same hues ─── */
+:is(.lx-diff-code, .lx-said-name) :is(.hljs-comment, .hljs-quote) {
+  color: var(--lx-code-comment);
+  font-style: italic;
+}
+
+:is(.lx-diff-code, .lx-said-name) :is(.hljs-keyword, .hljs-selector-tag, .hljs-doctag) {
+  color: var(--lx-code-keyword);
+}
+
+:is(.lx-diff-code, .lx-said-name) :is(.hljs-string, .hljs-regexp) {
+  color: var(--lx-code-string);
+}
+
+:is(.lx-diff-code, .lx-said-name) :is(.hljs-number, .hljs-attribute, .hljs-bullet) {
+  color: var(--lx-code-number);
+}
+
+:is(.lx-diff-code, .lx-said-name) :is(.hljs-literal, .hljs-symbol) {
+  color: var(--lx-code-literal);
+}
+
+:is(.lx-diff-code, .lx-said-name)
+  :is(.hljs-variable, .hljs-template-variable, .hljs-attr, .hljs-property) {
+  color: var(--lx-code-variable);
+}
+
+:is(.lx-diff-code, .lx-said-name) :is(.hljs-title, .hljs-section) {
+  color: var(--lx-code-function);
+}
+
+:is(.lx-diff-code, .lx-said-name)
+  :is(.hljs-type, .hljs-built_in, .hljs-title.class_, .hljs-params, .hljs-meta) {
+  color: var(--lx-code-type);
+}
+
+:is(.lx-diff-code, .lx-said-name) .hljs-meta .hljs-keyword {
+  color: var(--lx-code-keyword);
+}
+
+:is(.lx-diff-code, .lx-said-name) .hljs-meta .hljs-string {
+  color: var(--lx-code-string);
+}
+
+:is(.lx-diff-code, .lx-said-name)
+  :is(.hljs-tag, .hljs-name, .hljs-selector-id, .hljs-selector-class) {
+  color: var(--lx-code-tag);
+}
+
+.lx-diff-code .hljs-addition {
+  color: var(--lx-added);
+}
+
+.lx-diff-code .hljs-deletion {
+  color: var(--lx-removed);
+}
+
+.lx-diff-code .hljs-emphasis {
+  font-style: italic;
+}
+
+.lx-diff-code .hljs-strong {
+  font-weight: 600;
+}

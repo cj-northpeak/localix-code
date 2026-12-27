@@ -25,7 +25,7 @@ test('each entry is once, with an address of its own', () => {
 })
 
 test('the groups run from the foundations to the screens', () => {
-  expect(GROUPS.slice(0, 12)).toEqual([
+  expect(GROUPS.slice(0, 13)).toEqual([
     'Foundations',
     'Primitives',
     'Dialogs · Stories',
@@ -34,10 +34,11 @@ test('the groups run from the foundations to the screens', () => {
     'Signing in',
     'First start',
     'Terminal',
+    'Editor',
     'Web page',
     'Device',
     'Over other apps',
     'Window',
   ])
-  expect(GROUPS.slice(12).every((group) => group.startsWith('Screens · '))).toBe(true)
+  expect(GROUPS.slice(13).every((group) => group.startsWith('Screens · '))).toBe(true)
 })

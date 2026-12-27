@@ -1,7 +1,7 @@
 /*
  * The ui's whole stylesheet, one file for the page to import: flowdown's own styles, the editor's
- * codicons (their font is bundled beside the page), then the tokens (the only colours), then each
- * area's rules on those tokens.
+ * codicons (their font is bundled beside the page), then the tokens (the only colours), then the
+ * editor's own sheet and each area's rules on those tokens.
  */
 @import '@localix-ai/flowdown/styles.css';
 @import '@localix-ai/flowdown/math.css';
@@ -9,6 +9,7 @@
 @import '@localix-ai/flowdown/widgets.css';
 @import '@vscode/codicons/dist/codicon.css';
 @import '@localix-code/ui-kit/styles.css';
+@import '@localix-code/editor/styles.css';
 @import './base.css';
 @import './git.css';
 @import './git-message.css';

@@ -44,18 +44,3 @@ export const ICON_BUTTON = {
     PRESS.icon,
   ].join(' '),
 } as const
-
-/**
- * A find row's parts, the editor's and a terminal's alike: its buttons (a finger's 44px, a fine
- * pointer's 28px), the toggles inside the field, the field itself and its input.
- */
-export const FIND_ROW = {
-  button: `${ICON_BUTTON.look} size-11 pointer-fine:size-7`,
-  toggle: `${ICON_BUTTON.look} size-9 pointer-fine:size-6`,
-  field: 'lx-input flex min-w-0 items-center gap-0.5 pr-1 pointer-fine:h-7',
-  // A bare <input> keeps the browser's border and padding: the ui loads no preflight.
-  input: [
-    'h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-foreground outline-none',
-    'placeholder:text-text-faint',
-  ].join(' '),
-} as const

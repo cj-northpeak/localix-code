@@ -25,7 +25,18 @@ export interface HostPlaces {
   readonly page: (page: AppPage) => void
 }
 
+/** A thing of the host's own to start with, a row of an empty chat. */
+interface HostStart {
+  readonly id: string
+  /** The name of a codicon. */
+  readonly glyph: string
+  readonly label: string
+  readonly run: () => void
+}
+
 export interface Slots {
+  /** What an empty chat offers of the host's own, before the chat's rows; none elsewhere. */
+  readonly starts?: readonly HostStart[]
   /**
    * Which of Localix Code's places this page is, where it shows the welcome (the editor, Chrome):
    * the welcome opens on that place's own step and marks it among the four. A host that names

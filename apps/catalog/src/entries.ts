@@ -1,7 +1,7 @@
 /**
  * Everything the catalogue shows, in groups (TERM-123, owner 2026-12-14): the foundations, the
  * primitives, the dialogs (stories and questions), the steps of signing in, the phone's server
- * and the first agent, the terminal's states,
+ * and the first agent, the terminal's states, the code editor's,
  * a web page's, the card over other apps, and the screens, the fixtures' stories sorted by what they show. Each entry is a frame of its
  * own, its address the one the page opens alone; how it is laid out (`fit`): a page of
  * specimens, a window, or a screen at several widths. A story no group names lands in Other, so
@@ -12,6 +12,7 @@ import { STORY_NAMES, TERMINAL_STATE_NAMES } from '@localix-code/fixtures'
 
 import { CARD_FRAMES } from './card-frame.tsx'
 import { CONTROLS } from './control-frame.tsx'
+import { EDITOR_STATES } from './editor-frame.tsx'
 import { FOUNDATIONS } from './foundation-frame.tsx'
 import { DEVICE_FRAMES } from './device-frame.tsx'
 import { PAGE_STATES } from './page-frame.tsx'
@@ -197,6 +198,13 @@ export const ENTRIES: readonly Entry[] = [
     label: said(state),
     group: 'Terminal',
     src: `?terminal=${state}`,
+    fit: 'window' as const,
+  })),
+  ...EDITOR_STATES.map(([state, label]) => ({
+    id: `editor:${state}`,
+    label,
+    group: 'Editor',
+    src: `?editor=${state}`,
     fit: 'window' as const,
   })),
   ...PAGE_STATES.map((state) => ({

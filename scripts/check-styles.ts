@@ -20,9 +20,10 @@
  *   touch-hover     a `:hover` selector outside `@media (hover: hover)` (or `pointer: fine`): a
  *                   touch screen keeps a tapped control "hovered", so its pointing look sticks
  *   ui-restyle      a selector of a shared ui class (`.lx-…`, `.fd-…`) in a sheet outside the ui's
- *                   own (`packages/ui`, `packages/ui-kit`): a host or the catalogue would draw the
- *                   primitive its own way, and what the catalogue shows would not be what every
- *                   product draws. A host sets tokens (`--lx-*`), never a primitive's look
+ *                   own (`packages/ui`, `packages/ui-kit`, `packages/editor`): a host or the
+ *                   catalogue would draw the primitive its own way, and what the catalogue shows
+ *                   would not be what every product draws. A host sets tokens (`--lx-*`), never a
+ *                   primitive's look
  *   ui-markup       a ui class written by hand in an app's component (`className="lx-button"`):
  *                   the app draws a copy of a primitive instead of taking it from the ui. A page's
  *                   root (`lx-ground`, `lx-viewport`) and the two classes that are primitives with
@@ -103,7 +104,7 @@ const ownScale = (css: string): number =>
   ).length
 
 /** The sheets of the ui itself: the one owner of every `.lx-` and `.fd-` class's look. */
-const UI_SHEETS = /^packages\/(?:ui|ui-kit)\//
+const UI_SHEETS = /^packages\/(?:ui|ui-kit|editor)\//
 /** The editor's development page imitates a side bar narrower than its window: not a product. */
 const DEV_FRAME = 'apps/vscode/page/src/dev/'
 /** A selector naming a ui class, in a sheet with its comments taken out. */

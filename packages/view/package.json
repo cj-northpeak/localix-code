@@ -7,7 +7,6 @@
     ".": "./src/index.ts",
     "./git": "./src/git.ts",
     "./draft": "./src/draft.ts",
-    "./language": "./src/language.ts",
     "./search": "./src/search.ts"
   },
   "dependencies": {

@@ -191,12 +191,11 @@ store.watch(() => applyPreferences(store.read()))
 store.read()
 
 /**
- * Whether the page shows dark: the person's Appearance, or under System the system's
- * (`systemDark`, the colour-scheme media query as it stands now).
+ * Whether the person's Appearance is dark or light; undefined under System, which leaves it to the
+ * system's.
  */
-export function pageDark(prefs: Preferences, systemDark: boolean): boolean {
-  if (prefs.theme === 'system') return systemDark
-  return prefs.theme === 'dark'
+export function chosenDark(prefs: Preferences): boolean | undefined {
+  return prefs.theme === 'system' ? undefined : prefs.theme === 'dark'
 }
 
 /** Puts the preferences on the page: its Appearance (`data-appearance`, whose rule in the page's

@@ -210,6 +210,14 @@ function chat(port: MessagePort, start: Start): void {
           <ChatCorner tell={post} />
         </>
       ),
+      ...(start.ways && {
+        starts: start.ways.map(({ at, label, glyph }) => ({
+          id: at,
+          glyph,
+          label,
+          run: () => tell({ type: 'show', at }),
+        })),
+      }),
       pickerOverComposer: true,
       modeInSight: true,
     })

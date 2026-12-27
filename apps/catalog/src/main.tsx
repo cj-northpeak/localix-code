@@ -8,6 +8,7 @@
  * (`terminal-frame.tsx`); `?page=<state>` a web page as a document (`page-frame.tsx`);
  * `?device=<state>` a device with a screen as one (`device-frame.tsx`);
  * `?card=<state>` the card over other apps and its settings (`card-frame.tsx`);
+ * `?editor=<state>` the code editor or a difference in one state (`editor-frame.tsx`);
  * `?window=<state>` the window itself, its first frame and with no project (`window-frame.tsx`); `?story=<name>&width=<px>&height=<px>` one story of
  * `@localix-code/fixtures` alone, as the layout tests open it (`frame.tsx`); without any, the
  * catalogue's screen (`shell.tsx`), its groups down the side, opened on `show=<id>`.
@@ -28,6 +29,7 @@ import { drawFoundation } from './foundation-frame.tsx'
 import { drawStory } from './frame.tsx'
 import { drawDevice } from './device-frame.tsx'
 import { drawDialog } from './dialog-frame.tsx'
+import { drawEditor } from './editor-frame.tsx'
 import { drawGate } from './gate-frame.tsx'
 import { drawCatalogue } from './shell.tsx'
 import { drawPage } from './page-frame.tsx'
@@ -49,6 +51,7 @@ const FRAMES: readonly (readonly [string, (root: HTMLElement, name: string) => v
   ['page', drawPage],
   ['device', drawDevice],
   ['card', drawCard],
+  ['editor', drawEditor],
   ['window', (at, name) => drawWindow(at, name, query)],
   ['story', (at, name) => drawStory(at, name, query)],
 ]

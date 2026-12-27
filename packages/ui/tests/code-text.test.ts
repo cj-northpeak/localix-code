@@ -5,7 +5,9 @@
  */
 import { expect, test } from 'bun:test'
 
-import { codeText, fileCode, languageOf, toolCode, unfence } from '../src/lib/code-text.ts'
+import { codeNameOf } from '@localix-code/editor/language'
+
+import { codeText, fileCode, toolCode, unfence } from '../src/lib/code-text.ts'
 
 const READ = { path: '/w/src/a.ts', line: null, read: true }
 
@@ -13,16 +15,6 @@ test('a body that is one fence unwraps; prose around a fence does not', () => {
   expect(unfence('```ts\nconst a = 1\n```')).toEqual({ language: 'ts', text: 'const a = 1' })
   expect(unfence('````\n```inner```\n````')).toEqual({ language: null, text: '```inner```' })
   expect(unfence('Here:\n```ts\nx\n```')).toBeNull()
-})
-
-test('the language comes from the extension or a known name', () => {
-  expect(languageOf('/w/src/a.ts')).toBe('ts')
-  expect(languageOf('lib.rs')).toBe('rs')
-  expect(languageOf('x/run.mjs')).toBe('js')
-  expect(languageOf('ci.yml')).toBe('yaml')
-  expect(languageOf('Dockerfile')).toBe('dockerfile')
-  expect(languageOf('.gitignore')).toBeNull()
-  expect(languageOf('README')).toBeNull()
 })
 
 test('each prefix format becomes a gutter starting at its first number', () => {
@@ -71,7 +63,7 @@ test('an unnumbered read counts from the line the call names', () => {
 
 test('a file reads whole: every line numbered from 1, numbers in its text kept as text', () => {
   const code = fileCode('src/a.rs', '1 one\n2 two\n\nend\n')
-  expect(code.language).toBe(languageOf('src/a.rs'))
+  expect(code.language).toBe(codeNameOf('src/a.rs'))
   expect(code.numbered).toBe(true)
   expect(code.lines).toEqual([
     { number: 1, text: '1 one' },

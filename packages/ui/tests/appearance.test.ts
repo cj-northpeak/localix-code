@@ -9,7 +9,7 @@ import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { Window } from 'happy-dom'
 
-import { applyPreferences, pageDark, preferences } from '../src/lib/preferences.ts'
+import { applyPreferences, chosenDark, preferences } from '../src/lib/preferences.ts'
 
 let window: Window
 
@@ -39,13 +39,11 @@ test('the page’s sheet sets each Appearance’s scheme on the root', () => {
   expect(sheet).toMatch(/:root\[data-appearance='system'\]\s*\{\s*color-scheme: light dark;/)
 })
 
-/** Whether the page is dark under `theme` with the system dark or not. */
-const at = (theme: 'light' | 'dark' | 'system', systemDark: boolean) =>
-  pageDark({ ...preferences(), theme }, systemDark)
+/** Whether the person chose dark under `theme`. */
+const at = (theme: 'light' | 'dark' | 'system') => chosenDark({ ...preferences(), theme })
 
-test('Light and Dark hold whatever the system is; System follows it', () => {
-  expect(at('light', true)).toBe(false)
-  expect(at('dark', false)).toBe(true)
-  expect(at('system', true)).toBe(true)
-  expect(at('system', false)).toBe(false)
+test('Light and Dark are the person’s choice; System leaves it to the system', () => {
+  expect(at('light')).toBe(false)
+  expect(at('dark')).toBe(true)
+  expect(at('system')).toBeUndefined()
 })

@@ -22,6 +22,12 @@ export interface Tools {
   readonly env: Readonly<Record<string, string>>
 }
 
+/** A screen of the app offered in an empty chat, over the chat's own rows. A press on it is `show`. */
+export interface Way extends Screen {
+  /** The name of a codicon. */
+  readonly glyph: string
+}
+
 export interface Start {
   /** How the chat's client names itself to localixd. */
   readonly client: { readonly name: string; readonly title: string; readonly version: string }
@@ -31,6 +37,7 @@ export interface Start {
   readonly look: Look
   /** The chat to open first. */
   readonly chat: string | null
+  readonly ways?: readonly Way[]
 }
 
 export interface Look {

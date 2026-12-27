@@ -5,11 +5,11 @@
  * (`editor/file-editor.tsx`).
  */
 import type { DiffFile } from '@localix-code/contracts'
+import { DiffHunks } from '@localix-code/editor'
 import { useEffect, useRef, useState } from 'react'
 
 import { EnlargingPicture } from '../controls/picture-view.tsx'
 import { SkeletonRows } from '../controls/skeleton.tsx'
-import { DiffHunks } from '../files/diff-hunks.tsx'
 import { MachineWait } from '../home/machine-wait.tsx'
 import { useKeptScroll } from '../lib/kept-scroll.ts'
 import { LruMap } from '../lib/lru.ts'

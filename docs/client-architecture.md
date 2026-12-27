@@ -28,7 +28,8 @@ between them and the hosts; it does not repeat them.
 | 1     | `packages/core`                             | The client, sans I/O: decoded messages, intents and host events in; state, view ops and effects out. Navigation, sync, cursors and recovery                                      | contracts, view, patch, the SDK's types and decoders |
 | 2     | `packages/runtime`                          | A host's loop around the core: the effect table over the host's ports, the connection on any `Transport`, the `@` list                                                           | contracts, core, the SDK                             |
 | 2     | `packages/transport-relay`                  | The end-to-end transport to a machine through the relay: pairing, the Noise channel, sealed frames, reconnect. Implements the SDK's `Transport`                                  | contracts, the SDK                                   |
-| 2     | `packages/ui`                               | React: draws the view model, emits intents. The layout primitives                                                                                                                | contracts, view, ui-kit                              |
+| 2     | `packages/editor`                           | The code editor and the difference of two texts, for any page of the lab: all it needs comes by a prop. Its look is one sheet on the kit's tokens; React a peer                  | patch                                                |
+| 2.2   | `packages/ui`                               | React: draws the view model, emits intents. The layout primitives                                                                                                                | contracts, view, ui-kit, editor                      |
 | 2.5   | `packages/hands`                            | A browser's hands with no platform: the in-page probe and its one build, the outline and refs, `interact` over a host's `PagePort`, the window tool's actions over `HandsPorts`  | runtime (the window tool's types)                    |
 | 2.5   | `packages/local-daemon`                     | localixd on this computer, for a host with Node beside it: found, installed from its signed release, kept current, started over stdio; what it says goes through the host's port | core, runtime, the SDK                               |
 | 2.5   | `packages/fixtures`                         | Made-up typed data of the UI's states and the stories that play them, for development and tests only                                                                             | contracts, view, ui (types)                          |
@@ -42,6 +43,8 @@ Forbidden, and checked where the table under Checks says so (the rest is held by
 - `core`, `view`, `contracts` and `patch` use no DOM, React, network, timer or platform API.
 - `ui` imports neither `runtime`, a transport, nor the SDK's connection: it never reaches the
   daemon except by an intent.
+- `editor` names no session, project, file port or preference: what the product knows reaches it
+  through `packages/ui/src/editor/code-editor.tsx`.
 - `runtime` uses no React and no UI component.
 - `transport-relay` holds no application logic: it carries frames.
 - No app imports another app; no package imports an app.

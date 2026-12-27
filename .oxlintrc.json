@@ -92,6 +92,7 @@
       // The ui and the pages are React: hooks' rules, keys and accessibility hold there too.
       "files": [
         "packages/ui/**",
+        "packages/editor/**",
         "apps/vscode/page/**",
         "apps/chrome/**",
         "apps/embed/**",

@@ -5,7 +5,7 @@
  * quiet line. The host reads the text (`Shown`) and places
  * the view: in the phone's sheet, in a tab of the web's workspace.
  */
-import { reads } from '@localix-code/view/language'
+import { reads } from '@localix-code/editor/language'
 import { useMemo } from 'react'
 
 import { SkeletonRows } from '../controls/skeleton.tsx'
@@ -21,7 +21,7 @@ type FileShown = { readonly text: string } | { readonly note: string } | null
 export type FileView = 'preview' | 'code'
 
 /** A file Markdown can draw: it opens drawn, with its code a press away
- * (`@localix-code/view/language` `reads`). */
+ * (`@localix-code/editor/language` `reads`). */
 export const isMarkdown = reads
 
 export interface FileTextProps {

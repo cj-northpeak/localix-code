@@ -1,7 +1,6 @@
 /**
  * The lines selected in each open file's editor, by the file's path: what the workspace tells the
- * chat as the open file's selection (`editor`), as VS Code and the desktop tell theirs. A caret
- * alone selects nothing; a selection that ends at a line's start leaves that line out.
+ * chat as the open file's selection (`editor`), as VS Code and the desktop tell theirs.
  */
 import type { Lines } from '@localix-code/contracts'
 import { useSyncExternalStore } from 'react'
@@ -18,19 +17,6 @@ export function selected(path: string, lines: Lines | null): void {
   if (lines === null) chosen.delete(path)
   else chosen.set(path, lines)
   for (const listener of listeners) listener()
-}
-
-/** The lines a selection from offset `from` to `to` covers, by `lineAt` (1-based numbers). */
-export function linesOf(
-  from: number,
-  to: number,
-  lineAt: (offset: number) => { readonly number: number; readonly from: number },
-): Lines | null {
-  if (from === to) return null
-  const start = lineAt(from).number
-  const last = lineAt(to)
-  const end = last.from === to && last.number > start ? last.number - 1 : last.number
-  return { start, end }
 }
 
 const subscribe = (listener: () => void): (() => void) => {

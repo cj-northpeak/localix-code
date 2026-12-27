@@ -11,6 +11,7 @@
     "test:layout": "playwright test"
   },
   "dependencies": {
+    "@localix-code/editor": "workspace:*",
     "@localix-code/fixtures": "workspace:*",
     "@localix-code/ui": "workspace:*",
     "react": "19.3.1",

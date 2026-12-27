@@ -18,7 +18,8 @@ import {
 import type { EditorView, Panel, ViewUpdate } from '@codemirror/view'
 import { runScopeHandlers } from '@codemirror/view'
 
-import { FIND_ROW } from '../kit/classes.ts'
+import { FIND_ROW } from './find-row.ts'
+import { glyph } from './glyph.ts'
 
 const BUTTON = FIND_ROW.button
 const TOGGLE = FIND_ROW.toggle
@@ -31,10 +32,7 @@ function glyphButton(name: string, label: string, className: string, press: () =
   button.className = className
   button.title = label
   button.setAttribute('aria-label', label)
-  const glyph = document.createElement('span')
-  glyph.className = `lx-icon codicon codicon-${name}`
-  glyph.setAttribute('aria-hidden', 'true')
-  button.append(glyph)
+  button.append(glyph(name))
   // A press keeps the caret in the field it came from.
   button.addEventListener('mousedown', (event) => event.preventDefault())
   button.addEventListener('click', press)
@@ -96,7 +94,7 @@ export function searchPanel(view: EditorView): Panel {
   // One grid for both rows, so the two fields share their width and the replace buttons stand
   // under the find row's; the panel is as wide as a find needs, not the pane.
   const grid = document.createElement('div')
-  grid.className = 'grid max-w-[34rem] grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-1'
+  grid.className = 'lx-find-grid'
   grid.append(
     find.box,
     glyphButton('arrow-up', 'Previous Match', BUTTON, () => findPrevious(view)),
@@ -111,7 +109,7 @@ export function searchPanel(view: EditorView): Panel {
     )
   }
   const dom = document.createElement('div')
-  dom.className = 'border-b border-border bg-background px-2 py-1.5'
+  dom.className = 'lx-find'
   dom.append(grid)
   for (const input of [find.input, replace.input]) input.addEventListener('input', commit)
   dom.addEventListener('keydown', (event) => {

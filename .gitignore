@@ -25,6 +25,8 @@ apps/web/test-results/
 apps/web/playwright-report/
 # The kit's packed tarball for a host outside the workspace (`bun run pack` in packages/ui-kit).
 packages/ui-kit/out/
+# The editor's, the same way (`bun run pack` in packages/editor).
+packages/editor/out/
 # The chat's, for another app of the lab (`bun run pack` in apps/embed).
 apps/embed/out/
 # The page the notes app's plugin is built around.

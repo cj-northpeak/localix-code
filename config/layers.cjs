@@ -19,8 +19,12 @@
  *                 ports, the connection to localixd on any transport
  *   2 transport-  the link to a machine through the relay, for a page: its      contracts
  *     relay       formats, the handshake and the transport
- *   2 ui          React components that draw the view model and emit intents   contracts, view,
- *                                                                                  ui-kit
+ *   2 editor      the code editor and the difference of two texts, for any      patch (React is
+ *                 page of the lab: no session, no project, no disk; its look    a peer)
+ *                 is one sheet on the ui-kit's tokens (packed for hosts
+ *                 outside this repository)
+ *   2.2 ui        React components that draw the view model and emit intents   contracts, view,
+ *                                                                                  ui-kit, editor
  *   2.5 hands     a browser's hands with no platform: the in-page probe, the    runtime (its
  *                 outline and refs, interact over a page's port, the window      window tool's
  *                 tool's actions over a host's ports, steps, guide               types)
@@ -51,7 +55,8 @@
  *                 shell, reaching the account's machines through the relay      runtime,
  *                 (the page client on a relay transport, one per machine); the  transport-relay,
  *                 hands composed with the Mac's pages                           ui, view, hands
- *   3 catalog     apps/catalog: the stand the shared ui is proven on            ui, fixtures
+ *   3 catalog     apps/catalog: the stand the shared ui is proven on            ui, editor,
+ *                                                                                  fixtures
  *
  * The wire is `@localix-ai/localixd-sdk`'s: its types, decoders and `readMeta` (no I/O) in the core,
  * its `connect` and JSON-RPC peer in the runtime, on the transport each host opens. The ui never
@@ -97,10 +102,12 @@ module.exports = {
     uses: [],
     npm: ['react', 'react-dom', '@types/react', '@types/react-dom', 'happy-dom'],
   },
-  [`${SCOPE}ui`]: {
-    dir: 'packages/ui',
+  // The code editor and the difference, which Localix Code and other apps of the lab take alike:
+  // it draws, so it stands over the pure layers, and under the ui, which imports it.
+  [`${SCOPE}editor`]: {
+    dir: 'packages/editor',
     layer: 2,
-    uses: [`${SCOPE}contracts`, `${SCOPE}view`, `${SCOPE}ui-kit`],
+    uses: [`${SCOPE}patch`],
     npm: [
       '@codemirror/autocomplete',
       '@codemirror/commands',
@@ -124,6 +131,21 @@ module.exports = {
       '@codemirror/state',
       '@codemirror/view',
       '@lezer/highlight',
+      // The highlighter of code that is read (a difference, a word's type) and the glyphs' font.
+      '@localix-ai/flowdown',
+      '@vscode/codicons',
+      'react',
+      'react-dom',
+      '@types/react',
+      '@types/react-dom',
+      'happy-dom',
+    ],
+  },
+  [`${SCOPE}ui`]: {
+    dir: 'packages/ui',
+    layer: 2.2,
+    uses: [`${SCOPE}contracts`, `${SCOPE}view`, `${SCOPE}ui-kit`, `${SCOPE}editor`],
+    npm: [
       'react',
       'react-dom',
       'motion',
@@ -146,6 +168,10 @@ module.exports = {
       // drawn in the ui's own ink; no dependency of its own.
       'uqr',
       '@radix-ui/react-dialog',
+      // The composer's field: words with what is attached standing among them (TERM-191).
+      '@codemirror/commands',
+      '@codemirror/state',
+      '@codemirror/view',
       '@types/react',
       '@types/react-dom',
       // A DOM for the tests that draw and redraw (tests/ only).
@@ -220,7 +246,7 @@ module.exports = {
   [`${SCOPE}catalog`]: {
     dir: 'apps/catalog',
     layer: 3,
-    uses: [`${SCOPE}ui`, `${SCOPE}fixtures`],
+    uses: [`${SCOPE}ui`, `${SCOPE}editor`, `${SCOPE}fixtures`],
     npm: '*',
   },
   [`${SCOPE}embed`]: {

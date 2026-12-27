@@ -5,9 +5,8 @@
  * that changed one file has named it in its own line, with these actions, so the hunks stand alone.
  */
 import type { DiffFile, DiffOp, ItemId, Lines } from '@localix-code/contracts'
+import { DiffHunks } from '@localix-code/editor'
 import { memo } from 'react'
-
-import { DiffHunks } from '../../files/diff-hunks.tsx'
 
 import { useCan } from '../../abilities.tsx'
 import { Icon } from '../../icons/icon.tsx'

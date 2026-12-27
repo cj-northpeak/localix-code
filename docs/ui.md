@@ -1472,6 +1472,25 @@ The tokens set the timings (the kit's `tokens.css`); a component never picks its
   it and gives the keys back to the terminal or the page, and nothing typed there reaches the
   program or the page.
 
+## Mistakes and hints in the editor
+
+Where a host checks the text or knows its language (`packages/editor`; Localix Code gives neither
+yet, and its editor has no place for them then):
+
+- **A mistake is a wavy line** under its word in `--lx-error` and a 14 pt mark before the line's
+  number, in a gutter that stands as long as the host checks, so the text never moves as a mistake
+  comes or goes. Never a fill, and never the line's colour.
+- **What is said of the text floats over it**: a card on the menus' ground with a hairline and a
+  short shadow (a menu's deep one would dim the very word it speaks of), 4 pt off the line, at the
+  text's width up to 520. A mistake and what its word is stand in one card, the mistake first. It
+  scrolls past 220 pt, and goes with the pointer, a step of the caret, or Escape.
+- **The keyboard has all of it**: F8 and ⇧F8 go through the mistakes round and round, F1 says what the
+  word at the caret is; both are read out as they are shown, and the editor's description tells how
+  many mistakes there are.
+- **The list of words** is a menu's: 24 pt rows (44 under a finger), its kind's line glyph in
+  `--lx-fg-soft`, the word in the code's face with what is typed of it in bold, the description of the
+  chosen one in a card beside it. It comes as one types, with no entrance, and Return or Tab takes a word.
+
 ## A file drawn to read
 
 - **A Markdown file opens as a document**, drawn from its text: one column, 720 pt wide at

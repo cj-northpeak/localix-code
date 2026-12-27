@@ -4,6 +4,7 @@
  * (`   12→text`, `12\ttext`, `  12  text`, `L12: text`) taken off into a gutter when most lines
  * have them and they rise, and blank lines at either end trimmed. Pure: no highlighting here.
  */
+import { codeNameOf } from '@localix-code/editor/language'
 
 interface CodeLine {
   /** The line's number in its file, when known. */
@@ -27,40 +28,6 @@ export function unfence(markdown: string): { language: string | null; text: stri
   if (!match) return null
   const info = (match[2] ?? '').trim().split(/\s+/)[0] ?? ''
   return { language: info === '' ? null : info, text: match[3] ?? '' }
-}
-
-/** Extensions the highlighter knows by another name. */
-const EXTENSIONS: Readonly<Record<string, string>> = {
-  mjs: 'js',
-  cjs: 'js',
-  mts: 'ts',
-  cts: 'ts',
-  jsonc: 'json',
-  json5: 'json',
-  h: 'c',
-  hpp: 'cpp',
-  cc: 'cpp',
-  cxx: 'cpp',
-  yml: 'yaml',
-  md: 'markdown',
-  kts: 'kotlin',
-  kt: 'kotlin',
-  zsh: 'bash',
-  sh: 'bash',
-}
-
-/** Files named for what they are, with no extension. */
-const NAMES: Readonly<Record<string, string>> = { dockerfile: 'dockerfile', makefile: 'makefile' }
-
-/** The language a path's name says: its extension, or a known file name; null when neither. */
-export function languageOf(path: string): string | null {
-  const name = (path.split(/[\\/]/).pop() ?? '').toLowerCase()
-  const known = NAMES[name]
-  if (known) return known
-  const dot = name.lastIndexOf('.')
-  if (dot <= 0 || dot === name.length - 1) return null
-  const extension = name.slice(dot + 1)
-  return EXTENSIONS[extension] ?? extension
 }
 
 /** The prefixes tools number lines with; each gives the number and the line's text. */
@@ -130,7 +97,7 @@ export function fileCode(path: string, text: string): CodeText {
   const lines = text.replace(/\r\n?/g, '\n').split('\n')
   if (lines.length > 1 && lines.at(-1) === '') lines.pop()
   return {
-    language: languageOf(path),
+    language: codeNameOf(path),
     lines: lines.map((line, index) => ({ number: index + 1, text: line })),
     numbered: true,
   }
@@ -149,6 +116,6 @@ export interface CodeHint {
 export function toolCode(markdown: string, hint: CodeHint): CodeText | null {
   const fence = unfence(markdown)
   if (!fence && !hint.read) return null
-  const language = fence?.language ?? (hint.path ? languageOf(hint.path) : null)
+  const language = fence?.language ?? (hint.path ? codeNameOf(hint.path) : null)
   return codeText(fence?.text ?? markdown, language, hint.read ? hint.line : null)
 }

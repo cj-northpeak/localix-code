@@ -1,0 +1,14 @@
+{
+  // The packed files' declarations: `src/` alone, for a host outside this workspace. The code itself is
+  // bundled by `scripts/pack.ts`, which takes the workspace's patch in with it.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "emitDeclarationOnly": true,
+    "declaration": true,
+    "outDir": "dist/types",
+    "rootDir": "..",
+    "rewriteRelativeImportExtensions": true
+  },
+  "include": ["src"]
+}

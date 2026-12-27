@@ -5,7 +5,7 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import { indentOf, languageOf, reads, wraps } from '../src/language.ts'
+import { codeNameOf, indentOf, languageOf, reads, wraps } from '../src/language.ts'
 
 describe('a file’s language', () => {
   test('is told from its name', () => {
@@ -60,4 +60,14 @@ describe('a file’s indent', () => {
     expect(indentOf('', 'typescript')).toBe('  ')
     expect(indentOf(' x\n', null)).toBe('  ')
   })
+})
+
+test('the name read-only code is highlighted by comes from the ending or a known name', () => {
+  expect(codeNameOf('/w/src/a.ts')).toBe('ts')
+  expect(codeNameOf('lib.rs')).toBe('rs')
+  expect(codeNameOf('x/run.mjs')).toBe('js')
+  expect(codeNameOf('ci.yml')).toBe('yaml')
+  expect(codeNameOf('Dockerfile')).toBe('dockerfile')
+  expect(codeNameOf('.gitignore')).toBeNull()
+  expect(codeNameOf('README')).toBeNull()
 })

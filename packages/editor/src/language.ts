@@ -1,7 +1,8 @@
 /**
  * The language a file is written in, as an editor colours it: from the file's name, and where the
  * name says nothing from the program its first line names (`#!/bin/sh`). Also which files wrap
- * their long lines, and which are drawn as a document to read.
+ * their long lines, and which are drawn as a document to read; and the shorter name a highlighter
+ * of read-only code knows it by.
  */
 
 /** Languages by the end of a file's name, in lower case. */
@@ -121,4 +122,42 @@ export function indentOf(text: string, language: string | null): string {
     return found.startsWith('\t') ? '\t' : ' '.repeat(Math.min(found.length, 8))
   if (language !== null && TABBED.includes(language)) return '\t'
   return language !== null && FOUR.includes(language) ? '    ' : '  '
+}
+
+/** File endings the highlighter of a difference knows by another name. */
+const CODE_NAMES: Readonly<Record<string, string>> = {
+  mjs: 'js',
+  cjs: 'js',
+  mts: 'ts',
+  cts: 'ts',
+  jsonc: 'json',
+  json5: 'json',
+  h: 'c',
+  hpp: 'cpp',
+  cc: 'cpp',
+  cxx: 'cpp',
+  yml: 'yaml',
+  md: 'markdown',
+  kts: 'kotlin',
+  kt: 'kotlin',
+  zsh: 'bash',
+  sh: 'bash',
+}
+
+/** Files named for what they are, with no ending. */
+const WHOLE_NAMES: Readonly<Record<string, string>> = {
+  dockerfile: 'dockerfile',
+  makefile: 'makefile',
+}
+
+/** The name a highlighter of read-only code knows the file's language by (a fence's word, `ts`):
+ * its ending, or a known file name; null when neither. */
+export function codeNameOf(path: string): string | null {
+  const name = (path.split(/[\\/]/).pop() ?? '').toLowerCase()
+  const whole = WHOLE_NAMES[name]
+  if (whole) return whole
+  const dot = name.lastIndexOf('.')
+  if (dot <= 0 || dot === name.length - 1) return null
+  const ending = name.slice(dot + 1)
+  return CODE_NAMES[ending] ?? ending
 }

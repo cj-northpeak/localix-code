@@ -10,6 +10,8 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
 const STYLES = join(import.meta.dir, '..', 'src', 'styles')
+/** The sheets a page of the ui has beside its own: the kit's and the editor's. */
+const BESIDE = ['ui-kit', 'editor'].map((name) => join(STYLES, '..', '..', '..', name, 'src'))
 const PLAIN = /^\.(lx-[a-z0-9-]+)\s*\{/
 
 function sheets(dir: string): string[] {
@@ -23,7 +25,7 @@ function sheets(dir: string): string[] {
 /** Each class whose plain rule is written more than once, with the sheet of each. */
 function owners(): ReadonlyMap<string, readonly string[]> {
   const by = new Map<string, string[]>()
-  for (const path of sheets(STYLES)) {
+  for (const path of [STYLES, ...BESIDE].flatMap(sheets)) {
     const lines = readFileSync(path, 'utf8').split('\n')
     for (const [at, line] of lines.entries()) {
       const name = PLAIN.exec(line)?.[1]

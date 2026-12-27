@@ -18,6 +18,8 @@ import type { UiHost } from '../src/host.tsx'
 import { SessionScreen } from '../src/session/session-screen.tsx'
 import { openPage } from './support/page.ts'
 
+import { SlotsProvider } from '../src/slots.tsx'
+
 const page = openPage()
 afterAll(() => page.close())
 
@@ -149,4 +151,31 @@ test('a chat started and never written to offers what a new one does', async () 
     'Commands',
     'Session History',
   ])
+})
+
+test("an empty chat offers the host's own ways first, each running what the host gave", async () => {
+  const node = document.createElement('div')
+  document.body.append(node)
+  const root = createRoot(node)
+  roots.push(root)
+  const ran: string[] = []
+  const starts = [{ id: 'bot', glyph: 'add', label: 'New bot', run: () => ran.push('bot') }]
+  await act(async () =>
+    root.render(
+      <HostProvider value={host}>
+        <SlotsProvider value={{ starts }}>
+          <HistoryProvider state={EMPTY_STATE} route={{ kind: 'home' }}>
+            <SessionScreen state={stateWith(sessionOf('live', false))} id={ID} />
+          </HistoryProvider>
+        </SlotsProvider>
+      </HostProvider>,
+    ),
+  )
+  const rows = [...node.querySelectorAll<HTMLElement>('.lx-empty-draft .lx-start-row')]
+  expect(rows.slice(0, 2).map((row) => row.getAttribute('aria-label'))).toEqual([
+    'New bot',
+    'Add Context…',
+  ])
+  await act(async () => rows[0]?.click())
+  expect(ran).toEqual(['bot'])
 })

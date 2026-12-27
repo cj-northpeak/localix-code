@@ -1,6 +1,6 @@
 /**
  * A new chat before its first prompt, drawn like the editor's empty-editor page: the lab's mark,
- * then a short list of things to start with, each a row with its glyph, its label and its keys as
+ * then a short list of things to start with (the host's own first, `Slots.starts`), each a row with its glyph, its label and its keys as
  * separate keycaps; only the rows that apply, in a fixed order (ask about the focused file, fix
  * the workspace's problems, review its changes, add context, commands, the history, the chat in an
  * editor tab, and where no agent runs, adding one in Settings). The rows put what they need into the composer (`composer-handle.tsx`) and focus it;
@@ -20,6 +20,7 @@ import { keycaps } from '../lib/keycaps.ts'
 import { onMac } from '../workspace/key-table.ts'
 import { useAbilities, useBindings } from '../abilities.tsx'
 import { useHistoryToggle, useShowAgents } from './history.tsx'
+import { useSlots } from '../slots.tsx'
 import { startRows } from './start-rows.ts'
 import type { StartRow } from './start-rows.ts'
 
@@ -45,6 +46,7 @@ export function EmptyDraft({ workspace, slot, quiet, agent }: EmptyDraftProps) {
   const showAgents = useShowAgents()
   const mac = onMac()
   const bindings = useBindings()
+  const { starts = [] } = useSlots()
   const insert = (parts: readonly DraftPart[]) => host.signal({ type: 'insert', parts })
   const rows = startRows({
     editor: editor ? implicitRef(editor) : null,
@@ -70,16 +72,25 @@ export function EmptyDraft({ workspace, slot, quiet, agent }: EmptyDraftProps) {
       <StartList
         label="Start with"
         quiet={quiet}
-        starts={rows.map((row) => {
-          const binding = row.binding ? bindings[row.binding] : undefined
-          return {
-            id: row.id,
-            label: row.label,
-            run: () => run[row.action](row),
-            glyph: <Codicon name={row.glyph} size={16} className="lx-start-glyph" />,
-            keys: binding ? keycaps(binding, mac) : row.keys,
-          }
-        })}
+        starts={[
+          ...starts.map(({ id, glyph, label, run: start }) => ({
+            id: `host.${id}`,
+            label,
+            run: start,
+            glyph: <Codicon name={glyph} size={16} className="lx-start-glyph" />,
+            keys: [],
+          })),
+          ...rows.map((row) => {
+            const binding = row.binding ? bindings[row.binding] : undefined
+            return {
+              id: row.id,
+              label: row.label,
+              run: () => run[row.action](row),
+              glyph: <Codicon name={row.glyph} size={16} className="lx-start-glyph" />,
+              keys: binding ? keycaps(binding, mac) : row.keys,
+            }
+          }),
+        ]}
       />
     </div>
   )

@@ -342,21 +342,6 @@
   color: var(--lx-removed);
 }
 
-.lx-diff-hunks,
-.lx-markdown.flowdown.lx-diff-hunks {
-  overflow-x: auto;
-  font-family: var(--lx-mono);
-  font-size: var(--lx-text-xs);
-  line-height: 1.5;
-}
-
-/* In the chat a hunk is told by the function it is in, a word on the ground. */
-.lx-diff-hunks:not([data-whole]) .lx-diff-header {
-  padding: var(--lx-space-1) 0;
-  border: 0;
-  background: none;
-}
-
 /* A diff or compare document fills its pane edge-to-edge so added/removed washes reach the sides. */
 .lx-diff-doc {
   position: absolute;
@@ -393,83 +378,55 @@
   white-space: nowrap;
 }
 
-/* A diff that is a document of its own (a tab, the phone's sheet): its whole length, scrolled by
-   the document, never a short box inside it. */
-.lx-diff-hunks[data-whole] {
-  overflow: visible;
-}
-
-.lx-diff-header {
-  padding: var(--lx-space-1) var(--lx-space-3);
-  border-block: 1px solid var(--lx-line-soft);
-  color: var(--lx-fg-faint);
-  background: var(--lx-veil-1);
-  white-space: pre;
-}
-
-.lx-diff-hunk:first-child > .lx-diff-header {
-  border-top: 0;
-}
-
-.lx-diff-line {
-  display: grid;
-  grid-template-columns: 3.5ch 3.5ch 2ch 1fr;
-  width: max-content;
-  min-width: 100%;
-  padding-left: var(--lx-space-2);
-}
-
-.lx-diff-line[data-only] {
-  grid-template-columns: 3.5ch 2ch 1fr;
-}
-
-.lx-diff-line[data-only='own'] {
-  padding-left: 0;
-}
-
-.lx-diff-line[data-kind='added'] {
-  background: var(--lx-added-bg);
-  box-shadow: inset 2px 0 0 var(--lx-added);
-}
-
-.lx-diff-line[data-kind='removed'] {
-  background: var(--lx-removed-bg);
-  box-shadow: inset 2px 0 0 var(--lx-removed);
-}
-
-.lx-diff-num {
-  padding-right: 0.75ch;
-  color: var(--lx-fg-faint);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-  user-select: none;
-  opacity: 0.65;
-}
-
-.lx-diff-mark {
-  text-align: center;
-  user-select: none;
-  color: var(--lx-fg-faint);
-}
-
-.lx-diff-line[data-kind='added'] .lx-diff-mark {
-  color: var(--lx-added);
-}
-
-.lx-diff-line[data-kind='removed'] .lx-diff-mark {
-  color: var(--lx-removed);
-}
-
-.lx-diff-code {
-  padding-right: var(--lx-space-4);
-  white-space: pre;
-}
-
-.lx-diff-more {
-  display: block;
-  margin: var(--lx-space-2) var(--lx-space-3);
-  font-family: var(--lx-font);
+/* A terminal. */
+.lx-term {
+  width: 100%;
+  overflow: hidden;
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-code-bg);
+  font-family: var(--lx-mono);
   font-size: var(--lx-text-xs);
+}
+
+.lx-term-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--lx-space-2);
+  padding: var(--lx-space-2) var(--lx-space-3) var(--lx-space-1);
+}
+
+.lx-term-prompt {
+  color: var(--lx-fg-faint);
+}
+
+.lx-term-command {
+  flex: 1;
+  min-width: 0;
+  color: var(--lx-fg);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.lx-term-exit {
+  flex: none;
+  color: var(--lx-error);
+  font-variant-numeric: tabular-nums;
+}
+
+.lx-term-output {
+  max-height: var(--lx-well-md);
+  margin: 0;
+  padding: var(--lx-space-1) var(--lx-space-3) var(--lx-space-3);
+  overflow: auto;
+  color: var(--lx-fg-soft);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.lx-term-hidden {
+  color: var(--lx-fg-faint);
+  font-style: italic;
 }
 
 .lx-term-inline-link {

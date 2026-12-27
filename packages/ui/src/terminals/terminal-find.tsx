@@ -12,8 +12,7 @@ import type { KeyboardEvent, MouseEvent, Ref } from 'react'
 import { useState } from 'react'
 
 import type { TerminalFindStep, TerminalFound } from '@localix-code/contracts'
-
-import { FIND_ROW } from '../kit/classes.ts'
+import { FIND_ROW } from '@localix-code/editor'
 
 /** What the count says: the match it is at of how many, or that there is none. */
 export function countText(

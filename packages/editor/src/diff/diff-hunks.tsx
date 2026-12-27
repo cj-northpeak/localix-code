@@ -7,10 +7,34 @@
  * button for the rest.
  */
 import { highlight } from '@localix-ai/flowdown/highlight'
-import type { DiffFile, DiffHunk, DiffLine, LineKind } from '@localix-code/contracts'
+import type { CSSProperties } from 'react'
 import { useMemo, useState } from 'react'
 
-import { languageOf } from '../lib/code-text.ts'
+import { codeNameOf } from '../language.ts'
+
+/** The line of a difference: in both texts, or in one of them alone. */
+type LineKind = 'context' | 'added' | 'removed'
+
+interface DiffLine {
+  readonly kind: LineKind
+  readonly text: string
+  /** Its number in the old and the new text; null on the side it is not in. */
+  readonly old: number | null
+  readonly new: number | null
+}
+
+export interface DiffHunk {
+  /** `@@ -a,b +c,d @@ …`, as a patch has it. */
+  readonly header: string
+  readonly lines: readonly DiffLine[]
+}
+
+/** What is drawn of a file's change; a host's own shape of one may hold more. */
+export interface DiffShown {
+  /** Its name tells the language. */
+  readonly path: string
+  readonly hunks: readonly DiffHunk[]
+}
 
 /** The lines a change shows in the chat, and as a document, before it is asked for the rest. */
 const SHOWN = { chat: 16, whole: 160 } as const
@@ -52,8 +76,8 @@ const STEP: {
 
 /** Highlights each hunk's lines while keeping old-side and new-side lexer states apart. */
 function highlightHunks(path: string, hunks: readonly DiffHunk[]): (readonly string[])[] | null {
-  const language = languageOf(path)
-  const reader = language ? highlight.lines(language.toLowerCase()) : null
+  const language = codeNameOf(path)
+  const reader = language ? highlight.lines(language) : null
   if (!reader) return null
   return hunks.map((hunk) => {
     let oldState = reader.start
@@ -90,6 +114,14 @@ function numbersOf(line: DiffLine, only: Side): readonly (number | null)[] {
 }
 
 type Side = 'added' | 'removed' | 'own' | undefined
+
+/** How many digits the greatest line number has: its column holds it on one line. */
+function digitsOf(hunks: readonly DiffHunk[]): number {
+  let most = 0
+  for (const hunk of hunks)
+    for (const line of hunk.lines) most = Math.max(most, line.old ?? 0, line.new ?? 0)
+  return String(most).length
+}
 
 function Line({
   line,
@@ -145,10 +177,11 @@ function headerOf(hunk: DiffHunk, index: number, whole: boolean): string {
  * A file's hunks. In the chat they keep to their first lines; a document of its own (`whole`, a
  * diff's tab or sheet) shows them at full length, scrolled by the document.
  */
-export function DiffHunks(props: { readonly file: DiffFile; readonly whole?: boolean }) {
+export function DiffHunks(props: { readonly file: DiffShown; readonly whole?: boolean }) {
   const { file, whole = false } = props
   const [all, setAll] = useState(false)
   const most = whole ? SHOWN.whole : SHOWN.chat
+  const digits = useMemo(() => digitsOf(file.hunks), [file.hunks])
   const total = useMemo(
     () => file.hunks.reduce((sum, hunk) => sum + hunk.lines.length, 0),
     [file.hunks],
@@ -160,9 +193,10 @@ export function DiffHunks(props: { readonly file: DiffFile; readonly whole?: boo
   const only = useMemo(() => (whole ? onlySide(file.hunks) : 'own'), [file.hunks, whole])
   return (
     <div
-      className="flowdown lx-markdown lx-diff-hunks"
+      className="lx-diff-hunks"
       data-whole={whole ? '' : undefined}
       data-only={only}
+      style={{ '--lx-diff-digits': digits } as CSSProperties}
     >
       {shown.map((hunk, index) => (
         // Hunks of one patch keep their order: the position is their identity.
@@ -180,7 +214,7 @@ export function DiffHunks(props: { readonly file: DiffFile; readonly whole?: boo
       {cut ? (
         <button
           type="button"
-          className={`lx-link-button ${whole ? 'lx-diff-more' : 'lx-more'}`}
+          className="lx-diff-more"
           aria-expanded={false}
           onClick={() => setAll(true)}
         >

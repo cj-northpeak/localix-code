@@ -363,3 +363,9 @@ body {
   flex: 1;
   min-height: 0;
 }
+
+/* The editor and the difference fill the frame: the editor scrolls itself, a difference in it. */
+#root.catalog-editor {
+  height: 100dvh;
+  overflow: auto;
+}

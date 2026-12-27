@@ -3,18 +3,14 @@
  * shared flowdown highlighter, and pure-added files collapse the empty old line-number gutter.
  */
 import { describe, expect, test } from 'bun:test'
-import type { DiffFile } from '@localix-code/contracts'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-import { DiffHunks } from '../src/files/diff-hunks.tsx'
+import type { DiffShown } from '../src/index.ts'
+import { DiffHunks } from '../src/index.ts'
 
-const ADDED_TS: DiffFile = {
+const ADDED_TS: DiffShown = {
   path: 'packages/core/tests/fold-text.test.ts',
-  from: null,
-  op: 'add',
-  added: 3,
-  removed: 0,
   hunks: [
     {
       header: '@@ -0,0 +1,3 @@',
@@ -30,7 +26,7 @@ const ADDED_TS: DiffFile = {
 describe('DiffHunks', () => {
   test('highlights TypeScript lines and collapses the empty gutter on pure-added files', () => {
     const html = renderToStaticMarkup(createElement(DiffHunks, { file: ADDED_TS, whole: true }))
-    expect(html).toContain('flowdown lx-markdown lx-diff-hunks')
+    expect(html).toContain('class="lx-diff-hunks"')
     expect(html).toContain('data-only="added"')
     expect(html).toContain('hljs-keyword')
     expect(html).toContain('hljs-comment')
@@ -38,7 +34,7 @@ describe('DiffHunks', () => {
   })
 
   test('renders plain text when the file language is unknown', () => {
-    const unknown: DiffFile = {
+    const unknown: DiffShown = {
       ...ADDED_TS,
       path: 'NOTES.unknownext',
       hunks: [
