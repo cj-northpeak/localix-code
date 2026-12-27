@@ -75,8 +75,10 @@ test('an event loses the person, the page’s place and what names a person', ()
     user: { email: 'ana@example.com' },
     request: { url: 'https://code.localix.ai/?x=1#/machines/m1/chats/c1' },
     exception: { values: [{ type: 'Error', value: 'open /Users/ana/secret' }] },
+    breadcrumbs: [{ category: 'console', message: 'The prompt was not sent: ana said' }],
   })
   expect(event.user).toBeUndefined()
+  expect(event.breadcrumbs).toBeUndefined()
   expect(event.request?.url).toBe('https://code.localix.ai/')
   expect(JSON.stringify(event)).not.toContain('ana')
 })

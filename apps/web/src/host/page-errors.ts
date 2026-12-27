@@ -54,7 +54,8 @@ const bare = (url: string): string => url.replace(/[?#].*$/, '')
 
 /** `event` with nothing that names a person. */
 export function scrubbed(event: ErrorEvent): ErrorEvent {
-  const { user: _user, ...rest } = event
+  // The console's lines come along as breadcrumbs from more than one of the SDK's integrations.
+  const { user: _user, breadcrumbs: _breadcrumbs, ...rest } = event
   const url = rest.request?.url
   return {
     ...rest,
@@ -143,11 +144,13 @@ export function refusalTeller(
   }
 }
 
-/** Tells Sentry of a refusal a person was shown, by its method and code alone. */
+/** Tells Sentry of a refusal a person was shown, by its method and code alone; the same pair is one
+ *  issue in every release, whatever the build called its functions. */
 export const tellRefused = refusalTeller((method, code) => {
   if (started)
-    Sentry.captureMessage('A request was refused', {
+    Sentry.captureMessage(`${method} was refused (${code})`, {
       level: 'warning',
+      fingerprint: ['refused', method, String(code)],
       tags: { method, code: String(code) },
     })
 })

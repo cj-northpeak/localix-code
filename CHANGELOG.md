@@ -24,6 +24,8 @@
   now they move twenty and twelve times a second.
 - A localixd too old for the app is told in plain words, with the command that updates it where the app
   cannot do it itself. It named two protocol numbers.
+- An error report of the page no longer carries the console's last lines: they could quote an
+  agent's words. A refusal is one issue for its request and code in every release.
 
 ## 0.21.0
 
