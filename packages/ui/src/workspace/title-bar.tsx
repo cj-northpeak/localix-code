@@ -134,8 +134,6 @@ interface TitleBarProps {
   readonly project: boolean
   /** The app's page on top of the work (Settings), by its title; null with none. */
   readonly layer: string | null
-  /** Opens the lab's tip page outside the app (`Buy Us a Coffee`). */
-  readonly support: () => void
 }
 
 /** Settings on a phone's top line: a page inside a section (a machine, its Log) by its name over
@@ -223,7 +221,6 @@ export function TitleBar(props: TitleBarProps) {
               { label: 'Computers', run: () => places.page('machines') },
               { label: 'Agents', run: () => places.page('agents') },
               { label: 'Plan Usage', run: () => places.page('usage') },
-              { label: 'Buy Us a Coffee', run: props.support },
             ]}
           />
         </>

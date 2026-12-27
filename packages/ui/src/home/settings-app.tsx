@@ -3,7 +3,7 @@
  * its own (`Slots.app`, the phone's and the Mac's app): the hand's touches on or off (where the
  * app plays them), the app's own updates with the one action that fits (Check, Update, Install,
  * Restart, Retry) and the download's bar, and About: the app's version (where the update's row does not say it), where the
- * app and the lab live, Buy Us a Coffee, and the open-source programs the app carries, each opened outside the app.
+ * app and the lab live, the phone's privacy policy, and the open-source programs the app carries, each opened outside the app.
  * A host with none of these gives none, and nothing of them shows.
  */
 import type { ViewState } from '@localix-code/contracts'
@@ -15,7 +15,7 @@ import { useSyncExternalStore } from 'react'
 import { Button } from '../controls/button.tsx'
 import { ProgressBar } from '../controls/progress-bar.tsx'
 import { DEFAULTS, setPreference, TEXT_SIZES, usePreferences } from '../lib/preferences.ts'
-import type { AppUpdates } from './app-updates.ts'
+import type { AppUpdates, AppUpdateState } from './app-updates.ts'
 import { updateAction, updateSaid } from './app-updates.ts'
 import { SwitchRow } from './daemon-rows.tsx'
 import { Choice } from './settings-controls.tsx'
@@ -33,10 +33,7 @@ export interface AppSettings {
   readonly open: (url: string) => void
 }
 
-/** The lab's tip page: About's Buy Us a Coffee and the status bar's cup. */
-export const SUPPORT_URL = 'https://buymeacoffee.com/localix'
-
-/** Where the app and the lab live, and the lab's tip page. */
+/** Where the app and the lab live. */
 const LINKS = [
   { label: 'Website', detail: 'localix.ai/code', url: 'https://localix.ai/code' },
   { label: 'Localix Lab', detail: 'localix.ai', url: 'https://localix.ai' },
@@ -46,8 +43,19 @@ const LINKS = [
     url: 'https://github.com/localixai/localix-code',
   },
   { label: 'X', detail: '@localixai', url: 'https://x.com/localixai' },
-  { label: 'Buy Us a Coffee', detail: 'Support the lab', url: SUPPORT_URL },
 ] as const
+
+/** The Android app's policy, which Google Play asks for inside the app too. */
+const PRIVACY = {
+  label: 'Privacy policy',
+  detail: 'What the app touches, and where it goes',
+  url: 'https://localix.ai/code/android-privacy',
+} as const
+
+/** About's links in this build: the policy is the phone's app's alone, and only that app is
+ *  updated by the system's installer or by a store. */
+const aboutLinks = (finish: AppUpdateState['finish'] | undefined) =>
+  finish === 'installer' || finish === 'store' ? [...LINKS, PRIVACY] : LINKS
 
 const SIZE_WORDS = { small: 'Small', default: 'Default', large: 'Large' } as const
 
@@ -153,7 +161,7 @@ export function AppSections(props: { readonly app: AppSettings; readonly state: 
             copy={undefined}
           />
         </SettingsRow>
-        {LINKS.map((link) => (
+        {aboutLinks(told?.finish).map((link) => (
           <LinkRow
             key={link.url}
             label={link.label}

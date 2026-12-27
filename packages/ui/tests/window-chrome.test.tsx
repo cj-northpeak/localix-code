@@ -1,7 +1,7 @@
 /**
  * Window chrome declutter, sidebar footer actions, and redesigned shut left rail (`ShutSide`):
  * - `TitleBar` shows only Create (`+`), Event Center (`🔔`), and More Window Actions (`⋯`) at
- *   rest (no Tab History button), with Session History, Tab History and Buy Us a Coffee inside `⋯`.
+ *   rest (no Tab History button), with Session History and Tab History inside `⋯`.
  * - `ShutSide` shows `Show the sidebar` at top, section jumps (`Sessions`, `Files`, `Git`, plus
  *   `Show Terminal` when a project is open) in the middle, and `Settings` right above the avatar
  *   at the foot, all with uniform 16px glyphs.
@@ -161,7 +161,7 @@ test('ShutSide hides Files, Git, and Terminal when no project is open and highli
   expect(host.querySelector('.lx-acct')).toBeNull()
 })
 
-test('TitleBar omits Tab History at rest and keeps Session History and Buy Us a Coffee in More Window Actions', async () => {
+test('TitleBar omits Tab History at rest and keeps Session History in More Window Actions', async () => {
   const calls: string[] = []
   const store = makeStore()
   const host = await mountNode(
@@ -205,7 +205,6 @@ test('TitleBar omits Tab History at rest and keeps Session History and Buy Us a 
       phone={null}
       project
       layer={null}
-      support={() => void calls.push('support')}
     />,
   )
   const actions = [...host.querySelectorAll<HTMLButtonElement>('#end button.lx-window-action')].map(
@@ -226,12 +225,11 @@ test('TitleBar omits Tab History at rest and keeps Session History and Buy Us a 
   )
   expect(items).toContain('Session History')
   expect(items).toContain('Tab History')
-  expect(items).toContain('Buy Us a Coffee')
-  const coffee = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
-    (item) => item.textContent === 'Buy Us a Coffee',
+  const history = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+    (item) => item.textContent === 'Session History',
   )
-  await act(async () => coffee?.click())
-  expect(calls).toEqual(['support'])
+  await act(async () => history?.click())
+  expect(calls).toEqual(['chats'])
 })
 
 test('Side footer keeps Terminal and Settings one click away even without an account row', async () => {

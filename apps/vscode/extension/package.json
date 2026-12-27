@@ -34,9 +34,6 @@
     "url": "https://github.com/localixai/localix-code",
     "directory": "apps/vscode/extension"
   },
-  "sponsor": {
-    "url": "https://buymeacoffee.com/localix"
-  },
   "qna": "https://github.com/localixai/localix-code/issues",
   "publisher": "localix",
   "main": "./dist/extension.js",
@@ -265,12 +262,6 @@
         "category": "Localix Code"
       },
       {
-        "command": "localix.support",
-        "title": "Buy Us a Coffee",
-        "category": "Localix Code",
-        "icon": "$(coffee)"
-      },
-      {
         "command": "localix.link.open",
         "title": "Open",
         "category": "Localix Code"
@@ -362,11 +353,6 @@
           "command": "localix.openDaemonSettings",
           "when": "view == localix.chat && isWorkspaceTrusted",
           "group": "3_logs@2"
-        },
-        {
-          "command": "localix.support",
-          "when": "view == localix.chat && isWorkspaceTrusted",
-          "group": "4_support@1"
         },
         {
           "command": "localix.addProblems",
@@ -622,11 +608,6 @@
           "command": "localix.openDaemonSettings",
           "when": "activeWebviewPanelId == 'localix.panel'",
           "group": "3_logs@2"
-        },
-        {
-          "command": "localix.support",
-          "when": "activeWebviewPanelId == 'localix.panel'",
-          "group": "4_support@1"
         }
       ],
       "localix.editor": [

@@ -19,7 +19,6 @@ interface Manifest {
   readonly homepage: string
   readonly bugs: { readonly url: string }
   readonly qna: string
-  readonly sponsor: { readonly url: string }
   readonly pricing: string
   readonly extensionKind: readonly string[]
   readonly galleryBanner: { readonly color: string; readonly theme: string }
@@ -68,9 +67,8 @@ describe('the manifest', () => {
     }
   })
 
-  test('questions, support and cost are stated: issues, the lab’s cup, free', () => {
+  test('questions and cost are stated: issues, free', () => {
     expect(manifest.qna).toBe('https://github.com/localixai/localix-code/issues')
-    expect(manifest.sponsor.url).toBe('https://buymeacoffee.com/localix')
     expect(manifest.pricing).toBe('Free')
     expect(manifest.bugs.url).toBe('https://github.com/localixai/localix-code/issues')
     expect(manifest.homepage).toMatch(/^https:\/\//)

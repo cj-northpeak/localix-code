@@ -23,9 +23,6 @@ import { selectionLines } from '@localix-code/runtime'
 import { DAEMON_SETTINGS, settingsQuery } from './settings-places.ts'
 import { webviewMenuCommands } from './webview-menus.ts'
 
-/** Where Buy Us a Coffee leads: the lab's tip page. */
-const SUPPORT_URL = 'https://buymeacoffee.com/localix'
-
 export interface CommandDeps {
   readonly chat: Chat
   readonly repositories: () => Promise<readonly RepoSummary[]>
@@ -147,6 +144,5 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
         settingsQuery(DAEMON_SETTINGS),
       ),
     ),
-    run('localix.support', () => vscode.env.openExternal(vscode.Uri.parse(SUPPORT_URL))),
   ]
 }

@@ -10,6 +10,10 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 - While an agent works, the light over the words and the turning rings move twenty and twelve times
   a second. They moved at the screen's full rate, and the editor drew its window anew for each move.
 
+### Removed
+
+- Buy Us a Coffee, from the chat's title, the command palette and the extension's page.
+
 ## [0.20.0] - 2026-12-25
 
 ### Changed

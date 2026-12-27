@@ -1,7 +1,7 @@
 //! The menu bar's greyed items: the page says which of its table's items do nothing now
 //! (`menuOff`, `packages/ui` `menu-off.ts`), and each of the page's items is made able or not by
-//! it, a row of places (`tab-place:3`) by its shortcut's id. The app's own items (Check for
-//! Updates…, Buy Us a Coffee), those of its table the shell does (Minimize, Quit) and the system's
+//! it, a row of places (`tab-place:3`) by its shortcut's id. The app's own item (Check for
+//! Updates…), those of its table the shell does (Minimize, Quit) and the system's
 //! are never the page's to grey.
 
 use tauri::menu::{MenuItemKind, Submenu};

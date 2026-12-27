@@ -172,8 +172,7 @@ every change of focus).
   the top-bar crumbs, engine/session activity lives in the Event Center (`🔔`), and quiet `Terminal`
   and `Settings` icon buttons sit in the sidebar footer beside the account row (and in the
   collapsed left rail, which offers uniform 16 px section jumps for `Sessions`, `Files`, `Git`,
-  `Terminal`, `Settings`, and account instead of duplicating open tabs). Support (`Buy Us a
-  Coffee`) lives in the `⋯` menu.
+  `Terminal`, `Settings`, and account instead of duplicating open tabs).
 - **The top bar** keeps at most three quiet trailing actions at rest (`+`, `🔔`, `⋯`), with `↓`
   (Downloads) appearing only once a download starts and `Q` collapsing there below `52rem`. Tab
   History (⌘Y) has no button of its own: it is a row of `⋯` and opens under it.

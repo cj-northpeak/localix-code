@@ -259,7 +259,7 @@ that reads this Mac at `<ip>` and keeps it in `~/.localix-code-dev/web/mac/0.1.0
 
 On a phone, Settings is the Web's one page with the phone's rows behind what the app has: Text
 size (under a finger), Haptic feedback (where the app plays touches), Updates, About (the app's
-version, its website, the lab, GitHub, X and Buy Us a Coffee, each opened in the phone's browser)
+version, its website, the lab, GitHub, X and the privacy policy, each opened in the phone's browser)
 and the open-source programs the APK carries. A file of the phone (`+` › Attach files or
 images…, the system's chooser) reaches the chat as an image when it is one, or written through
 the machine's localixd into `/tmp/localix-attachments` and attached by its path; a browser
@@ -596,8 +596,7 @@ nothing travels: a column that comes fades in. The timings are the kit's tokens 
 
 ## The status bar
 
-On the left the cup (Buy Us a Coffee: the lab's tip page, opened outside the app, in the
-browser's own tab where there is no app) and Settings, then the project's branch and its
+On the left Settings, then the project's branch and its
 changes; on the right the computer (its name; on the Mac only an update at work or one that
 failed), the project's work and Terminal. The engine's version is under the computer's Advanced.
 

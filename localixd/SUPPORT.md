@@ -5,5 +5,4 @@
 - **A security problem:** privately, as [SECURITY.md](SECURITY.md) says.
 - **Anything else:** support@localix.ai.
 
-localixd is free and made by a small lab without investors. If it saves you time, you can
-[buy us a coffee](https://buymeacoffee.com/localix).
+localixd is free and made by a small lab without investors.

@@ -1,13 +1,12 @@
 //! The app's menu bar on macOS, as the desktop app has it (`apps/desktop/src/browser/app_menu.rs`):
-//! the app's own menu (About, Check for Updates…, Buy Us a Coffee, the app group's shortcuts,
+//! the app's own menu (About, Check for Updates…, the app group's shortcuts,
 //! Hide, Hide Others, Show All, Quit), Edit (the system's editing), then a menu for each other
 //! group of the page's one shortcut table (`packages/ui` `key-table.ts`), each item with the
 //! person's chord, and the Window menu ending with Minimize, the system's Zoom and Enter Full
 //! Screen (⌃⌘F). Minimize and Quit are the table's too, with the person's chords, and the shell
 //! does them itself (`presence.rs`). The page sends its groups (`menu`) as it starts and whenever a chord changes, so
 //! the menus never keep a table of their own; a picked item is told to the page (`menu` event,
-//! its id), which does what its key does. Buy Us a Coffee opens the lab's tip page in the
-//! person's browser here.
+//! its id), which does what its key does.
 
 use serde::Deserialize;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
@@ -23,9 +22,6 @@ const EDIT: &str = "Edit";
 const WINDOW: &str = "Window";
 /// What Check for Updates… tells the page.
 const CHECK: &str = "check-updates";
-/// What Buy Us a Coffee is, and the lab's tip page it opens.
-const SUPPORT: &str = "support";
-const SUPPORT_URL: &str = "https://buymeacoffee.com/localix";
 /// The event a picked item is told to the page by.
 pub(super) const FIRED: &str = "menu";
 
@@ -176,13 +172,6 @@ fn app_menu(app: &AppHandle, group: Option<&Group>) -> tauri::Result<Submenu<Wry
         true,
         None::<&str>,
     )?)?;
-    menu.append(&MenuItem::with_id(
-        app,
-        SUPPORT,
-        "Buy Us a Coffee",
-        true,
-        None::<&str>,
-    )?)?;
     menu.append(&PredefinedMenuItem::separator(app)?)?;
     fill_but(app, &menu, group, &[presence::QUIT])?;
     menu.append(&PredefinedMenuItem::separator(app)?)?;
@@ -302,16 +291,9 @@ pub(crate) fn menu(app: AppHandle, groups: Vec<Group>) -> Result<(), String> {
     set_bar(&app, &groups).map_err(|why| why.to_string())
 }
 
-/// An item picked: Buy Us a Coffee opens the tip page here; every other is told to the page of
-/// the window in front.
+/// An item picked is told to the page of the window in front.
 pub(super) fn fired(app: &AppHandle, id: &str) {
     if presence::fired(app, id) {
-        return;
-    }
-    if id == SUPPORT {
-        if let Err(why) = tauri_plugin_opener::open_url(SUPPORT_URL, None::<&str>) {
-            eprintln!("Localix Code: the tip page did not open: {why}");
-        }
         return;
     }
     // The window in front does what its key does; the others never hear it.

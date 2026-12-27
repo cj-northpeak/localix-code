@@ -56,7 +56,7 @@ import { chatName } from './window-title.ts'
 import { WorkSide } from './work-side.tsx'
 import { useFind } from './workspace-acts.ts'
 import { WorkspacePalette } from './workspace-palette.tsx'
-import { offerSlots, supportOf } from './workspace-slots.ts'
+import { offerSlots } from './workspace-slots.ts'
 
 /** The places, one object for the page's whole life, each calling the latest of `now`. */
 function useHostPlaces(now: HostPlaces): HostPlaces {
@@ -227,7 +227,6 @@ const titleOf = (data: ReturnType<typeof useWindow>, props: WorkspaceProps) => (
   phone: data.phone ? data.phoneTitle : null,
   project: data.folder !== '',
   layer: data.top === null ? null : 'Settings',
-  support: () => supportOf(props.app),
 })
 
 /** What a tab's menu does beyond closing: a terminal in its place, download, the Finder, a split. */

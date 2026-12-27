@@ -74,8 +74,25 @@ test('an update offers Update, and About opens where the app and the lab live', 
   expect(node.textContent).toContain('0.2.0 is out · 41 MB')
   await act(async () => button(node, 'Update', 'Localix Code 0.1.0')?.click())
   expect(asked).toEqual(['update'])
-  await act(async () => button(node, 'Open', 'Buy Us a Coffee')?.click())
-  expect(opened).toEqual(['https://buymeacoffee.com/localix'])
+  await act(async () => button(node, 'Open', 'GitHub')?.click())
+  expect(opened).toEqual(['https://github.com/localixai/localix-code'])
+})
+
+test('the phone’s app opens its privacy policy, and a computer’s has no such row', async () => {
+  const opened: string[] = []
+  const about = async (finish: AppUpdateState['finish']) =>
+    draw({
+      device: 'Test',
+      version: '0.1.0',
+      updates: updates({ ...AVAILABLE, finish }, []),
+      haptics: true,
+      open: (url) => void opened.push(url),
+    })
+  const store = await about('store')
+  await act(async () => button(store, 'Open', 'Privacy policy')?.click())
+  expect(opened).toEqual(['https://localix.ai/code/android-privacy'])
+  expect((await about('installer')).textContent).toContain('Privacy policy')
+  expect((await about('restart')).textContent).not.toContain('Privacy policy')
 })
 
 test('the version is said once: by the update’s row where the app takes updates', async () => {

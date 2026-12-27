@@ -71,7 +71,6 @@ function Bar({ kept }: { readonly kept: DocsStore }) {
       phone={null}
       project
       layer={null}
-      support={nothing}
     />
   )
 }

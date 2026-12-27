@@ -4,7 +4,6 @@
  * the window's stack of layers; and the lab's tip page, opened the app's way.
  */
 import type { AppSettings } from '../home/settings-app.tsx'
-import { SUPPORT_URL } from '../home/settings-app.tsx'
 import type { Slots } from '../slots.tsx'
 import type { ReactNode } from 'react'
 
@@ -35,12 +34,3 @@ export const offerSlots = (props: Offered, useLayer: Slots['useLayer']): Slots =
   ...(props.noDaemon ? { noDaemon: props.noDaemon } : {}),
   ...(props.openProject ? { openProject: props.openProject } : {}),
 })
-
-/**
- * The lab's tip page outside the app: through the app's own opener where it has one (a shell's
- * window opens no browser by itself), else a tab of the person's browser.
- */
-export function supportOf(app: AppSettings | undefined): void {
-  if (app) app.open(SUPPORT_URL)
-  else window.open(SUPPORT_URL, '_blank', 'noopener,noreferrer')
-}

@@ -20,7 +20,6 @@
   <a href="https://github.com/localixai/localix-code/releases?q=localixd-v&expanded=true"><img src="https://img.shields.io/badge/releases-GitHub-black" alt="GitHub releases"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-black" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/macOS%20%C2%B7%20Linux-black" alt="macOS and Linux">
-  <a href="https://buymeacoffee.com/localix"><img src="https://img.shields.io/badge/Buy%20us%20a%20coffee-black?logo=buymeacoffee&logoColor=white" alt="Buy us a coffee"></a>
 </p>
 
 <p align="center">
@@ -269,7 +268,7 @@ bun install                          # at the repository root, once: its git hoo
 
 ## Support
 
-localixd is free and made by a small lab without investors. If it saves you time, you can [buy us a coffee](https://buymeacoffee.com/localix).
+localixd is free and made by a small lab without investors.
 
 ## Contributing
 

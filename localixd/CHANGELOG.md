@@ -43,6 +43,10 @@ Every change a person who runs localixd would notice. The format is
 - A chat of an agent that cannot delete its sessions (Localix CLI among them) could not be deleted: the
   agent's refusal was all you got. It is deleted from your list now; the agent may keep its own copy.
 
+### Removed
+
+- The tip page's address, from `localixd --help` and the README.
+
 ## [0.20.0] - 2026-12-25
 
 ### Added
