@@ -6,19 +6,23 @@
 //! - [`ProcessTree`]: a child and everything it starts, stopped as one, and how a child ended;
 //! - [`Processes`]: the machine's other processes: one asked to end, this one asked to end or
 //!   replaced by another program, the table of what runs;
+//! - [`Unmarked`]: a program started by the system, free of the mark this process's files get;
 //! - [`Pty`]: a program in a terminal of its own.
 
 use std::ffi::{OsStr, OsString};
 use std::fmt::Debug;
+use std::fs::File;
 use std::future::Future;
 use std::io;
+use std::path::Path;
 use std::process::ExitStatus;
 
+use tokio::io::AsyncRead;
 use tokio::process::Child;
 use tokio::sync::mpsc;
 
 use crate::error::ProcessError;
-use crate::program::Exit;
+use crate::program::{Exit, Program};
 use crate::pty::{Control, Opening, Sink};
 use crate::table::Row;
 
@@ -119,6 +123,35 @@ pub(crate) trait Processes {
     /// Runs `program` with `args` in this very process, its id, environment and folder kept:
     /// returns only when that fails, with why.
     fn replace_self(program: &OsStr, args: &[OsString]) -> io::Error;
+}
+
+/// The hidden command of the daemon the system runs to start it ([`Unmarked`]).
+pub const START_COMMAND: &str = "__start";
+
+/// A program that outlives this process, started by the system instead of by it, where the
+/// system marks the files a process makes by who started it (macOS: a browser's are marked as
+/// downloaded, and so are those of everything it starts).
+pub(crate) trait Unmarked {
+    /// The started program's output.
+    type Output: AsyncRead + Debug + Send + Unpin;
+
+    /// Whether the files this process makes are marked, tried with one in `folder`.
+    fn marks(folder: &Path) -> bool;
+
+    /// Has the system start `program`, the daemon's own, with no input and its error output
+    /// appended to `errors`; what the start needs meanwhile is kept in `folder`, the owner's alone.
+    ///
+    /// # Errors
+    /// Why the system did not: nothing was started then.
+    fn start(
+        program: &Program,
+        folder: &Path,
+        errors: &File,
+    ) -> impl Future<Output = io::Result<Self::Output>> + Send;
+
+    /// The body of the hidden command the system runs for it ([`START_COMMAND`]): it
+    /// returns only when it fails, with the error to print.
+    fn begin(args: &[OsString]) -> io::Error;
 }
 
 /// A program in a terminal of its own: what it prints read as it comes, what is typed written,

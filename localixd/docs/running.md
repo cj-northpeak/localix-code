@@ -87,7 +87,18 @@ names another. Once that `serve` holds the socket and listens it says so on a pi
 bridges to it; `acp` waits for that at most 20 seconds. When the folder's socket path is too long
 for a socket, the start fails, or that time passes, `acp` serves on its own, as `--embedded` does,
 and says why in its log (`serve.not_started`). `--embedded` always serves on its own, never
-through `serve`. The prompts that wait in the chats' queues are `serve`'s: a daemon on its own neither
+through `serve`.
+
+On a Mac, a browser's files are marked as downloaded, and so is every file made by a program the
+browser started, the browser extension's `localixd acp` among them. macOS would then stop the
+programs your agents build. So where its own files are marked, `acp` (and `serve --detach`) has
+macOS start `serve` in its place, by a job of launchd that lives for the start alone: nothing is
+added to your login items, and the environment is handed over on a private socket, never written
+down. macOS then counts localixd as a program of its own, so it may ask you once more whether
+localixd may read your Documents or another protected folder. When launchd refuses, `serve` is
+started as anywhere else and the log says why (`serve.marked`).
+
+The prompts that wait in the chats' queues are `serve`'s: a daemon on its own neither
 shows nor sends them, and what waits in its own queues goes with it.
 
 Two `acp` started at once with no `serve` running start at most one: the socket is claimed under
@@ -182,7 +193,8 @@ file) it retires: it serves on until no
 session has a turn running, work beside one or a question waiting (D6), no queue goes on and no
 terminal's program runs, a shell at its prompt included, then ends as on SIGTERM. One that is to be there with no client
 of this machine to start it, as `serve --detach` started it or remote access is on, then runs the new
-file in its own process, with the same arguments (not on Windows); any other is started by the next
+file in its own process, with the same arguments (not on Windows; on a Mac, one whose files are
+marked as a browser's is started anew by macOS instead); any other is started by the next
 `acp`. A restart a client asks for (`_ai.localix/daemon/restart`) does not wait for terminals.
 `localixd stop` ends it at once, as SIGTERM does: its harnesses are stopped, so a turn in flight
 fails. Either way the daemon ends only once the store has written what it told its clients,

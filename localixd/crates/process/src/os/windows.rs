@@ -15,3 +15,24 @@ pub(crate) use pty::Terminal;
 /// The Windows machine of processes ([`crate::os::Processes`]).
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Windows;
+
+/// Nothing here marks a file by who started the process that makes it.
+impl crate::os::Unmarked for Windows {
+    type Output = tokio::io::Empty;
+
+    fn marks(_folder: &std::path::Path) -> bool {
+        false
+    }
+
+    fn start(
+        _program: &crate::Program,
+        _folder: &std::path::Path,
+        _errors: &std::fs::File,
+    ) -> impl Future<Output = std::io::Result<Self::Output>> + Send {
+        std::future::ready(Err(std::io::ErrorKind::Unsupported.into()))
+    }
+
+    fn begin(_args: &[std::ffi::OsString]) -> std::io::Error {
+        std::io::ErrorKind::Unsupported.into()
+    }
+}

@@ -69,6 +69,8 @@ pub fn run(mode: Mode, flags: &ListenFlags) -> ExitCode {
     let outcome = on_two_workers(daemon(mode, &env, flags)).map_err(RunError::Runtime);
     match outcome.flatten() {
         Ok(Ending::Done) => ExitCode::SUCCESS,
+        // Where its files are marked for who started it, the system has started the next one.
+        Ok(Ending::Again(_)) if crate::autostart::start_unmarked_again() => ExitCode::SUCCESS,
         Ok(Ending::Again(program)) => crate::restart::again(&program),
         Err(error) => failed(&error),
     }

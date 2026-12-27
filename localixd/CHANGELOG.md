@@ -30,6 +30,10 @@ Every change a person who runs localixd would notice. The format is
 
 ### Fixed
 
+- On a Mac, when the browser extension was the first to start localixd, macOS took every program your
+  agents built for a download and stopped it. localixd is now started by macOS itself then, and one
+  already running that way comes back clean when it restarts or updates. macOS may ask you once whether
+  localixd may read your Documents.
 - A client that writes a long message, a picture for one, while localixd tells it something as long is no
   longer left waiting for good: `localixd acp` carries each way by itself, and the Rust SDK reads while it
   writes.

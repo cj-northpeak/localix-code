@@ -3,7 +3,9 @@
 //! and, once the core has ended for a restart and everything `serve` holds is let go (its socket's
 //! file removed, its clients flushed, its link stopped, the runtime shut down), the program file it
 //! was started from run again with the same arguments and environment. The process keeps its id;
-//! the new program claims the socket as any `serve` does.
+//! the new program claims the socket as any `serve` does. One whose files are marked for who
+//! started it (macOS, under a browser) is started anew by the system instead, free of the mark
+//! (`autostart::start_unmarked_again`).
 //!
 //! A `serve` whose program was replaced goes the same way when nobody here would start the next
 //! one: the devices that reach it from elsewhere start nothing, and `serve --detach` was asked for

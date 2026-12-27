@@ -155,6 +155,13 @@ pub fn run(args: impl IntoIterator<Item = impl Into<OsString>>) -> ExitCode {
         write(true, &format!("localixd: {failed}\n"));
         return ExitCode::from(127);
     }
+    // The hidden command the system runs to start `serve` (`localixd_process::detach_unmarked`).
+    if args
+        .first()
+        .is_some_and(|first| first == localixd_process::START_COMMAND)
+    {
+        return failed(&localixd_process::begin(&args.split_off(1)));
+    }
     // A browser starts its native messaging host with the extension's origin as the first
     // argument (`crate::browsers`): never typed by a person, so in no help.
     if args.first().is_some_and(|first| {

@@ -6,7 +6,10 @@
 //! won the claim, that one is running ([`RUNNING`]) and it exits 0; `acp` waits for that line
 //! with one deadline (E5) and bridges either way. When the folder cannot hold a socket, the start
 //! fails, the line is late or another, `acp` serves in its own process as `--embedded` does, and
-//! says why in its log. `serve --detach` ([`detach`]) starts one the same way for a person or an
+//! says why in its log. Where this process's files are marked for who started it (macOS, under a
+//! browser), the system starts `serve` instead (`localixd_process::detach_unmarked`), or what an
+//! agent builds would be stopped as a download; should it refuse, `serve` is started as anywhere
+//! else and the log says so. `serve --detach` ([`detach`]) starts one the same way for a person or an
 //! install script, and says the line it waited for, or why none came with the log's last lines.
 
 use std::collections::BTreeMap;
@@ -109,7 +112,15 @@ pub async fn reach(
     if let Ok(daemon) = Socket::connect_to(socket, url, CLIENT_MESSAGE_BYTES).await {
         return Some(daemon);
     }
-    let said = match start(home, socket, env, (&["serve".to_owned()], FOR_A_CLIENT)).await {
+    let said = match start(
+        home,
+        socket,
+        env,
+        (&["serve".to_owned()], FOR_A_CLIENT),
+        log,
+    )
+    .await
+    {
         Ok(said) => said,
         Err(why) => {
             log.write(&Log::new(Level::Warn, "serve.not_started").with("reason", why));
@@ -161,7 +172,14 @@ async fn detached(env: &BTreeMap<String, String>, args: &[String]) -> Result<Str
     if let Ok(Some(Holder { pid })) = Socket::holder(&socket).await {
         return Ok(format!("{RUNNING}{} ({})", socket.display(), Pid(pid)));
     }
-    let started = start(&home, &socket, env, (args, TO_STAY)).await;
+    let started = start(
+        &home,
+        &socket,
+        env,
+        (args, TO_STAY),
+        Logger::from_settings(env),
+    )
+    .await;
     started.map_err(|why| {
         let tail = last_lines(&log_file(&home, env));
         if tail.is_empty() {
@@ -209,6 +227,7 @@ async fn start(
     socket: &Path,
     env: &BTreeMap<String, String>,
     (args, whom): (&[String], &str),
+    log: Logger,
 ) -> Result<String, NotStarted> {
     if !Socket::fits(socket) {
         return Err(NotStarted::SocketPath(socket.to_owned()));
@@ -216,26 +235,73 @@ async fn start(
     let file = crate::watch::program_file(env).map_err(NotStarted::Program)?;
     let mut passed = env.clone();
     passed.insert(DETACHED.to_owned(), whom.to_owned());
-    let log = log_file(home, env);
+    let file_log = log_file(home, env);
     passed.insert(
         "LOCALIXD_LOG_FILE".to_owned(),
-        log.to_string_lossy().into_owned(),
+        file_log.to_string_lossy().into_owned(),
     );
     // What is not a log line (a panic's message) goes to the same file.
     let mut options = OpenOptions::new();
     options.create(true).append(true);
-    let errors = Native::open_private(&mut options, &log).map_err(|source| NotStarted::Log {
-        path: log.clone(),
-        source,
-    })?;
+    let errors =
+        Native::open_private(&mut options, &file_log).map_err(|source| NotStarted::Log {
+            path: file_log.clone(),
+            source,
+        })?;
     let program = Program::new(file).args(args).env(passed.iter()).cwd(home);
-    let started = localixd_process::detach(&program, errors).await?;
+    let started = if localixd_process::marks_files(home) {
+        match localixd_process::detach_unmarked(&program, home, &errors).await {
+            Ok(started) => started,
+            Err(why) => {
+                log.write(&Log::new(Level::Warn, "serve.marked").with("reason", chain(&why)));
+                localixd_process::detach(&program, errors).await?
+            }
+        }
+    } else {
+        localixd_process::detach(&program, errors).await?
+    };
     match started.first_line(READY_WITHIN).await? {
         FirstLine::Said(line) if line.starts_with(SERVING) || line.starts_with(RUNNING) => Ok(line),
         FirstLine::Said(line) => Err(NotStarted::Said(line)),
-        FirstLine::Closed => Err(NotStarted::Ended(log)),
+        FirstLine::Closed => Err(NotStarted::Ended(file_log)),
         FirstLine::Late => Err(NotStarted::Late),
     }
+}
+
+/// `error` and what caused it, for the log.
+fn chain(error: &dyn std::error::Error) -> String {
+    let mut said = error.to_string();
+    let mut cause = error.source();
+    while let Some(error) = cause {
+        said = format!("{said}: {error}");
+        cause = error.source();
+    }
+    said
+}
+
+/// The next `serve` of a detached one whose own files are marked, in place of running its program
+/// again in this process, which would keep the mark: whether it answers. It is started for the
+/// same who, with the arguments this process was given.
+pub(crate) fn start_unmarked_again() -> bool {
+    let env = Native::environment();
+    let Some(whom) = env.get(DETACHED) else {
+        return false;
+    };
+    let Ok(home) = crate::boot::home(&env) else {
+        return false;
+    };
+    if !localixd_process::marks_files(&home) {
+        return false;
+    }
+    let args: Vec<String> = std::env::args_os()
+        .skip(1)
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
+    let log = Logger::from_settings(&env);
+    let started = crate::cli::on_two_workers(async {
+        start(&home, &socket(&home), &env, (&args, whom), log).await
+    });
+    matches!(started, Ok(Ok(_)))
 }
 
 /// Says on stdout that this `serve` listens on `socket`, for the `acp` that started it.

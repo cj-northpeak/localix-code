@@ -10,7 +10,8 @@
 //!   output and the tail of the error output read, one deadline;
 //! - [`launch`]: a long-lived child spoken to over stdio (a harness) and its [`Life`];
 //! - [`stop_left_group`]: a group an earlier run left, stopped as the daemon's own are;
-//! - [`detach`]: the one program meant to outlive its starter (`serve`, started by `acp`);
+//! - [`detach`]: the one program meant to outlive its starter (`serve`, started by `acp`), and
+//!   [`detach_unmarked`]: the same, started by the system where this process's files are marked;
 //! - [`pty`]: a program in a pseudo-terminal of its own, read and written as its end is ready,
 //!   stopped with its tree;
 //! - [`table`]: the machine's processes, and [`ask_to_end`], [`asked_to_end`]: a stop from
@@ -31,11 +32,12 @@ mod run;
 mod spawn;
 pub mod table;
 
-pub use detach::{Detached, FirstLine, detach};
+pub use detach::{Detached, FirstLine, begin, detach, detach_unmarked, marks_files};
 pub use error::ProcessError;
 pub use group::STOP_GRACE;
 pub use launch::{Finished, Launch, Launched, Life, launch};
 pub use left::stop_left_group;
+pub use os::START_COMMAND;
 pub use program::{Exit, Program, Signal};
 pub use run::{Ended, Output, Run, run};
 

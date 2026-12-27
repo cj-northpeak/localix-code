@@ -22,10 +22,11 @@ tokio = { workspace = true, features = ["process", "io-util", "time", "macros", 
 # Unix's own calls, in `src/os/unix/` alone (AGENTS.md R6). `process` (a group signalled as one),
 # `pty` (the terminal a program runs in: `openpt`, `grantpt`, `unlockpt`, `ptsname`, and `fs`'s
 # `open` of its other end, all safe calls, P5) and `termios` (`tcsetwinsize`, its size; `tcgetpgrp`,
-# which group is in front of a terminal), for `os/unix/pty.rs`. Lost: `libc`'s `openpty` and
+# which group is in front of a terminal), for `os/unix/pty.rs`; `fs` also reads a file's mark and an
+# open file's path for `os/unix/launchd.rs`. Lost: `libc`'s `openpty` and
 # `ioctl` (`unsafe`), `portable-pty` (a thread per terminal and `unsafe` of its own).
 [target.'cfg(unix)'.dependencies]
-rustix = { workspace = true, features = ["pty", "termios"] }
+rustix = { workspace = true, features = ["pty", "termios", "fs"] }
 
 # Windows' side of the ports (`src/os/windows/`) is made of the system crate's safe Windows
 # pieces: a job, a pseudo console, an owner-only pipe (AGENTS.md R6, P5: no raw call here).

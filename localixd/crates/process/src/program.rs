@@ -2,7 +2,7 @@
 //! it is given and nothing inherited, in a folder.
 
 use std::ffi::{OsStr, OsString};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitStatus;
 
 use crate::os::{ProcessTree as _, Tree};
@@ -55,6 +55,26 @@ impl Program {
         self
     }
 
+    /// The file it runs.
+    pub(crate) fn file(&self) -> &OsStr {
+        &self.file
+    }
+
+    /// Its arguments.
+    pub(crate) fn arguments(&self) -> &[OsString] {
+        &self.args
+    }
+
+    /// Its environment, whole.
+    pub(crate) fn variables(&self) -> &[(OsString, OsString)] {
+        &self.env
+    }
+
+    /// The folder it starts in, when it is given one.
+    pub(crate) fn folder(&self) -> Option<&Path> {
+        self.cwd.as_deref()
+    }
+
     /// The program's name, for an error.
     #[must_use]
     pub fn name(&self) -> String {
@@ -64,13 +84,13 @@ impl Program {
     /// The command that starts it at the root of a tree of its own (`os::ProcessTree::lead`),
     /// its leader killed should the handle be dropped.
     pub(crate) fn command(&self) -> tokio::process::Command {
-        let mut command = Tree::command(&self.file, &self.args, &self.env);
+        let mut command = Tree::command(self.file(), self.arguments(), self.variables());
         command
             .env_clear()
-            .envs(self.env.iter().map(|(name, value)| (name, value)))
+            .envs(self.variables().iter().map(|(name, value)| (name, value)))
             .kill_on_drop(true);
         Tree::lead(&mut command);
-        if let Some(folder) = &self.cwd {
+        if let Some(folder) = self.folder() {
             command.current_dir(folder);
         }
         command
