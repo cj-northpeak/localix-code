@@ -357,7 +357,7 @@
 
 /* How much is not known: a quarter of the ring goes round. */
 .lx-begin-ring[data-turns] > svg:first-child {
-  animation: lx-turn var(--lx-loop-turn) linear infinite;
+  animation: lx-turn var(--lx-loop-turn) var(--lx-steps-turn) infinite;
 }
 
 /* Before anything came: the track itself breathes, as a round cap of nothing would be a dot. */

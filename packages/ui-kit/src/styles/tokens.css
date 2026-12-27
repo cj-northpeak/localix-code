@@ -293,6 +293,12 @@
   --lx-loop-turn: 1s;
   --lx-loop-breathe: 1.6s;
   --lx-loop-band: 1.8s;
+  /* A turn and the band go by steps, twelve and twenty a second. A smooth one has the system draw
+     the window anew at the screen's own rate, up to 120 times a second for as long as an agent
+     works, and takes the graphics processor from the work itself. Holding a keyframe does not
+     help: only a step lets the screen rest between two moves. */
+  --lx-steps-turn: steps(12);
+  --lx-steps-band: steps(36);
   --lx-ease-standard: cubic-bezier(0.2, 0.9, 0.32, 1);
   --lx-ease-emphasized: cubic-bezier(0.16, 1, 0.3, 1);
   --lx-ease-soft: cubic-bezier(0.22, 1, 0.36, 1);

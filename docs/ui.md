@@ -1287,6 +1287,10 @@ wait.
   `page`, a bar `fill`. What goes on until its work ends has three paces and no fourth: a turn
   (`--lx-loop-turn`), a breath (`--lx-loop-breathe`) and the band over words being made
   (`--lx-loop-band`). Only a check just earned overshoots (`--lx-ease-pop`).
+- **What turns or sweeps while work goes on moves by steps**, twelve a second for a ring and twenty
+  for the band (`--lx-steps-turn`, `--lx-steps-band`), never smoothly. A smooth one has the system
+  draw the window anew at the screen's own rate, up to 120 times a second, for as long as the agent
+  works, and the agent's own work on the graphics processor waits for it (`shimmer.test.tsx`).
 - **A phone's drawer lies under the chat.** Opened by a finger, a press or Back, the chat (its top
   line with it) slides right off the screen, under a finger one to one, while the drawer comes in
   beneath it from a third of its width to the left, dimmed, at a third of that pace, and clears;

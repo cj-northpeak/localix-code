@@ -3,8 +3,9 @@
  * thought being written, a session whose turn runs. The text stays real text, in the faint ink;
  * over it a window slides across holding the same text in the bright ink (drawn by the sheet from
  * `data-text`, so the page and assistive tools hold the text once), which slides back as far, so
- * the bright letters stay on the faint ones and wrap as they do. Both move by `transform` alone, on the
- * compositor: no paint each frame (TERM-152). Under reduced motion it is drawn plain. The band's
+ * the bright letters stay on the faint ones and wrap as they do. Both move by `transform` alone,
+ * with no paint (TERM-152), and by steps, so a window an agent works in is not drawn anew at the
+ * screen's own rate (TERM-195). Under reduced motion it is drawn plain. The band's
  * width, its pace and its colours (the theme's ink) are the sheet's (`.lx-shimmer` in
  * `styles/motion.css`).
  *

@@ -5,6 +5,11 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+### Changed
+
+- While an agent works, the light over the words and the turning rings move twenty and twelve times
+  a second. They moved at the screen's full rate, and the editor drew its window anew for each move.
+
 ## [0.20.0] - 2026-12-25
 
 ### Changed

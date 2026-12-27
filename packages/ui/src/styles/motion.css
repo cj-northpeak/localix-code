@@ -11,7 +11,9 @@
 
 /* The band: a window 0.45 of the text wide sliding across it, its edges faded,
    holding the text again in the bright ink (`::before`, the text's own width, so it wraps as the
-   text does), which slides back as far so each bright letter stays on its faint one. Only `transform` moves, so the compositor runs it with no paint a frame. */
+   text does), which slides back as far so each bright letter stays on its faint one. Only
+   `transform` moves, so nothing is painted for it, and both go by the same steps
+   (`--lx-steps-band`), so the screen rests between two of them. */
 .lx-shimmer-band {
   position: absolute;
   inset-block: 0;
@@ -21,7 +23,7 @@
   pointer-events: none;
   /* Only the alpha masks: the ink token is opaque enough to show the bright letters whole. */
   mask-image: linear-gradient(90deg, transparent, var(--lx-fg) 50%, transparent);
-  animation: lx-band var(--lx-loop-band) linear infinite;
+  animation: lx-band var(--lx-loop-band) var(--lx-steps-band) infinite;
   will-change: transform;
 }
 
@@ -35,7 +37,7 @@
   color: var(--lx-fg);
   white-space: inherit;
   text-overflow: inherit;
-  animation: lx-band-back var(--lx-loop-band) linear infinite;
+  animation: lx-band-back var(--lx-loop-band) var(--lx-steps-band) infinite;
   will-change: transform;
 }
 
@@ -71,7 +73,7 @@
   border-radius: 50%;
   border: 1.5px solid var(--lx-veil-4);
   border-top-color: var(--lx-fg-soft);
-  animation: lx-turn var(--lx-loop-turn) linear infinite;
+  animation: lx-turn var(--lx-loop-turn) var(--lx-steps-turn) infinite;
 }
 
 @keyframes lx-turn {

@@ -567,7 +567,7 @@ button.lx-chip-main {
 }
 
 .lx-attach-ring:not([data-begun]) {
-  animation: lx-turn var(--lx-loop-turn) linear infinite;
+  animation: lx-turn var(--lx-loop-turn) var(--lx-steps-turn) infinite;
 }
 
 .lx-attach-ring circle {

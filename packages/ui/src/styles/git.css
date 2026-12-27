@@ -89,7 +89,7 @@ html[data-inactive] .lx-git .gr .fi {
   }
 }
 :where(.lx-git) .git-turning {
-  animation: git-turn var(--lx-loop-turn) linear infinite;
+  animation: git-turn var(--lx-loop-turn) var(--lx-steps-turn) infinite;
 }
 /* One calm, frosted commit bar: inline message and compact Commit button at rest, wrapping
    cleanly with no interior divider when narrow or multi-line; solid under reduced transparency

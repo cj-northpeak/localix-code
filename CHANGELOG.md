@@ -14,6 +14,9 @@
 - In VS Code, New Session, Session History and Settings are in the panel itself. The editor hid them
   where the side bar was narrow or shared with another extension. The rest is in the title's … menu.
 - Localix Code for Chrome is in the Chrome Web Store, and Chrome keeps it up to date.
+- While an agent works, the app leaves more of the graphics processor to the work itself. The light
+  over the words and the turning rings had the system redraw the window at the screen's full rate;
+  now they move twenty and twelve times a second.
 - A localixd too old for the app is told in plain words, with the command that updates it where the app
   cannot do it itself. It named two protocol numbers.
 
