@@ -7,6 +7,7 @@ use std::cell::{Cell, RefCell};
 use std::ptr::NonNull;
 
 use block2::RcBlock;
+use localix_steady::steady;
 use objc2::rc::{Allocated, Retained};
 use objc2::runtime::{AnyClass, AnyObject, NSObjectProtocol, ProtocolObject};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
@@ -83,7 +84,7 @@ define_class!(
         #[unsafe(method(windowDidResignKey:))]
         fn did_resign_key(&self, _note: &NSNotification) {
             if !HIDING.get() {
-                (self.ivars())();
+                steady(|| (self.ivars())());
             }
         }
     }
@@ -144,6 +145,8 @@ pub fn stand(address: usize, left: Left) -> bool {
     page.setAutoresizingMask(whole);
     rounded(&page);
     ground.addSubview(&page);
+    // The window has given its page away, and whoever asks one with no content view for it ends the app.
+    from.setContentView(Some(&NSView::new(main)));
     CARD.with(|card| *card.borrow_mut() = Some(Held { panel, page, from }));
     true
 }
@@ -217,7 +220,9 @@ fn listen(on: bool) {
         unsafe { NSEvent::removeMonitor(&last) };
     }
     if on {
-        let heard = RcBlock::new(|_: NonNull<NSEvent>| with(|held| (held.panel.ivars())()));
+        let heard = RcBlock::new(|_: NonNull<NSEvent>| {
+            steady(|| with(|held| (held.panel.ivars())()));
+        });
         let mask = NSEventMask::KeyDown | NSEventMask::LeftMouseDown;
         HEARS.set(NSEvent::addGlobalMonitorForEventsMatchingMask_handler(
             mask, &heard,

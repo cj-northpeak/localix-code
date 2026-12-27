@@ -2211,6 +2211,7 @@ dependencies = [
  "localix-code-update",
  "localix-desk",
  "localix-macos",
+ "localix-steady",
  "localix-write",
  "localixd-sdk",
  "objc2",
@@ -2251,6 +2252,7 @@ dependencies = [
 name = "localix-desk"
 version = "0.1.0"
 dependencies = [
+ "localix-steady",
  "serde",
  "serde_json",
 ]
@@ -2260,6 +2262,7 @@ name = "localix-macos"
 version = "0.1.0"
 dependencies = [
  "block2",
+ "localix-steady",
  "objc2",
  "objc2-app-kit",
  "objc2-core-foundation",
@@ -2269,6 +2272,10 @@ dependencies = [
  "objc2-user-notifications",
  "objc2-web-kit",
 ]
+
+[[package]]
+name = "localix-steady"
+version = "0.1.0"
 
 [[package]]
 name = "localix-write"

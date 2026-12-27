@@ -9,6 +9,7 @@ use std::cell::{Cell, OnceCell};
 use std::ptr::NonNull;
 
 use block2::RcBlock;
+use localix_steady::steady;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{ClassType, MainThreadMarker, msg_send, sel};
@@ -92,7 +93,7 @@ pub(super) fn watch() {
             }
             let heard = RcBlock::new(|event: NonNull<NSEvent>| -> *mut NSEvent {
                 // SAFETY: AppKit hands the monitor a live event for the call.
-                moved(unsafe { event.as_ref() });
+                steady(|| moved(unsafe { event.as_ref() }));
                 event.as_ptr()
             });
             // SAFETY: the handler returns the event it was handed, as it is.

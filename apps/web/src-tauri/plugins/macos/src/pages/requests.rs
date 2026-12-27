@@ -10,6 +10,7 @@ use std::cell::Cell;
 use std::time::Duration;
 
 use block2::RcBlock;
+use localix_steady::steady;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Sel};
 use objc2::{ClassType, MainThreadMarker, msg_send, sel};
@@ -79,7 +80,7 @@ pub fn after(_main: MainThreadMarker, wait: Duration, work: impl FnOnce() + 'sta
     let work = Cell::new(Some(work));
     let block = RcBlock::new(move |_timer| {
         if let Some(work) = work.take() {
-            work();
+            steady(work);
         }
     });
     // SAFETY: the timer fires on the run loop it is made on, this thread's, so the block never

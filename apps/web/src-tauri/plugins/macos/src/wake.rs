@@ -7,6 +7,7 @@ use std::ptr::NonNull;
 use std::sync::Arc;
 
 use block2::RcBlock;
+use localix_steady::steady;
 use objc2_app_kit::{
     NSWindowDidExitFullScreenNotification, NSWorkspace,
     NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification, NSWorkspaceDidWakeNotification,
@@ -24,7 +25,7 @@ fn follow(
     for name in names {
         let notify = Arc::clone(&heard);
         let block = RcBlock::new(move |_note: NonNull<NSNotification>| {
-            notify();
+            steady(|| notify());
         });
         // SAFETY: `name` is a valid NSNotificationName and `block` stays alive through the
         // retained observer token leaked for the process lifetime.

@@ -1,8 +1,8 @@
 /**
  * The `Localix:` commands: a new chat, a chat in an editor tab, context into the composer (the
  * selection, files and folders, a terminal's last command, a repository's changes, the
- * problems, the light bulb's fix and ask, and the editor's and the Test Explorer's requests), focus, the daemon's restart, logs and settings,
- * and the lab's tip page, in the … menu of the chat's title. Each only asks the `Chat`; every context command inserts chips through `insert`.
+ * problems, the light bulb's fix and ask, and the editor's and the Test Explorer's requests), focus, and the daemon's restart, logs and settings,
+ * in the … menu of the chat's title. Each only asks the `Chat`; every context command inserts chips through `insert`.
  */
 import type { DraftPart } from '@localix-code/contracts'
 import * as vscode from 'vscode'

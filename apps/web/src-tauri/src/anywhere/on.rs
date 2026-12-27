@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use localix_desk::{Desk, Refused, Taken};
+use localix_steady::steady;
 use localix_write::{Daemon, Event, Now, Work, Write};
 use serde::Serialize;
 use tauri::{AppHandle, Manager as _, WebviewUrl, WebviewWindowBuilder};
@@ -266,7 +267,9 @@ impl Drop for On {
 }
 
 fn on_main(app: &AppHandle, work: impl FnOnce() + Send + 'static) {
-    if let Err(why) = app.run_on_main_thread(work) {
+    if let Err(why) = app.run_on_main_thread(|| {
+        steady(work);
+    }) {
         eprintln!("Localix Code: the card was not moved: {why}");
     }
 }

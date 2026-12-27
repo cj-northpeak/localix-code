@@ -6,6 +6,7 @@
 
 use std::cell::{OnceCell, RefCell};
 
+use localix_steady::steady;
 use objc2::ffi::class_addMethod;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Imp, NSObject, NSObjectProtocol, Sel};
@@ -47,7 +48,7 @@ define_class!(
         fn picked(&self, item: &NSMenuItem) {
             let id = item.representedObject().and_then(|id| id.downcast::<NSString>().ok());
             if let Some(id) = id {
-                (self.ivars().heard)(id.to_string());
+                steady(|| (self.ivars().heard)(id.to_string()));
             }
         }
     }

@@ -1,7 +1,7 @@
 /**
  * What the workspace hands its own pages of the host's (`Slots`): the offer of agents, the keeper,
  * the app's Settings, the agents' window, the machines, what a new chat shows with no machine and
- * the window's stack of layers; and the lab's tip page, opened the app's way.
+ * the window's stack of layers.
  */
 import type { AppSettings } from '../home/settings-app.tsx'
 import type { Slots } from '../slots.tsx'

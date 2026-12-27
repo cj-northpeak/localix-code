@@ -27,7 +27,7 @@ impl Platform for Android {
             .plugin(tauri_plugin_localix_phone::init_pages())
             .plugin(tauri_plugin_localix_servers::init())
             .plugin(tauri_plugin_deep_link::init())
-            .invoke_handler(tauri::generate_handler![
+            .invoke_handler(crate::commands::answered(tauri::generate_handler![
                 pages::page_open,
                 pages::page_close,
                 pages::page_place,
@@ -43,10 +43,10 @@ impl Platform for Android {
                 loopback::port_end,
                 loopback::port_drop,
                 loopback::port_took,
-            ])
+            ]))
             .on_window_event(|window, event| {
                 if matches!(event, tauri::WindowEvent::Destroyed) {
-                    loopback::forget(window.label());
+                    localix_steady::steady(|| loopback::forget(window.label()));
                 }
             })
     }

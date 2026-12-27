@@ -6,6 +6,7 @@
 use std::sync::Mutex;
 
 use localix_macos::dock::{self, Row};
+use localix_steady::steady;
 use serde::Deserialize;
 use tauri::{AppHandle, Emitter as _, Manager as _, Wry};
 
@@ -99,8 +100,10 @@ pub(crate) fn recents(
     }
     *label = Some(window.label().to_owned());
     drop(label);
-    app.run_on_main_thread(move || dock::show(&rows(&now)))
-        .map_err(|why| why.to_string())
+    app.run_on_main_thread(move || {
+        steady(|| dock::show(&rows(&now)));
+    })
+    .map_err(|why| why.to_string())
 }
 
 #[cfg(test)]

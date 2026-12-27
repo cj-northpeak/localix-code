@@ -12,6 +12,8 @@ license = "MIT"
 publish = false
 
 [dependencies]
+# What Swift calls here fails alone, not the app.
+localix-steady = { path = "../../steady" }
 # The page hears why nothing was read, and what became of a text, as these types say it.
 serde = { version = "=1.0.230", features = ["derive"] }
 

@@ -4,6 +4,8 @@
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use localix_steady::steady;
+
 use crate::{Allowed, Desk, Frame, How, Leave, Put, Refused, Taken};
 
 type Read = Box<dyn FnOnce(Result<Taken, Refused>) + Send>;
@@ -138,7 +140,7 @@ extern "C" fn read(
     };
     let words =
         |bytes: Option<Vec<u8>>| String::from_utf8_lossy(&bytes.unwrap_or_default()).into_owned();
-    told(match refused {
+    let read = match refused {
         0 => Ok(Taken {
             text: words(text),
             frame: frame.map(|&[x, y, width, height]| Frame {
@@ -154,22 +156,24 @@ extern "C" fn read(
         3 => Err(Refused::Long),
         4 => Err(Refused::Silent),
         _ => Err(Refused::None),
-    });
+    };
+    steady(|| told(read));
 }
 
 extern "C" fn shot(to: *mut c_void, picture: *const u8, size: usize) {
     // SAFETY: Swift hands back what `Desk::shot` gave it, once, and keeps the picture whole until this returns.
     let (told, picture) = unsafe { (kept::<Shot>(to), copied(picture, size)) };
-    told(picture);
+    steady(|| told(picture));
 }
 
 extern "C" fn put(to: *mut c_void, why: i32) {
     // SAFETY: Swift hands back what `Desk::put` gave it, once.
     let told = unsafe { kept::<Done>(to) };
-    told(match why {
+    let put = match why {
         0 => Put::Done,
         why => Put::Copied { why: words(why) },
-    });
+    };
+    steady(|| told(put));
 }
 
 /// Why a text was copied and not put in, by the number `Untaken` has for it (`swift/Put.swift`).

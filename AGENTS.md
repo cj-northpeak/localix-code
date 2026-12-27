@@ -190,6 +190,10 @@ Each of these has already cost a round.
   The one program the app starts unasked is its own engine: as it opens it installs localixd when
   there is none and starts `serve`, with nobody signed in yet (owner, 2026-12-17: the engine is
   the app's to set up at once, not the account's), on a thread of its own, never the window's.
+- **A failure in one part never ends the app.** A panic in what the system calls goes up through the
+  event loop and closes every chat. What the system or the page calls does its work through
+  `localix_steady::steady` (`src-tauri/steady`), which holds it there and notes it in the app's
+  `faults.log`; a new command, monitor, delegate or `run_on_main_thread` does too.
 - **Nothing waits for a chance redraw.** What must be shown is shown when its cause happens,
   with the window in front or behind.
 - **Nothing is written into an agent's settings or the person's home.** A terminal of the app

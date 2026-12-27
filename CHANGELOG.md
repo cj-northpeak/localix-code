@@ -15,6 +15,9 @@
   where the side bar was narrow or shared with another extension. The rest is in the title's … menu.
 - Buy Us a Coffee is gone from the apps, the Mac's menu, the VS Code extension and the site.
 - On Android, Settings, About opens the app's privacy policy.
+- The Mac app no longer quits by itself when a part of it fails. The part that failed is noted in
+  `~/Library/Logs/ai.localix.code/faults.log`, by its place in the program and with none of your words,
+  and the app goes on with your chats.
 - Localix Code for Chrome is in the Chrome Web Store, and Chrome keeps it up to date.
 - While an agent works, the app leaves more of the graphics processor to the work itself. The light
   over the words and the turning rings had the system redraw the window at the screen's full rate;

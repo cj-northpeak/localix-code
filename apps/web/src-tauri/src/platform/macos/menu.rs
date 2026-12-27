@@ -8,6 +8,7 @@
 //! the menus never keep a table of their own; a picked item is told to the page (`menu` event,
 //! its id), which does what its key does.
 
+use localix_steady::steady;
 use serde::Deserialize;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Emitter, Wry};
@@ -156,7 +157,7 @@ fn item_of(app: &AppHandle, asked: &Asked) -> tauri::Result<Option<MenuItem<Wry>
         .transpose()
 }
 
-/// The app's own menu: About, the updates and the tip page, the app group's shortcuts, Hide, and
+/// The app's own menu: About, the updates, the app group's shortcuts, Hide, and
 /// Quit last.
 fn app_menu(app: &AppHandle, group: Option<&Group>) -> tauri::Result<Submenu<Wry>> {
     let menu = Submenu::new(app, APP, true)?;
@@ -250,7 +251,9 @@ fn set_bar(app: &AppHandle, groups: &[Group]) -> tauri::Result<()> {
     window.set_as_windows_menu_for_nsapp()?;
     // The page's own items of the app menu take the system's symbols (`menu_symbols.rs`).
     let titled = symbolled(groups.iter().find(|group| group.title == APP));
-    app.run_on_main_thread(move || menu_symbols::apply(&titled))
+    app.run_on_main_thread(move || {
+        steady(|| menu_symbols::apply(&titled));
+    })
 }
 
 /// The app group's items that take a system symbol, by the titles the menu shows them with.

@@ -7,12 +7,15 @@
 #[cfg(target_os = "macos")]
 mod anywhere;
 #[cfg(any(target_os = "macos", target_os = "android"))]
+mod commands;
+#[cfg(any(target_os = "macos", target_os = "android"))]
 mod loopback;
 #[cfg(any(target_os = "macos", target_os = "android"))]
 mod pages;
 mod platform;
 mod stays;
 
+use localix_steady::{note_in, steady};
 use platform::{Current, Platform, capabilities_script};
 use stays::stays_in_app;
 use tauri::Manager as _;
@@ -24,6 +27,13 @@ use tauri::Manager as _;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let told = tauri::plugin::Builder::<tauri::Wry>::new("localix-shell")
+        .setup(|app, _| {
+            // Where the system keeps an app's logs: opened from the Dock, what it prints goes nowhere.
+            if let Ok(folder) = app.path().app_log_dir() {
+                note_in(folder, app.package_info().version.to_string());
+            }
+            Ok(())
+        })
         .js_init_script(capabilities_script(Current::CAPABILITIES))
         .on_navigation(|webview, url| {
             let build = &webview.config().build;
@@ -35,7 +45,9 @@ pub fn run() {
         .plugin(told);
     let app = Current::attach(app);
     match app.build(tauri::generate_context!()) {
-        Ok(app) => app.run(|app, event| Current::ran(app, &event)),
+        Ok(app) => app.run(|app, event| {
+            steady(|| Current::ran(app, &event));
+        }),
         // Nothing is shown yet when the app cannot start: the system's log is where it is read.
         Err(error) => eprintln!("Localix Code could not start: {error}"),
     }

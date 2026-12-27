@@ -21,6 +21,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use localix_macos::pages::{Cut, Frame, Over, Page, Shown, Step};
+use localix_steady::steady;
 use objc2::MainThreadMarker;
 use tauri::{AppHandle, Manager, WebviewWindow};
 
@@ -285,6 +286,8 @@ pub(crate) fn forget(app: &AppHandle, label: &str) {
         forget_on_main(label);
     } else {
         let label = label.to_owned();
-        let _ = app.run_on_main_thread(move || forget_on_main(&label));
+        let _ = app.run_on_main_thread(move || {
+            steady(|| forget_on_main(&label));
+        });
     }
 }

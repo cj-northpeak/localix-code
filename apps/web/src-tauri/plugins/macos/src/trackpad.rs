@@ -6,6 +6,7 @@ use std::cell::Cell;
 use std::ptr::NonNull;
 
 use block2::RcBlock;
+use localix_steady::steady;
 use objc2::MainThreadMarker;
 use objc2_app_kit::{NSEvent, NSEventMask, NSEventPhase};
 
@@ -32,7 +33,7 @@ pub fn follow_fingers(heard: Box<dyn Fn(usize, bool)>) {
             && let Some(window) =
                 MainThreadMarker::new().and_then(|main_thread| scroll.window(main_thread))
         {
-            heard(std::ptr::from_ref(&*window).addr(), down);
+            steady(|| heard(std::ptr::from_ref(&*window).addr(), down));
         }
         event.as_ptr()
     });

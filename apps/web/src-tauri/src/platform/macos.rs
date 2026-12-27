@@ -45,11 +45,12 @@ mod windows;
 
 use std::sync::Arc;
 
-use tauri::{AppHandle, Builder, Emitter as _, Manager, RunEvent, Wry};
+use localix_steady::steady;
+use tauri::{AppHandle, Builder, Emitter as _, Manager, RunEvent, Window, WindowEvent, Wry};
 
 use super::Platform;
 use crate::anywhere::{self, Anywhere};
-use crate::loopback;
+use crate::{commands, loopback};
 
 /// The app on macOS.
 pub(crate) struct Macos;
@@ -110,7 +111,7 @@ impl Platform for Macos {
                 }));
                 Ok(())
             })
-            .invoke_handler(tauri::generate_handler![
+            .invoke_handler(commands::answered(tauri::generate_handler![
                 look::look,
                 machine::machine_open,
                 machine::machine_send,
@@ -169,35 +170,14 @@ impl Platform for Macos {
                 pages::hands_commands::page_hands_install,
                 pages::hands_commands::page_hands,
                 pages::hands_commands::page_shot
-            ])
-            .on_menu_event(|app, event| menu::fired(app, event.id().as_ref()))
+            ]))
+            .on_menu_event(|app, event| {
+                steady(|| menu::fired(app, event.id().as_ref()));
+            })
             .on_window_event(|window, event| {
-                // A window closed: its notices, pages, daemon sockets, ports and downloads go with it.
-                if matches!(event, tauri::WindowEvent::Destroyed) {
-                    notices::forget(window.app_handle(), window.label());
-                    pages::forget(window.app_handle(), window.label());
-                    machine::forget(window.app_handle(), window.label());
-                    loopback::forget(window.label());
-                    downloads::forget(window.app_handle(), window.label());
-                }
-                // Behind another or closed: where it is kept for the next launch.
-                if matches!(
-                    event,
-                    tauri::WindowEvent::Focused(false) | tauri::WindowEvent::CloseRequested { .. }
-                ) && let Some(window) = window.app_handle().get_webview_window(window.label())
-                {
-                    placement::keep(&window.app_handle().clone(), &[window]);
-                }
-                // The last window is put away, not closed: only Quit ends the app.
-                if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                    presence::closing(window.app_handle(), window.label(), api);
-                }
-                if told::changes(event) {
-                    told::tell(window);
-                }
-                // Back in front: the updater looks when a look is due.
-                if matches!(event, tauri::WindowEvent::Focused(true)) {
-                    update::commands::focused(window.app_handle());
+                // Each by itself: a place that could not be kept closes no window.
+                for part in [kept, closing, told_of] {
+                    steady(|| part(window, event));
                 }
             })
     }
@@ -244,4 +224,42 @@ impl Platform for Macos {
         "downloads",
         "loopback",
     ];
+}
+
+/// What a window holds goes with it, and where it stands is kept.
+fn kept(window: &Window, event: &WindowEvent) {
+    // A window closed: its notices, pages, daemon sockets, ports and downloads go with it.
+    if matches!(event, WindowEvent::Destroyed) {
+        notices::forget(window.app_handle(), window.label());
+        pages::forget(window.app_handle(), window.label());
+        machine::forget(window.app_handle(), window.label());
+        loopback::forget(window.label());
+        downloads::forget(window.app_handle(), window.label());
+    }
+    // Behind another or closed: where it is kept for the next launch.
+    if matches!(
+        event,
+        WindowEvent::Focused(false) | WindowEvent::CloseRequested { .. }
+    ) && let Some(window) = window.app_handle().get_webview_window(window.label())
+    {
+        placement::keep(&window.app_handle().clone(), &[window]);
+    }
+}
+
+/// The last window is put away, not closed: only Quit ends the app.
+fn closing(window: &Window, event: &WindowEvent) {
+    if let WindowEvent::CloseRequested { api, .. } = event {
+        presence::closing(window.app_handle(), window.label(), api);
+    }
+}
+
+/// The page and the updater hear of it.
+fn told_of(window: &Window, event: &WindowEvent) {
+    if told::changes(event) {
+        told::tell(window);
+    }
+    // Back in front: the updater looks when a look is due.
+    if matches!(event, WindowEvent::Focused(true)) {
+        update::commands::focused(window.app_handle());
+    }
 }

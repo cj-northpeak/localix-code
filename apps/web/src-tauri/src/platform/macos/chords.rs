@@ -6,6 +6,7 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
+use localix_steady::steady;
 use tauri::{AppHandle, Manager as _, Wry};
 use tauri_plugin_global_shortcut::{Builder, GlobalShortcutExt as _, Shortcut, ShortcutState};
 
@@ -30,10 +31,12 @@ pub(super) fn plugin() -> tauri::plugin::TauriPlugin<Wry> {
                 all.find(|(_, one)| *one == chord).map(|(id, _)| id.clone())
             };
             let Some(id) = id else { return };
-            if !crate::anywhere::pressed(app, &id) {
-                // The window comes in front on a new chat, as New Session does in the Dock's menu.
-                dock::picked(app, dock::NEW.0);
-            }
+            steady(|| {
+                if !crate::anywhere::pressed(app, &id) {
+                    // The window comes in front on a new chat, as New Session does in the Dock's menu.
+                    dock::picked(app, dock::NEW.0);
+                }
+            });
         })
         .build()
 }

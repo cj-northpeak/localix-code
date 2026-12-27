@@ -24,6 +24,8 @@ tauri-build = { version = "=2.8.0", features = [] }
 # `macos-private-api`: a clear window on macOS (`macOSPrivateApi`), nothing elsewhere.
 tauri = { version = "=2.13.0", features = ["macos-private-api"] }
 tauri-plugin-opener = "=2.7.3"
+# A fault in one part of the app is noted, and the app goes on.
+localix-steady = { path = "steady" }
 
 # What only a phone attaches (`src/platform/android.rs`, `ios.rs`): the hand's touches and, on
 # Android, the phone plugin (the window's bridge) and the servers plugin (a server on the phone).
@@ -122,7 +124,7 @@ localix-desk = { path = "plugins/desk" }
 tokio = { version = "1.40", default-features = false, features = ["sync"] }
 
 [workspace]
-members = ["plugins/phone", "plugins/servers", "plugins/macos", "plugins/desk", "update", "write"]
+members = ["plugins/phone", "plugins/servers", "plugins/macos", "plugins/desk", "steady", "update", "write"]
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

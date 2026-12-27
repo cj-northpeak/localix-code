@@ -5,6 +5,7 @@
 //! too; the delegate lives as long as the app, since the center holds it only weakly.
 
 use block2::DynBlock;
+use localix_steady::steady;
 use objc2::rc::Retained;
 use objc2::runtime::{NSObject, NSObjectProtocol, ProtocolObject};
 use objc2::{AnyThread, DefinedClass, define_class, msg_send};
@@ -51,13 +52,14 @@ define_class!(
             response: &UNNotificationResponse,
             done: &DynBlock<dyn Fn()>,
         ) {
-            (self.ivars().heard)(Press {
+            let press = Press {
                 key: response.notification().request().identifier().to_string(),
                 action: response.actionIdentifier().to_string(),
                 text: response
                     .downcast_ref::<UNTextInputNotificationResponse>()
                     .map(|written| written.userText().to_string()),
-            });
+            };
+            steady(|| (self.ivars().heard)(press));
             done.call(());
         }
     }

@@ -4,6 +4,7 @@
 //! asked to wait for a screen update a hidden view never gets. Every call is on the main thread.
 
 use block2::RcBlock;
+use localix_steady::steady;
 use objc2::MainThreadOnly;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
@@ -98,7 +99,7 @@ impl Page {
                 (None, Some(error)) => Err(error.localizedDescription().to_string()),
                 (None, None) => Err("the page drew no picture".to_owned()),
             };
-            done(made);
+            steady(|| done(made));
         });
         // SAFETY: a snapshot of the page's own view, on the main thread, with a configuration
         // made here and a completion that lives as long as WebKit keeps it.

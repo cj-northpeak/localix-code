@@ -23,6 +23,7 @@ mod slot;
 mod small;
 
 use block2::RcBlock;
+use localix_steady::steady;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObjectProtocol, ProtocolObject};
 use objc2::{AnyThread, ClassType, MainThreadMarker, MainThreadOnly, sel};
@@ -391,7 +392,7 @@ impl Page {
                 (None, Some(error)) => Err(error.localizedDescription().to_string()),
                 (None, None) => Err("the script answered nothing".to_owned()),
             };
-            answered(answer);
+            steady(|| answered(answer));
         });
         // SAFETY: an evaluation in the page's own view and Localix's world, on the main thread.
         unsafe {

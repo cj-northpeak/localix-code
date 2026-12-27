@@ -11,6 +11,7 @@ use std::cell::RefCell;
 use std::ffi::c_void;
 
 use block2::DynBlock;
+use localix_steady::steady;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Bool, NSObject, NSObjectProtocol, ProtocolObject};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
@@ -27,6 +28,19 @@ use objc2_web_kit::{
 };
 
 use super::{Facts, Failure, Heard, Listener, OBSERVED, asks, requests};
+
+/// Who hears the page, whose failure is its own: WebKit is answered, and the app goes on.
+struct Held(Box<dyn Listener>);
+
+impl Listener for Held {
+    fn may_load(&self, url: &str) -> bool {
+        steady(|| self.0.may_load(url)).unwrap_or(false)
+    }
+
+    fn heard(&self, heard: Heard) {
+        steady(|| self.0.heard(heard));
+    }
+}
 
 /// The delegate's own state: who hears the page.
 pub(super) struct Ivars {
@@ -401,7 +415,7 @@ impl PageDelegate {
 
     pub(super) fn new(main: MainThreadMarker, listener: Box<dyn Listener>) -> Retained<Self> {
         let this = Self::alloc(main).set_ivars(Ivars {
-            listener,
+            listener: Box::new(Held(listener)),
             small: RefCell::new(None),
         });
         // SAFETY: `init` is NSObject's designated initializer, called once on a fresh allocation.

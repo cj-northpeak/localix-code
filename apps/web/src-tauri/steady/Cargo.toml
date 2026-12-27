@@ -1,0 +1,13 @@
+# What keeps the app open where a part of it fails: each place the system calls the app's own code
+# goes through it. No Tauri and no system's bindings, so the shell and its plugins take the same one.
+[package]
+name = "localix-steady"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+description = "A failure in one part of Localix Code's app is noted, and the app goes on"
+license = "MIT"
+publish = false
+
+[lints]
+workspace = true
