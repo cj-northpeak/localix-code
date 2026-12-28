@@ -89,7 +89,7 @@ function ToDownload(props: {
 }
 
 /** On its way: what for, and how much of it came. */
-function Downloading(props: { readonly received: number; readonly size: number | null }) {
+export function Downloading(props: { readonly received: number; readonly size: number | null }) {
   const { received, size } = props
   return (
     <DevicePage lead="Devices need a small program, twin. It is on its way to this computer.">
@@ -125,20 +125,21 @@ export function DeviceWaits(props: {
   )
 }
 
-type None = { readonly [K in Exclude<Devices['kind'], 'here'>]: Extract<Devices, { kind: K }> }
+type None = {
+  readonly [K in Exclude<Devices['kind'], 'here' | 'missing' | 'coming'>]: Extract<
+    Devices,
+    { kind: K }
+  >
+}
 
 /** Why the computer has no devices to choose from, one answer per reason. */
 const NONE: { readonly [K in keyof None]: (devices: None[K], acts: Acts) => ReactNode } = {
-  missing: ({ size }, { install }) => (
-    <ToDownload need="Devices need a small program, twin." {...{ size, install }} />
-  ),
   old: ({ size }, { install }) => (
     <ToDownload
       need="Devices need a newer twin than the one on this computer."
       {...{ size, install }}
     />
   ),
-  coming: ({ received, size }) => <Downloading {...{ received, size }} />,
   unavailable: () => (
     <DeviceSaid
       title="No devices on this computer"
@@ -153,7 +154,9 @@ const NONE: { readonly [K in keyof None]: (devices: None[K], acts: Acts) => Reac
   ),
 }
 
-export function NoDevices(props: Acts & { readonly devices: Exclude<Devices, { kind: 'here' }> }) {
+export function NoDevices(
+  props: Acts & { readonly devices: Extract<Devices, { kind: keyof None }> },
+) {
   return (NONE[props.devices.kind] as (devices: Devices, acts: Acts) => ReactNode)(
     props.devices,
     props,

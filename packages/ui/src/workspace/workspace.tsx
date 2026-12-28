@@ -100,6 +100,8 @@ export interface WorkspaceProps {
   /** What an app adds to Settings of its own (its updates, About). */
   readonly app?: AppSettings
   readonly keeper?: Keeper
+  /** That localixd is the one of the computer the window is on (`Slots.keepsThis`). */
+  readonly keepsThis?: true
   readonly agentWindow?: true
   /** The page is in a browser's tab: Settings asks its permission for alerts. */
   readonly browserAlerts?: true

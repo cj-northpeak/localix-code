@@ -17,6 +17,7 @@
 import { homedir } from 'node:os'
 
 import { DAEMON_VERSION } from '@localix-ai/localixd-sdk'
+import type { EngineStep } from '@localix-code/contracts'
 import type { Log } from '@localix-code/runtime'
 import { describeError } from '@localix-code/runtime'
 import type { DaemonCenter } from '../ports.ts'
@@ -27,7 +28,7 @@ import { latestRelease } from './download.ts'
 import { npxRunner } from './npm-route.ts'
 import { linkOf } from './placement.ts'
 import { isNewer } from './release.ts'
-import type { Installed } from './run-install.ts'
+import type { Installed, InstallPorts } from './run-install.ts'
 import { NoBuild, Refused, runInstall } from './run-install.ts'
 import { installTarget } from './update-policy.ts'
 
@@ -43,8 +44,8 @@ export interface InstallerDeps {
   /** Shows that the release has no build for `system`, only for `systems` (the core's `unsupported`). */
   readonly unsupported: (system: string, systems: readonly string[]) => void
   readonly locate: () => Promise<Found>
-  /** Each install step for the pages ("Setting up localixd…"); null when done or failed. */
-  readonly setup: (step: string | null) => void
+  /** Each step of an install for the pages; null when done or failed. */
+  readonly setup: (step: EngineStep | null) => void
   /** What to run while nothing is installed (npx), or null to run nothing. */
   readonly useFallback: (fallback: ToolCommand | null) => void
   /** No release is newer than the daemon that is too old (the core's `newest`). */
@@ -161,10 +162,9 @@ export class DaemonInstaller {
     return this.deps.center.work(
       event,
       async (progress, signal) => {
-        this.deps.setup(title)
-        const report = (message: string, share: number): void => {
+        const report: InstallPorts['progress'] = (message, share, step) => {
           progress(share, message)
-          this.deps.setup(message)
+          this.deps.setup(step)
         }
         try {
           const work = await nodePorts(signal, report)

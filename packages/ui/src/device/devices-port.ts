@@ -34,6 +34,11 @@ export interface DevicesPort {
   readonly remove: (id: string) => Promise<string | null>
   /** Downloads the program that runs them; null once it is there, else why not. */
   readonly install: () => Promise<string | null>
+  /** Brings what a system's devices need, approved with its terms; null once it is all here, else
+   *  why not. Its steps are told with the devices. */
+  readonly setup: (os: MadeSystem) => Promise<string | null>
+  /** Mends a problem the computer named; null once it is, else why not. */
+  readonly mend: (problem: string) => Promise<string | null>
   /** Hears the devices as any client changes them, and `again` when they are to be read anew. */
   readonly watch: (heard: (devices: Devices) => void, again: () => void) => () => void
   readonly screen: (id: string) => LiveScreen

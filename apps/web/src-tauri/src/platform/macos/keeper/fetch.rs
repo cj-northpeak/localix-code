@@ -9,7 +9,7 @@ use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
 
-use super::run::{token, within, within_into};
+use super::run::{said, token, within, within_into};
 
 /// The longest a short answer is kept, in bytes: the latest version is one line.
 const TEXT_MOST: usize = 64 * 1024;
@@ -92,6 +92,21 @@ pub(crate) fn text_reached(
         return Err(not_fetched(url, &why));
     }
     String::from_utf8(read).map_err(|why| format!("{url} answered what is no text ({why})"))
+}
+
+/// How many bytes `url` answers with, asked of its host alone; none where it does not say. Nothing
+/// waits on it: a download whose size is not known is told without one.
+pub(crate) fn size(url: &str, most: Duration) -> Option<u64> {
+    let mut asks = curl(url, Path::new("/dev/null"), most, Reach::default());
+    asks.args(["--head", "--dump-header", "/dev/stdout"]);
+    let headers = said(asks, most + Duration::from_secs(5)).ok()?;
+    // The last answer's: a redirect's own comes before it.
+    let length = headers.lines().rev().find_map(|line| {
+        let (name, value) = line.split_once(':')?;
+        name.eq_ignore_ascii_case("content-length")
+            .then(|| value.trim())
+    })?;
+    length.parse().ok().filter(|bytes| *bytes > 0)
 }
 
 /// `url` written to `file`, within `most`. A fetch that fails leaves no file.

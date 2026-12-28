@@ -26,7 +26,59 @@ export interface Device {
   readonly image: string | null
 }
 
-/** What the computer answers of its devices: them; that the program that runs them is not there, or
+/** How far a step of a system's setup is; `person`: it waits for what only they can do. */
+export const SETUP_STATES = ['waiting', 'running', 'done', 'person', 'failed'] as const
+export type SetupState = (typeof SETUP_STATES)[number]
+
+/** A button that takes the person to what only they can do: the page it opens, or with none the
+ *  computer's own dialog, brought up by the setup asked for again. */
+export interface SetupAct {
+  readonly label: string
+  readonly url: string | null
+}
+
+export interface SetupStep {
+  readonly id: string
+  readonly name: string
+  readonly state: SetupState
+  /** The bytes that came and how many there are, where it downloads and that is known. */
+  readonly received: number | null
+  readonly size: number | null
+  /** What it does now, why it was not done, or what the person is to do. */
+  readonly said: string | null
+  readonly act: SetupAct | null
+}
+
+/** What the devices of one system need on this computer (TERM-200), brought once approved. */
+export interface DeviceSetup {
+  readonly os: MadeSystem
+  /** Nothing is missing. */
+  readonly ready: boolean
+  /** It is being brought now, as some client asked. */
+  readonly running: boolean
+  /** The bytes still to come, where that is known. */
+  readonly download: number | null
+  /** The terms a person accepts by asking for it. */
+  readonly licenses: readonly { readonly name: string; readonly url: string }[]
+  readonly steps: readonly SetupStep[]
+}
+
+/** What mends a problem: the device restarted, or its system's setup brought again; none where only
+ *  a newer version would. */
+export type DeviceFix = 'restart' | 'setup'
+
+/** Something wrong with the devices, as the computer found it. */
+export interface DeviceProblem {
+  readonly id: string
+  /** The device it is about, where it is about one. */
+  readonly device: string | null
+  readonly os: string | null
+  readonly said: string
+  readonly fix: DeviceFix | null
+}
+
+/** What the computer answers of its devices: them, with what each system needs and what is wrong,
+ *  where it says (empty on one from before that); that the program that runs them is not there, or
  *  the person's own is too old, with how many bytes there are to download where that is known; that
  *  it is on its way; that this kind of computer runs none; that its localixd is older than devices; or
  *  why they were not read. */
@@ -34,6 +86,8 @@ export type Devices =
   | {
       readonly kind: 'here'
       readonly devices: readonly Device[]
+      readonly setups: readonly DeviceSetup[]
+      readonly problems: readonly DeviceProblem[]
     }
   | { readonly kind: 'missing'; readonly size: number | null }
   | { readonly kind: 'old'; readonly size: number | null }

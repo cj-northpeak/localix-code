@@ -60,7 +60,7 @@ function processEnded(tx: Tx, event: Exited): void {
     setConn(tx, { ...DOWN, retryAt: null, exhausted: true })
     return setConnection(tx, {
       phase: 'failed',
-      problem: { title: 'localixd keeps stopping', detail, actions: ['retry', 'logs'] },
+      problem: { title: 'Localix is not running', detail, actions: ['retry', 'logs'] },
     })
   }
   const retryAt = tx.now + wait * 1000
@@ -68,7 +68,7 @@ function processEnded(tx: Tx, event: Exited): void {
   setConnection(tx, {
     phase: 'stopped',
     problem: {
-      title: `localixd stopped; starting it again in ${wait} s`,
+      title: `Localix is not running. Trying again in ${wait} s`,
       detail,
       actions: ['retry', 'logs'],
     },

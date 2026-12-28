@@ -100,6 +100,13 @@ test('an older computer needs an update, from its list or from its connection', 
     actions: ['install' as const],
   }
   expect(said('failed', { kind: 'ready' }, { problem: tooOld })).toEqual(update)
+  // On this very computer the engine's page beside it has the button: the list only names it.
+  const here = { connection: connection('failed', { problem: tooOld }), entry: studio() }
+  expect(waitingOf({ ...here, self: 'This Mac', now: NOW, kept: true })).toEqual({
+    at: 'quiet',
+    title: 'An older version is running',
+    hint: '',
+  })
 })
 
 const join = () => undefined

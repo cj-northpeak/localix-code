@@ -8,7 +8,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import type { GateView } from '../src/host/account-gate.ts'
-import { firstFrame, signedIn } from '../src/window/first-frame.ts'
+import { firstFrame, signedIn, standsApart } from '../src/window/first-frame.ts'
 
 const WAYS: GateView = { at: 'sign_in', ways: ['github'], refused: null }
 const WORKING: GateView = { at: 'working' }
@@ -58,4 +58,16 @@ describe('whether the person is signed in, for a host whose window needs nothing
       signedIn({ at: 'stopped', why: 'Your Localix Account can’t be reached right now.' }),
     ).toBe(false)
   })
+})
+
+test('an account out of reach opens the window of this computer, and asking again leaves it open', () => {
+  const stopped: GateView = { at: 'stopped', why: 'The account is out of reach.' }
+  expect(standsApart(stopped, false)).toBe(true)
+  // Asked again behind the window: it stays, until there is an answer.
+  expect(standsApart({ at: 'working' }, true)).toBe(true)
+  expect(standsApart({ at: 'checking' }, true)).toBe(false)
+  expect(standsApart({ at: 'sign_in', ways: ['github'], refused: null }, true)).toBe(false)
+  // The first ask of a start is waited for, and so is the person's own browser.
+  expect(standsApart({ at: 'working' }, false)).toBe(false)
+  expect(standsApart({ at: 'working', away: true }, true)).toBe(false)
 })

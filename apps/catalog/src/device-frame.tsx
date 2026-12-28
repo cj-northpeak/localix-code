@@ -10,6 +10,9 @@ import { createPageStore, DevicesContext, HostProvider } from '@localix-code/ui'
 import { DeviceDoc, OlderService } from '@localix-code/ui/catalog'
 import { createRoot } from 'react-dom/client'
 
+import type { SetupName } from './device-setups.ts'
+import { SETUPS } from './device-setups.ts'
+
 type Devices = Awaited<ReturnType<DevicesPort['list']>>
 type Device = Extract<Devices, { kind: 'here' }>['devices'][number]
 type ScreenState = ReturnType<LiveScreen['now']>
@@ -51,6 +54,9 @@ interface DeviceFrame {
   readonly screen?: { readonly os: System; readonly standing: ScreenState['standing'] }
   /** The row pressed as the frame opens; its device is being made for ever where none is refused. */
   readonly makes?: string
+  /** What a system needs here, and what is told of it once the person said yes, pressed as it is
+   *  asked; with no word after it, the question stands. */
+  readonly needs?: { readonly first: SetupName; readonly told?: SetupName; readonly brought?: true }
   /** What Start, or Download, is answered, pressed as the frame opens. */
   readonly refused?: string
   readonly hostless?: true
@@ -60,7 +66,21 @@ interface DeviceFrame {
   readonly kept?: true
 }
 
-const here = (devices: readonly Device[]): Devices => ({ kind: 'here', devices })
+const here = (devices: readonly Device[], needs?: SetupName): Devices => ({
+  kind: 'here',
+  devices,
+  setups: needs === undefined ? [] : [SETUPS[needs]],
+  problems: [],
+})
+
+/** A frame of a system set up, its row pressed as it opens. */
+const sets = (needs: NonNullable<DeviceFrame['needs']>, refused?: string): DeviceFrame => ({
+  id: null,
+  devices: here([], needs.first),
+  makes: SETUPS[needs.first].os === 'ios' ? 'New iPhone' : 'New Android Phone',
+  needs,
+  ...(refused === undefined ? {} : { refused }),
+})
 
 /** More than a page holds: the search stands over them. */
 const MANY = [
@@ -83,6 +103,7 @@ const STATES: Readonly<Record<string, DeviceFrame>> = {
   'missing-refused': {
     id: null,
     devices: { kind: 'missing', size: 7_400_000 },
+    makes: 'New Linux Machine',
     refused: 'The download is not the one this computer expects.',
   },
   old: { id: null, devices: { kind: 'old', size: 7_400_000 } },
@@ -97,6 +118,15 @@ const STATES: Readonly<Record<string, DeviceFrame>> = {
     makes: 'New iPhone',
     refused: 'An iOS twin needs Xcode: install it from the App Store or developer.apple.com.',
   },
+  'setup-asks': sets({ first: 'android' }),
+  'setup-asks-iphone': sets({ first: 'iphone' }),
+  setup: sets({ first: 'android', told: 'androidComes' }),
+  'setup-person': sets({ first: 'iphone', told: 'iphoneWaits' }),
+  'setup-stopped': sets(
+    { first: 'android', told: 'androidStops' },
+    'The connection was lost. What came is kept, and it goes on from there.',
+  ),
+  'setup-made': sets({ first: 'android', told: 'androidHere', brought: true }),
   older: { id: null, devices: { kind: 'older' } },
   'older-kept': { id: null, devices: { kind: 'older' }, kept: true },
   unread: { id: null, devices: { kind: 'failed', why: 'Twin ended with no answer.' } },
@@ -165,7 +195,7 @@ function standIn(frame: DeviceFrame): DevicesPort {
   /** The devices as `how` makes them, told to whoever hears of them. */
   const change = (how: (devices: readonly Device[]) => readonly Device[]) => {
     if (now === null || !('devices' in now)) return
-    now = here(how(now.devices))
+    now = { ...now, devices: how(now.devices) }
     for (const each of heard) each(now)
   }
   const becomes = (id: string, state: Device['state']) =>
@@ -187,6 +217,14 @@ function standIn(frame: DeviceFrame): DevicesPort {
       return Promise.resolve(null)
     },
     install: () => Promise.resolve(frame.refused ?? null),
+    setup: () => {
+      const { told, brought } = frame.needs ?? {}
+      now = here([], told)
+      for (const each of heard) each(now)
+      if (brought === true) return Promise.resolve(null)
+      return frame.refused === undefined ? NEVER : Promise.resolve(frame.refused)
+    },
+    mend: () => Promise.resolve(null),
     watch: (listener) => {
       heard.add(listener)
       return () => void heard.delete(listener)
@@ -221,15 +259,19 @@ export function drawDevice(root: HTMLElement, name: string): void {
     </HostProvider>,
   )
   if (frame.refused === undefined && frame.makes === undefined) return
-  // Pressed as a person presses it, once it is there.
+  // Pressed as a person presses it, once it is there: the row, then the yes where it is given.
+  const presses = [
+    ...(frame.makes === undefined ? [] : [frame.makes]),
+    ...(frame.needs?.told === undefined ? [] : ['Set Up']),
+  ]
   const watch = new MutationObserver(() => {
+    const [wanted] = presses
     const start = [...root.querySelectorAll('button')].find((each) =>
-      frame.makes === undefined
-        ? each.matches('.lx-button-ink')
-        : each.textContent.includes(frame.makes),
+      wanted === undefined ? each.matches('.lx-button-ink') : each.textContent.includes(wanted),
     )
     if (start === undefined) return
-    watch.disconnect()
+    presses.shift()
+    if (presses.length === 0) watch.disconnect()
     start.click()
   })
   watch.observe(root, { childList: true, subtree: true })

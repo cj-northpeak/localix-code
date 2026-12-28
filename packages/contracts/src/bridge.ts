@@ -69,12 +69,19 @@ export const SCREENS = ['history', 'settings', 'agents', 'usage', 'daemon'] as c
  */
 export type Screen = (typeof SCREENS)[number]
 
+/** Where the computer's engine (localixd) is on its way to running, whichever host brings it: its
+ *  download with the bytes, its check, its start. */
+export type EngineStep =
+  | { readonly at: 'download'; readonly received: number; readonly size: number | null }
+  | { readonly at: 'check' }
+  | { readonly at: 'start' }
+
 export type HostMessage =
   | { readonly type: 'ops'; readonly ops: readonly ViewOp[] }
   /** Open a layer over the chat (the view title's History action). */
   | { readonly type: 'show'; readonly screen: Screen }
   /** The host is installing or updating localixd: the step it is at; null when it is done. */
-  | { readonly type: 'setup'; readonly step: string | null }
+  | { readonly type: 'setup'; readonly step: EngineStep | null }
   /** Show this: a command opened a session here, or made a new one. */
   | { readonly type: 'route'; readonly route: Route }
   /**

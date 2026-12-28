@@ -21,7 +21,8 @@ export const phone = (state: Device['state']): Device => ({
   state,
   image: null,
 })
-export const here = (...devices: readonly Device[]): Devices => ({ kind: 'here', devices })
+export const here = (...devices: readonly Device[]) =>
+  ({ kind: 'here', devices, setups: [], problems: [] }) satisfies Devices
 
 /** A computer whose devices the test tells, and whose screens write down what they are asked. */
 export function computer(first: Devices) {
@@ -50,6 +51,14 @@ export function computer(first: Devices) {
     },
     install: () => {
       said.push('install')
+      return Promise.resolve(refusal)
+    },
+    setup: (os) => {
+      said.push(`setup ${os}`)
+      return Promise.resolve(refusal)
+    },
+    mend: (problem) => {
+      said.push(`mend ${problem}`)
       return Promise.resolve(refusal)
     },
     watch: (listener) => {

@@ -49,6 +49,9 @@ export interface WaitingFacts {
   /** What this device is called ("This browser"), for a request to be let in. */
   readonly self: string
   readonly now: number
+  /** The host keeps this very computer's engine, and its page mends one that is older: the places
+   *  beside it only name it, and send the person nowhere else. */
+  readonly kept?: true
   /** Brings this device's request to be let in back on screen, where the host has one. */
   readonly join?: () => void
   /** The host's other computers and its way to switch to one (`MachinesSlot.pick`): one that is
@@ -126,7 +129,10 @@ export function waitingOf(facts: WaitingFacts): Waiting {
   const said = listed(facts, facts.entry?.state)
   if (said !== null) return said
   // An older engine than the page speaks is said by its connection before any list knows it.
-  if (problem?.actions.includes('install') === true && facts.entry !== undefined)
+  const old = problem?.actions.includes('install') === true
+  if (old && facts.kept === true)
+    return { at: 'quiet', title: 'An older version is running', hint: '' }
+  if (old && facts.entry !== undefined)
     return listed(facts, { kind: 'needs_update' }) ?? { at: 'wait' }
   if (COMING[phase] || problem?.passing === true) return { at: 'wait' }
   return { at: 'quiet', title: problem?.title ?? 'Not connected', hint: '' }

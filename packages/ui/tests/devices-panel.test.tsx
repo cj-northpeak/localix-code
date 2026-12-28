@@ -135,8 +135,26 @@ describe('the devices in the side', () => {
 
   test('with no program for them, one line and the tab that has it', async () => {
     const { said } = await drawn({ kind: 'missing', size: 9 })
-    await press('Set Up')
+    await press('New Device')
     expect(said).toEqual(['tab offer'])
+  })
+
+  test('one with something wrong says what it needs, and is restarted once asked', async () => {
+    const pixel = device('pixel', 'android', 'running')
+    const older = {
+      id: 'older:pixel',
+      device: 'pixel',
+      os: null,
+      said: 'It runs by an older twin.',
+    }
+    const { said } = await drawn({ ...here(pixel), problems: [{ ...older, fix: 'restart' }] })
+    expect(rows()).toEqual([['pixel', 'Android · Needs a Restart']])
+    await press('Actions for pixel')
+    await press('Restart…')
+    expect(said).toEqual([])
+    expect(document.body.textContent).toContain('What is not saved in it is lost.')
+    await press('Restart')
+    expect(said).toEqual(['mend older:pixel'])
   })
 })
 

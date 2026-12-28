@@ -67,6 +67,8 @@ export interface MachineAppParts {
   readonly over?: ReactNode
   /** The localixd the app keeps for this machine (this Mac's own), for its status item and Settings. */
   readonly keeper?: Keeper
+  /** That localixd is the window's own machine's (`Slots.keepsThis`). */
+  readonly keepsThis?: true
   readonly onDisk?: OnDisk
   /** What the app adds to Settings of its own (a phone's: its updates, the hand's touches). */
   readonly app?: AppSettings
@@ -94,6 +96,7 @@ export interface MachineAppParts {
  *  Machine… is the window's one way to add a machine (`add`), as the crumbs' menu offers it. */
 const ownParts = (parts: MachineAppParts, add: () => void) => ({
   ...(parts.keeper ? { keeper: parts.keeper } : {}),
+  ...(parts.keepsThis ? { keepsThis: parts.keepsThis } : {}),
   ...(parts.onDisk ? { onDisk: parts.onDisk } : {}),
   // Only an app adds Settings of its own: with none, the page is in a browser's tab.
   ...(parts.app ? { app: parts.app } : { browserAlerts: true as const }),

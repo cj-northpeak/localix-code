@@ -39,7 +39,7 @@ export function ProjectChoice({ store }: { readonly store: PageStore }) {
   const { machines: slot, noDaemon } = useSlots()
   // The agent first, then the project it works in: one line to a chat that answers.
   const agent = useAgentStep(view)
-  const engine = useEngineStep(view.connection.phase, agent.at !== 'wait')
+  const engine = useEngineStep(view.connection, agent.at !== 'wait')
   if (noDaemon !== undefined) return <div className="lx-project-choice">{noDaemon}</div>
   const first = engine ?? (agent.at === 'step' ? agent.step : null)
   if (first !== null) return <div className="lx-project-choice">{first}</div>

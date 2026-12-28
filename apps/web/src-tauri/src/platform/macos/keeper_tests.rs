@@ -246,6 +246,7 @@ fn an_update_is_told_while_it_installs() {
     daemon.on_change(Arc::new(move || {
         if let Some(daemon) = watched.upgrade() {
             noted.lock().unwrap().push(daemon.told().installing);
+            noted.lock().unwrap().dedup();
         }
     }));
     daemon.update();
@@ -372,5 +373,80 @@ fn an_update_never_installs_a_release_older_than_the_page_needs() {
     );
     assert!(!home.join(".localixd/bin/localixd-0.1.5").exists());
     assert_eq!(daemon.told().failed, None);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// The app is ahead of localixd's releases: the version its page would like is not out. The latest
+/// release runs then, also in place of an older copy, which the page may not speak to at all; with no
+/// release to be had, whatever is here. A person is never left with no localixd.
+#[test]
+fn the_newest_that_can_be_had_runs_while_the_version_wanted_is_not_out() {
+    let dir = folder("daemon-ahead");
+    let (private, public) = key(&dir);
+    let releases = published(&dir, "0.1.5", "0.1.5", &private);
+    let wanted = Version(0, 2, 0);
+    let fresh = needing(&dir.join("fresh"), &releases, &public, wanted);
+    let found = fresh.ready(None).unwrap();
+    assert_eq!(found.version, Some(Version(0, 1, 5)));
+    let home = dir.join("home");
+    program(&home.join(".localixd/bin/localixd-0.1.0"), "0.1.0");
+    let away = needing(&home, "file:///nowhere", &public, wanted);
+    let found = away.ready(None).unwrap();
+    assert_eq!(found.version, Some(Version(0, 1, 0)));
+    let older = needing(&home, &releases, &public, wanted);
+    let found = older.ready(None).unwrap();
+    assert_eq!(found.version, Some(Version(0, 1, 5)));
+    // An older one of the person's own is before it on the PATH, and stays where it is.
+    program(&dir.join("own/localixd"), "0.1.0");
+    let own = dir.join("own");
+    for keeper in [&older, &away] {
+        let found = keeper.ready(Some(own.as_os_str())).unwrap();
+        assert_eq!(found.version, Some(Version(0, 1, 5)));
+    }
+    // One that does not run is no copy at all.
+    let cut = dir.join("cut");
+    let broken = cut.join(".localixd/bin/localixd-0.1.5");
+    std::fs::create_dir_all(broken.parent().unwrap()).unwrap();
+    std::fs::write(&broken, "half a program").unwrap();
+    let mended = needing(&cut, &releases, &public, wanted);
+    let found = mended.ready(None).unwrap();
+    assert_eq!(found.version, Some(Version(0, 1, 5)));
+    // With nothing here and nothing to be had, why is said.
+    let none = needing(&dir.join("none"), "file:///nowhere", &public, wanted);
+    assert!(none.ready(None).unwrap_err().contains("was not fetched"));
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// A kept copy that does not run (cut short, damaged) is brought anew, and each step is told, the
+/// download with its bytes.
+#[test]
+fn a_broken_kept_copy_is_brought_anew_step_by_step() {
+    let dir = folder("daemon-broken");
+    let (private, public) = key(&dir);
+    let releases = published(&dir, "0.1.0", "0.1.0", &private);
+    let home = dir.join("home");
+    let broken = home.join(".localixd/bin/localixd-0.1.0");
+    std::fs::create_dir_all(broken.parent().unwrap()).unwrap();
+    std::fs::write(&broken, "half a program").unwrap();
+    let daemon = Arc::new(keeper(&home, &releases, &public));
+    let (steps, watched) = (Arc::new(Mutex::new(Vec::new())), Arc::downgrade(&daemon));
+    let kept = Arc::clone(&steps);
+    daemon.on_change(Arc::new(move || {
+        let step = watched.upgrade().and_then(|daemon| daemon.told().step);
+        kept.lock().unwrap().extend(step);
+    }));
+    let found = daemon.ready(None).unwrap();
+    assert_eq!(found.version, Some(NEEDS));
+    let steps = steps.lock().unwrap().clone();
+    let size = std::fs::metadata(
+        dir.join("releases/0.1.0")
+            .join(super::fetched::archive(NEEDS, SYSTEM)),
+    );
+    let size = size.ok().map(|file| file.len());
+    assert_eq!(
+        steps,
+        vec![Step::Download { received: 0, size }, Step::Check]
+    );
+    assert_eq!(daemon.told().step, None);
     std::fs::remove_dir_all(&dir).unwrap();
 }

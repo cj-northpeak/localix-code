@@ -7,6 +7,7 @@
  * Placed, the program is run with `browsers`, as localixd's install.sh ends, so the Chromium browsers may start it for
  * Localix Code for Chrome; that step never fails the install.
  */
+import type { EngineStep } from '@localix-code/contracts'
 import { describeError } from '@localix-code/runtime'
 
 import { buildFile, builtSystems, listed, parseVersion, RELEASES } from './release.ts'
@@ -34,8 +35,12 @@ const MAX_TEXT_BYTES = 1024 * 1024
 export interface InstallPorts {
   /** `<os>-<arch>`, as a release names a build; the sums say whether it has one. */
   system(): Promise<string>
-  /** `onFraction`: how far the body is (0 to 1), where the server says its length. */
-  fetch(url: string, maxBytes: number, onFraction?: (fraction: number) => void): Promise<Uint8Array>
+  /** `onBytes`: how much of the body came, where the server says its length. */
+  fetch(
+    url: string,
+    maxBytes: number,
+    onBytes?: (received: number, size: number) => void,
+  ): Promise<Uint8Array>
   /** Whether the sums carry the release key's signature. */
   verify(sums: Uint8Array, signature: Uint8Array): Promise<boolean>
   sha256(bytes: Uint8Array): string
@@ -48,8 +53,8 @@ export interface InstallPorts {
   place(staged: string, version: string): Promise<string>
   /** Runs `<path> browsers`; rejects with why it failed. */
   browsers(path: string): Promise<void>
-  /** What the install is doing, and how far it is (0 to 100). */
-  progress(text: string, share: number): void
+  /** What the install is doing, how far it is (0 to 100), and the same as a page draws it. */
+  progress(text: string, share: number, step: EngineStep): void
 }
 
 export interface Installed {
@@ -65,15 +70,19 @@ export interface Installed {
 /** Where each step starts on the progress bar (0 to 100); the download fills up to the check. */
 const STEPS = { find: 0, sign: 5, download: 15, check: 85, place: 93 } as const
 
+/** The download before its bytes come. */
+const COMES: EngineStep = { at: 'download', received: 0, size: null }
+const CHECKS: EngineStep = { at: 'check' }
+
 const text = (bytes: Uint8Array): string => new TextDecoder().decode(bytes)
 
 export async function runInstall(ports: InstallPorts, wanted: string): Promise<Installed> {
-  ports.progress('Finding the latest version', STEPS.find)
+  ports.progress('Finding the latest version', STEPS.find, COMES)
   const version = parseVersion(wanted)
   if (version === null) throw new InstallError(`${wanted.trim()} is not a version`)
   const system = await ports.system()
   const base = `${RELEASES}/${version}`
-  ports.progress(`Checking the signature of localixd ${version}`, STEPS.sign)
+  ports.progress(`Checking the signature of localixd ${version}`, STEPS.sign, COMES)
   const sums = await ports.fetch(`${base}/SHA256SUMS`, MAX_TEXT_BYTES)
   const signature = await ports.fetch(`${base}/SHA256SUMS.sig`, MAX_TEXT_BYTES)
   if (!(await ports.verify(sums, signature))) {
@@ -82,22 +91,25 @@ export async function runInstall(ports: InstallPorts, wanted: string): Promise<I
   const file = buildFile(version, system)
   const expected = listed(text(sums), file)
   if (expected === null) throw new NoBuild(version, system, builtSystems(text(sums), version))
-  ports.progress(`Downloading localixd ${version}`, STEPS.download)
-  const packed = await ports.fetch(`${base}/${file}`, MAX_BUILD_BYTES, (fraction) =>
-    ports.progress(
-      `Downloading localixd ${version}`,
-      STEPS.download + fraction * (STEPS.check - STEPS.download),
-    ),
-  )
+  ports.progress(`Downloading localixd ${version}`, STEPS.download, COMES)
+  let told = 0
+  const packed = await ports.fetch(`${base}/${file}`, MAX_BUILD_BYTES, (received, size) => {
+    // Told a hundred times at most, however small the pieces come in.
+    const share = Math.min(1, received / size)
+    if (Math.floor(share * 100) === told) return
+    told = Math.floor(share * 100)
+    const at = STEPS.download + share * (STEPS.check - STEPS.download)
+    ports.progress(`Downloading localixd ${version}`, at, { at: 'download', received, size })
+  })
   if (ports.sha256(packed) !== expected) {
     throw new Refused(`${file} is not the file that was signed: nothing was installed`)
   }
   const staged = await ports.stage(await ports.gunzip(packed))
-  ports.progress(`Checking that localixd ${version} runs here`, STEPS.check)
+  ports.progress(`Checking that localixd ${version} runs here`, STEPS.check, CHECKS)
   if ((await ports.runVersion(staged)).trim() !== version) {
     throw new InstallError(`localixd ${version} does not run here: nothing was installed`)
   }
-  ports.progress(`Installing localixd ${version}`, STEPS.place)
+  ports.progress(`Installing localixd ${version}`, STEPS.place, CHECKS)
   const path = await ports.place(staged, version)
   const browsers = await ports.browsers(path).then(
     () => null,

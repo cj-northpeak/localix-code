@@ -73,9 +73,16 @@ if (startModel) {
   store.receive({ type: 'ops', ops: [{ op: 'draft', draft }] })
 }
 if (query.get('icons') !== 'off') store.receive({ type: 'icons', theme: FAKE_ICONS })
-// `setup=<step>`: the host is setting localixd up, at that step.
+// `setup=download|check|start`: the host is setting localixd up, at that step.
 const setupStep = query.get('setup')
-if (setupStep) store.receive({ type: 'setup', step: setupStep })
+if (setupStep !== null)
+  store.receive({
+    type: 'setup',
+    step:
+      setupStep === 'check' || setupStep === 'start'
+        ? { at: setupStep }
+        : { at: 'download', received: 7_400_000, size: 19_255_616 },
+  })
 if (query.has('settled')) {
   const all: ViewOp[] = chosen.beats.flatMap((beat) => beat.ops)
   store.receive({ type: 'ops', ops: all })

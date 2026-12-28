@@ -31,6 +31,15 @@ export function firstFrame(view: GateView, facts: FrameFacts): FirstFrame {
   return facts.expected && !facts.waysShown ? 'skeleton' : 'ways'
 }
 
+/**
+ * Whether a host with machines of its own (the Mac, the phone) opens its window without the account:
+ * the account cannot be reached, so its pass stopped (a network that lets it through nowhere, the
+ * service away), and what runs on this computer needs none of it (TERM-200). It holds while the
+ * account is asked again behind the window (`was`), until the person is signed in or is to sign in.
+ */
+export const standsApart = (view: GateView, was: boolean): boolean =>
+  view.at === 'stopped' || (was && view.at === 'working' && view.away !== true)
+
 /** The places of the pass at which the person is signed in. */
 const SIGNED_IN: { readonly [At in GateView['at']]: boolean } = {
   sign_in: false,

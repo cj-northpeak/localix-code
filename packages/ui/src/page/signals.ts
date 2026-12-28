@@ -8,6 +8,7 @@ import type {
   ActiveEditor,
   Attaching,
   ContextRef,
+  EngineStep,
   FileIconTheme,
   HostTip,
 } from '@localix-code/contracts'
@@ -25,7 +26,7 @@ export function createSignals(): Signals {
   let theme: FileIconTheme | null = null
   let tips: readonly HostTip[] = []
   let files: readonly Attaching[] = []
-  let step: string | null = null
+  let step: EngineStep | null = null
   return {
     send: (signal) => {
       if ('editor' in signal) editor = signal.editor

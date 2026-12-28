@@ -1256,7 +1256,7 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   copy where it has one, How to Install <Agent> where the agent has a page, and Check Again;
   Reinstall only where a newer adapter may help.
 - **What needs the Localix Account, while it is not signed in** (TERM-162: the Mac and the phone
-  offer Not Now on their sign-in screen) is shown, never hidden: the thing as it is, stepped back
+  offer Continue Without an Account on their sign-in screen, under a line that says what one is for) is shown, never hidden: the thing as it is, stepped back
   and out of reach (`NeedsAccount`, `home/needs-account.tsx`: a disabled fieldset), with one line
   under it, "Sign in to your Localix Account …" and what signing in gives there, and the
   account's own **Sign In…**; while a sign-in runs, "Signing in…" and nothing to press. Every

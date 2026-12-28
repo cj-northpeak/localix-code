@@ -95,6 +95,8 @@ export interface Slots {
    * keeps none (a browser, a phone).
    */
   readonly keeper?: Keeper
+  /** The window is on the computer whose localixd `keeper` keeps, so the page can mend it. */
+  readonly keepsThis?: true
   /** What an app adds to Settings of its own (a phone's: the hand's touches, its updates,
    *  About); none in a browser. */
   readonly app?: AppSettings

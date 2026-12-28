@@ -13,6 +13,7 @@ import type { MachinesSlot } from '../machines/machine-list.ts'
 /** What of the workspace's props its pages are handed. */
 interface Offered {
   readonly keeper?: Keeper
+  readonly keepsThis?: true
   readonly app?: AppSettings
   readonly agentWindow?: true
   readonly browserAlerts?: true
@@ -27,6 +28,7 @@ interface Offered {
 export const offerSlots = (props: Offered, useLayer: Slots['useLayer']): Slots => ({
   ...(useLayer ? { useLayer } : {}),
   ...(props.keeper ? { keeper: props.keeper } : {}),
+  ...(props.keepsThis ? { keepsThis: props.keepsThis } : {}),
   ...(props.app ? { app: props.app } : {}),
   ...(props.agentWindow ? { agentWindow: true } : {}),
   ...(props.browserAlerts ? { browserAlerts: true } : {}),

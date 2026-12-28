@@ -70,12 +70,14 @@ export function deskDevices(beside: Beside): DevicesPort {
   }
   const iphone = { id: 'iphone', name: 'iphone', os: 'ios', state: 'running', image: null } as const
   return {
-    list: () => Promise.resolve({ kind: 'here', devices: [iphone] }),
+    list: () => Promise.resolve({ kind: 'here', devices: [iphone], setups: [], problems: [] }),
     start: done,
     create: () => Promise.resolve({ id: 'iphone' }),
     stop: done,
     remove: done,
     install: done,
+    setup: done,
+    mend: done,
     watch: () => none,
     screen: () => screen,
   }

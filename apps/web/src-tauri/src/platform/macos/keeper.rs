@@ -59,6 +59,17 @@ pub(crate) struct Given {
     pub(crate) needs: Version,
 }
 
+/// What is done now on the way to a localixd that runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Step {
+    /// Its release comes: how much of it is here, of how much where that is known.
+    Download { received: u64, size: Option<u64> },
+    /// The release is held to its signature and run once.
+    Check,
+    /// The copy starts its `serve`.
+    Start,
+}
+
 /// What the keeper says of itself, for the page.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Told {
@@ -70,6 +81,10 @@ pub(crate) struct Told {
     pub(crate) installing: Option<Version>,
     /// Whether the first look, as the app starts, still runs.
     pub(crate) looking: bool,
+    /// What is done now to have one run; none while nothing is.
+    pub(crate) step: Option<Step>,
+    /// Why none runs on this Mac, in the person's words; none while one does or it is not known.
+    pub(crate) down: Option<String>,
 }
 
 /// What bringing the copy the app keeps up to date came to.
@@ -182,6 +197,19 @@ impl Keeper {
         }
     }
 
+    /// What is done now to have a localixd run.
+    pub(crate) fn at(&self, step: Step) {
+        self.tell(|told| told.step = Some(step));
+    }
+
+    /// A start came to its end: one runs, or `down` says why none does.
+    pub(crate) fn stands(&self, down: Option<String>) {
+        self.tell(|told| {
+            told.step = None;
+            told.down = down;
+        });
+    }
+
     /// The copy a connection starts, looked for on the login shell's `path` and in the home;
     /// when there is none, the latest release installed. Runs as long as an install does: never
     /// on the window's thread.
@@ -209,6 +237,11 @@ impl Keeper {
     }
 
     fn found(&self, path: Option<&OsStr>) -> Option<Found> {
+        self.found_from(path, self.given.needs)
+    }
+
+    /// The first copy that is `needs` or newer.
+    fn found_from(&self, path: Option<&OsStr>, needs: Version) -> Option<Found> {
         if let Some(named) = &self.given.named {
             let program = PathBuf::from(named);
             let version = self.versions.of(&program);
@@ -224,7 +257,7 @@ impl Keeper {
             kept::linked(bins);
         }
         let places = find::places(path, home);
-        find::first(places, bins.as_deref(), self.given.needs, |program| {
+        find::first(places, bins.as_deref(), needs, |program| {
             self.versions.of(program)
         })
     }

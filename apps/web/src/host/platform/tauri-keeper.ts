@@ -1,7 +1,7 @@
 /**
  * The localixd this Mac's app keeps (`keeper`, the macOS shell's `keeper`): what it tells, asked
  * and followed through the shell's `keeper` event, and what the person asks of it in Settings
- * (install, update, show in the Finder). The shell owns every decision; this only
+ * (install, mend, update, show in the Finder). The shell owns every decision; this only
  * carries the calls.
  */
 import type { Keeper, KeeperTold, KeeperUpdated } from '@localix-code/ui'
@@ -15,6 +15,7 @@ export const tauriKeeper: Keeper = {
   watch: (heard) =>
     hearUntil((hear) => listen<KeeperTold>('keeper', ({ payload }) => hear(payload)), heard),
   install: () => invoke<KeeperTold>('keeper_install'),
+  mend: (force) => invoke<boolean>('machine_mend', { force }),
   update: () => invoke<KeeperUpdated>('keeper_update'),
   reveal: () => invoke<void>('keeper_reveal'),
 }

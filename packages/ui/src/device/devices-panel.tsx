@@ -5,7 +5,13 @@
  * It is the computer's list and not the project's, the same an agent's tool and every window see
  * (`device-list.ts`), followed only while it is shown.
  */
-import type { Device, Devices, DeviceState, MadeSystem } from '@localix-code/contracts'
+import type {
+  Device,
+  DeviceProblem,
+  Devices,
+  DeviceState,
+  MadeSystem,
+} from '@localix-code/contracts'
 import { MADE_SYSTEMS } from '@localix-code/contracts'
 import type { ReactNode } from 'react'
 import { useRef, useState } from 'react'
@@ -18,8 +24,8 @@ import { WorkBand } from '../home/session-work.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { matchesQuery } from '../lib/paths.ts'
 import { useHold } from '../lib/use-hold.ts'
-import { raise, useDevices } from './device-list.ts'
-import type { Making } from './device-making.ts'
+import { problemOf, raise, useDevices } from './device-list.ts'
+import type { Making, MakingAt } from './device-making.ts'
 import { useMaking } from './device-making.ts'
 import type { DeviceManage } from './device-manage.tsx'
 import { DeviceMenu, DeviceQuick, useDeviceManage } from './device-manage.tsx'
@@ -64,12 +70,13 @@ function Face(props: {
 
 function DeviceRow(props: {
   readonly device: Device
+  readonly problem: DeviceProblem | null
   readonly on: boolean
   readonly press: () => void
   readonly manage: DeviceManage
   readonly beside: Ways['beside']
 }) {
-  const { device } = props
+  const { device, problem } = props
   const row = useRef<HTMLLIElement>(null)
   const hold = useHold(() => row.current?.querySelector<HTMLElement>('[data-row-menu]')?.click())
   return (
@@ -87,24 +94,36 @@ function DeviceRow(props: {
         {...hold.pointer}
         onContextMenu={hold.onContextMenu}
       >
-        <Face lead={LEAD[device.state](device.os)} name={device.name} about={aboutOf(device)} />
+        <Face
+          lead={LEAD[device.state](device.os)}
+          name={device.name}
+          about={aboutOf(device, problem)}
+        />
       </button>
       <DeviceQuick device={device} manage={props.manage} />
-      <DeviceMenu device={device} manage={props.manage} beside={props.beside} />
+      <DeviceMenu {...{ device, problem }} manage={props.manage} beside={props.beside} />
     </li>
   )
 }
 
-/** One on its way, or not made: pressed, the tab that says why and tries again. */
+/** What a row says of one, by where it is. */
+const MAKING: { readonly [A in MakingAt]: (os: MadeSystem) => string } = {
+  look: (os) => `Setting up ${NEW[os].system}`,
+  ask: (os) => `Set up ${NEW[os].system}?`,
+  setup: (os) => `Setting up ${NEW[os].system}`,
+  make: (os) => `Making ${NEW[os].one}`,
+}
+
+/** One on its way, asked about or not made: pressed, the tab that has it whole. */
 function MakingRow({ making, open }: { readonly making: Making; readonly open: () => void }) {
-  const { one, the } = NEW[making.os]
-  const under = making.why === null
+  const { os, at, why } = making
+  const under = why === null && at !== 'ask'
   return (
     <li className="lx-session-row">
       <button type="button" className="lx-session-button" onClick={open}>
         <Face
-          lead={under ? SPINNER : <Icon name="warn" />}
-          name={under ? `Making ${one}` : `${the} was not made`}
+          lead={under ? SPINNER : why === null ? glyphOf(os, 16) : <Icon name="warn" />}
+          name={why === null ? MAKING[at](os) : `${NEW[os].the} was not made`}
           about={null}
         />
       </button>
@@ -120,9 +139,9 @@ const NONE: {
     readonly act: string | null
   }
 } = {
-  missing: { say: 'Devices need a small program, twin.', act: 'Set Up' },
+  missing: { say: 'No Devices', act: 'New Device' },
   old: { say: 'Devices need a newer twin.', act: 'Set Up' },
-  coming: { say: 'twin is on its way.', act: 'Show' },
+  coming: { say: 'Getting devices ready.', act: 'Show' },
   unavailable: { say: 'Devices need a Mac with Apple silicon.', act: null },
   older: { say: 'The service needs a restart to show devices.', act: 'Show' },
   failed: { say: 'The devices could not be read.', act: 'Show' },
@@ -167,15 +186,16 @@ function NewDevice({ make }: { readonly make: (os: MadeSystem) => void }) {
 
 function Listed(props: {
   readonly port: DevicesPort
-  readonly devices: readonly Device[]
+  readonly devices: Extract<Devices, { kind: 'here' }>
   readonly front: string | null
   readonly ways: Ways
 }) {
   const { port, ways } = props
   const [query, setQuery] = useState('')
   const { manage, question } = useDeviceManage(port)
-  const { making, make } = useMaking(port, ways.open)
-  const shown = inOrder(props.devices).filter((device) =>
+  const { all, make } = useMaking(port, { made: ways.open, asks: () => ways.open(null) })
+  const making = all.filter(({ start }) => start === null)
+  const shown = inOrder(props.devices.devices).filter((device) =>
     matchesQuery(query, device.name, aboutOf(device)),
   )
   const press = (device: Device) => {
@@ -187,11 +207,22 @@ function Listed(props: {
       {question}
       <WorkBand {...{ query, setQuery }} label="Search devices" add={<NewDevice make={make} />} />
       <ul className="lx-session-rows">
-        {making === null ? null : <MakingRow making={making} open={() => ways.open(null)} />}
+        {making.map((each) => (
+          <MakingRow
+            key={each.os}
+            making={each}
+            open={() => {
+              // One left to go on by itself is shown again.
+              if (each.why === null) make(each.os)
+              ways.open(null)
+            }}
+          />
+        ))}
         {shown.map((device) => (
           <DeviceRow
             key={device.id}
             device={device}
+            problem={problemOf(props.devices, device.id)}
             on={device.id === props.front}
             press={() => press(device)}
             manage={manage}
@@ -199,7 +230,7 @@ function Listed(props: {
           />
         ))}
       </ul>
-      {shown.length > 0 || making !== null ? null : (
+      {shown.length > 0 || making.length > 0 ? null : (
         <p className="lx-quiet lx-list-note lx-work-empty">
           {query === '' ? 'No Devices' : 'No Matching Devices'}
         </p>
@@ -223,7 +254,7 @@ export function DevicesPanel(props: {
           <SkeletonRows count={4} />
         </MachineWait>
       ) : 'devices' in devices ? (
-        <Listed {...{ port, front, ways }} devices={devices.devices} />
+        <Listed {...{ port, front, ways }} devices={devices} />
       ) : (
         <Nothing {...NONE[devices.kind]} run={() => ways.open(null)} />
       )}

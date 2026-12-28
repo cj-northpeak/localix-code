@@ -84,7 +84,15 @@ its kind (`f:<path>`, `d:<path>`, `t:<id>`, `c:<id>`, `b:board`, `p:<id>`, `v:<i
   simulators, its live screen drawn in the tab. Open Device… opens a tab on the start's own screen
   (`device-choice.tsx`): the devices, those that run first, a search over them from nine on, and under
   them the three that can be made here. The one chosen or made takes the tab (`deviceChosen`); a
-  stopped one has Start. One being made is the window's to know and not the tab's
+  stopped one has Start. A new one goes its whole way by one press and at most one yes (TERM-200): the
+  program that runs devices is brought with nothing asked, as it is small; what the system needs is looked
+  at, and where something is missing the page lists it with its bytes and its terms, and Set Up
+  (`device-making-page.tsx`); then the ring with each part under it (`device-parts.ts`), and the device
+  itself. What only the person can do (Xcode, from the App Store) has its one button there, and a stop says
+  why with Try Again. The work is localixd's, so it goes on with the tab or the window closed, and Back
+  leaves it to go on while its row says how far it is. A device that did not start for want of the same
+  offers Set Up and is started after. What is wrong with a device stands under its name (Needs a Restart),
+  and Restart… is in its menu, asked first. One being made is the window's to know and not the tab's
   (`device-making.ts`), and a tab of a device on its way up waits for that start, so it says why it
   did not come. The host
   gives the devices and each screen's canvas (`devices-port.ts`); the ui fits it in the pane, cuts an iPhone's picture

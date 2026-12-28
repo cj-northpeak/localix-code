@@ -18,6 +18,8 @@ export interface StartPart {
   readonly said: string | null
   /** Its share is moving by itself: a download of a known size. Else its end cannot be told. */
   readonly runs: boolean
+  /** What it weighs in the whole, where the part itself knows (its bytes among the others'). */
+  readonly weight?: number
 }
 
 /** How much of an agent is there once its download is, and once it only has to answer: the ring
@@ -130,7 +132,7 @@ export function agentPart(on: {
 
 /** How much of the whole is done, 0 to 1. */
 export function shareOf(parts: readonly StartPart[]): number {
-  const weigh = (part: StartPart): number => WEIGHTS[part.id] ?? 1
+  const weigh = (part: StartPart): number => part.weight ?? WEIGHTS[part.id] ?? 1
   const all = parts.reduce((sum, part) => sum + weigh(part), 0)
   const did = parts.reduce(
     (sum, part) => sum + weigh(part) * (part.at === 'done' ? 1 : (part.share ?? 0)),

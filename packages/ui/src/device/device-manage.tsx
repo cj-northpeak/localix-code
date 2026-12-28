@@ -1,11 +1,12 @@
 /**
- * What a person does to a device from its row (TERM-185): Start or Stop, Open in Split View, and
- * Delete, which asks first in the ui's one dialog. The menu is the row's "…", shown where the row is
+ * What a person does to a device from its row (TERM-185): Start or Stop, Open in Split View, Restart
+ * where that mends what is wrong with it (TERM-200), and Delete; the last two ask first in the ui's one
+ * dialog. The menu is the row's "…", shown where the row is
  * pointed at, and a long press under a finger. What did not come about is said in a toast, in the
  * computer's words.
  */
-import type { Device, DeviceState } from '@localix-code/contracts'
-import { useState } from 'react'
+import type { Device, DeviceProblem, DeviceState } from '@localix-code/contracts'
+import { useRef, useState } from 'react'
 
 import { Dialog } from '../controls/dialog.tsx'
 import { Menu } from '../controls/menu.tsx'
@@ -18,15 +19,18 @@ import type { DevicesPort } from './devices-port.ts'
 export interface DeviceManage {
   readonly start: (device: Device) => void
   readonly stop: (device: Device) => void
+  /** Asks, then restarts it: what is wrong with it goes with that. */
+  readonly mend: (device: Device, problem: DeviceProblem) => void
   /** Asks, then deletes it. */
   readonly remove: (device: Device) => void
 }
 
-type Act = 'start' | 'stop' | 'beside' | 'remove'
+type Act = 'start' | 'stop' | 'mend' | 'beside' | 'remove'
 
 const ENTRIES: { readonly [A in Act]: ListEntry } = {
   start: { id: 'start', label: 'Start', lead: <Icon name="play" /> },
   stop: { id: 'stop', label: 'Stop', lead: <Icon name="stop" /> },
+  mend: { id: 'mend', label: 'Restart…', lead: <Icon name="retry" /> },
   beside: { id: 'beside', label: 'Open in Split View', lead: <Icon name="split" /> },
   remove: {
     id: 'remove',
@@ -39,7 +43,7 @@ const ENTRIES: { readonly [A in Act]: ListEntry } = {
 
 /** What a device's menu offers, by its state. */
 const ACTS: { readonly [S in DeviceState]: readonly Act[] } = {
-  running: ['beside', 'stop', 'remove'],
+  running: ['mend', 'beside', 'stop', 'remove'],
   starting: ['beside', 'stop'],
   stopped: ['start', 'beside', 'remove'],
 }
@@ -74,21 +78,26 @@ export function DeviceQuick(props: { readonly device: Device; readonly manage: D
 
 export function DeviceMenu(props: {
   readonly device: Device
+  /** What is wrong with it; null where nothing is. */
+  readonly problem: DeviceProblem | null
   readonly manage: DeviceManage
   /** Opens it beside the pane in front; null where nothing stands beside another. */
   readonly beside: ((id: string) => void) | null
 }) {
-  const { device, manage, beside } = props
+  const { device, problem, manage, beside } = props
   const label = `Actions for ${device.name}`
   const run: { readonly [A in Act]: () => void } = {
     start: () => manage.start(device),
     stop: () => manage.stop(device),
+    mend: () => (problem === null ? undefined : manage.mend(device, problem)),
     beside: () => beside?.(device.id),
     remove: () => manage.remove(device),
   }
-  const acts = ACTS[device.state].filter(
-    (act) => ENTRIES[act] !== ENTRIES.beside || beside !== null,
-  )
+  const offered: { readonly [A in Act]?: boolean } = {
+    beside: beside !== null,
+    mend: problem?.fix === 'restart',
+  }
+  const acts = ACTS[device.state].filter((act) => offered[act] !== false)
   return (
     <Menu
       label={label}
@@ -116,28 +125,60 @@ export function DeviceMenu(props: {
 const told = (what: string, done: Promise<string | null>) =>
   void done.then((why) => (why === null ? undefined : showToast(what, 'calm', { detail: why })))
 
+/** What is asked before it is done: what happens, and the act's words. */
+interface Question {
+  readonly tone: 'danger' | 'neutral'
+  readonly icon: IconName
+  readonly title: string
+  readonly detail: string
+  readonly yes: string
+  readonly run: () => void
+}
+
 /** A list's hands on the computer's devices; `question` is the dialog to draw beside the list. */
 export function useDeviceManage(port: DevicesPort) {
-  const [asked, setAsked] = useState<Device | null>(null)
+  const [asked, setAsked] = useState<Question | null>(null)
+  // The words stay while the dialog goes.
+  const last = useRef<Question | null>(null)
+  if (asked !== null) last.current = asked
+  const shown = last.current
   const manage: DeviceManage = {
     start: (device) => told(`${device.name} did not start`, port.start(device.id)),
     stop: (device) => told(`${device.name} did not stop`, port.stop(device.id)),
-    remove: setAsked,
+    mend: ({ name }, { id, said }) =>
+      setAsked({
+        tone: 'neutral',
+        icon: 'retry',
+        title: `Restart ${name}?`,
+        detail: `${said} What is not saved in it is lost.`,
+        yes: 'Restart',
+        run: () => told(`${name} was not restarted`, port.mend(id)),
+      }),
+    remove: ({ id, name }) =>
+      setAsked({
+        tone: 'danger',
+        icon: 'trash',
+        title: `Delete ${name}?`,
+        detail: 'Its apps and everything saved in it go with it.',
+        yes: 'Delete',
+        run: () => told(`${name} was not deleted`, port.remove(id)),
+      }),
   }
-  const question = (
-    <Dialog
-      open={asked !== null}
-      tone="danger"
-      icon="trash"
-      title={`Delete ${asked?.name ?? ''}?`}
-      detail="Its apps and everything saved in it go with it."
-      yes="Delete"
-      onYes={() => {
-        if (asked !== null) told(`${asked.name} was not deleted`, port.remove(asked.id))
-        setAsked(null)
-      }}
-      onClose={() => setAsked(null)}
-    />
-  )
+  const question =
+    shown === null ? null : (
+      <Dialog
+        open={asked !== null}
+        tone={shown.tone}
+        icon={shown.icon}
+        title={shown.title}
+        detail={shown.detail}
+        yes={shown.yes}
+        onYes={() => {
+          shown.run()
+          setAsked(null)
+        }}
+        onClose={() => setAsked(null)}
+      />
+    )
   return { manage, question }
 }

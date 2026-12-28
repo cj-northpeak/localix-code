@@ -5,7 +5,7 @@
  * started by `twin` is told by nobody. One list per computer, followed only while something shows
  * it; what only names a device (its tab's glyph) overhears it and asks for nothing.
  */
-import type { Device, Devices } from '@localix-code/contracts'
+import type { Device, DeviceProblem, Devices } from '@localix-code/contracts'
 import { useSyncExternalStore } from 'react'
 
 import type { DevicesPort } from './devices-port.ts'
@@ -96,6 +96,12 @@ export function useKnownDevices(port: DevicesPort | null): Devices | null {
 export const deviceIn = (devices: Devices | null, id: string): Device | null =>
   devices !== null && 'devices' in devices
     ? (devices.devices.find((each) => each.id === id) ?? null)
+    : null
+
+/** What is wrong with device `id`, as the computer found it; null where nothing is. */
+export const problemOf = (devices: Devices | null, id: string): DeviceProblem | null =>
+  devices !== null && 'problems' in devices
+    ? (devices.problems.find((problem) => problem.device === id) ?? null)
     : null
 
 /** Whether a device is to be started before its screen is there. */

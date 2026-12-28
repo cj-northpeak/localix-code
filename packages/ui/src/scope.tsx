@@ -40,24 +40,26 @@ const EMPTY_SLOTS: Slots = {}
 
 /** Why the window's places have nothing yet, from the connection and the host's word for the
  *  computer it is on (`home/machine-wait.tsx`). */
-function waitingIn(connection: ConnectionView, machines: MachinesSlot | undefined) {
+function waitingIn(connection: ConnectionView, machines: MachinesSlot | undefined, kept: boolean) {
   return waitingOf({
     connection,
     entry: machines?.list.find((entry) => entry.id === machines.current),
     self: machines?.self ?? 'This device',
     now: Date.now(),
+    ...(kept ? { kept } : {}),
     ...(machines?.join ? { join: machines.join } : {}),
     ...(machines ? { others: { list: machines.list, pick: machines.pick } } : {}),
   })
 }
 
 /** What a scope drawn inside another keeps of the scope around it when it names none of its
- *  own: the window's computers, and its stack of layers (a phone's Back). */
-const WINDOW_WIDE = ['machines', 'useLayer'] as const
+ *  own: the window's computers, the app's keeper of this one's engine (so a pane says why it does
+ *  not run as the window does), and its stack of layers (a phone's Back). */
+const WINDOW_WIDE = ['machines', 'keeper', 'keepsThis', 'useLayer'] as const
 
 /**
  * A scope's slots with the window's own: a scope drawn inside another (the chat's pane in the
- * workspace's, whose own slots name its places) keeps the computers and the layers of the scope
+ * workspace's, whose own slots name its places) keeps the computers, the keeper and the layers of the scope
  * around it, so every place of one window reads one word for its computer, never none, and every
  * sheet of it is a step of the one Back.
  */
@@ -78,8 +80,9 @@ export function UiScope({ state, host, place, slots: own = EMPTY_SLOTS, children
   const slots = useStableSlots(withWindow(own, useSlots()))
   const draftModel = placeOptions(state.draft.options).model
   const { account, connection } = state
-  const { machines } = slots
-  const waiting = useMemo(() => waitingIn(connection, machines), [connection, machines])
+  const { machines, keeper, keepsThis } = slots
+  const kept = keeper !== undefined && keepsThis === true
+  const waiting = useMemo(() => waitingIn(connection, machines, kept), [connection, machines, kept])
   const remote = useMemo(
     () => remoteIn(account, connection.phase, machines),
     [account, connection.phase, machines],

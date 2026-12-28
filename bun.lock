@@ -271,6 +271,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@localix-ai/localixd-sdk": "workspace:*",
+        "@localix-code/contracts": "workspace:*",
         "@localix-code/core": "workspace:*",
         "@localix-code/runtime": "workspace:*",
       },

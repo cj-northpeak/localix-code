@@ -234,6 +234,7 @@ const KEEPER: Keeper = {
     }),
   watch: () => () => undefined,
   install: () => Promise.resolve(NOTHING_TOLD),
+  mend: () => Promise.resolve(false),
   update: () => Promise.resolve({ newest: '0.11.0' }),
   reveal: () => Promise.resolve(),
 }

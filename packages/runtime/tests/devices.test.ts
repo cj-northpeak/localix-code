@@ -36,6 +36,8 @@ describe('the devices', () => {
         { ...PHONE, state: 'running', image: null },
         { id: 'desk', name: 'phone', os: 'linux', state: 'stopped', image: 'ubuntu' },
       ],
+      setups: [],
+      problems: [],
     } as never)
   })
 

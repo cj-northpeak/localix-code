@@ -21,7 +21,7 @@ import { StartScreen } from './start-screen.tsx'
 
 /** What stands at the end of a part's row, by where it is. */
 const END: { readonly [A in StartPart['at']]: (part: StartPart) => ReactNode } = {
-  waiting: () => null,
+  waiting: ({ said }) => said,
   running: ({ said, runs }) => <WorkSaid runs={runs}>{said ?? 'Working…'}</WorkSaid>,
   done: () => (
     <>

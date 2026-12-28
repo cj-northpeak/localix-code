@@ -85,7 +85,7 @@ fn a_signed_release_is_installed_and_one_signed_by_another_key_is_refused() {
         key: &public,
         system: SYSTEM,
     };
-    let placed = install(&source, Version(0, 1, 0), &bins).unwrap();
+    let placed = install(&source, Version(0, 1, 0), &bins, &|_| {}).unwrap();
     assert_eq!(placed, bins.join("localixd-0.1.0"));
     assert_eq!(
         find::said(&find::asked(&placed, None).unwrap()),
@@ -100,7 +100,7 @@ fn a_signed_release_is_installed_and_one_signed_by_another_key_is_refused() {
         key: &stranger,
         ..source
     };
-    let why = install(&refused, Version(0, 1, 0), &bins).unwrap_err();
+    let why = install(&refused, Version(0, 1, 0), &bins, &|_| {}).unwrap_err();
     assert!(why.contains("not the release key's"), "{why}");
     // A system the release has no build for.
     let none = Source {
@@ -114,6 +114,7 @@ fn a_signed_release_is_installed_and_one_signed_by_another_key_is_refused() {
         },
         Version(0, 1, 0),
         &bins,
+        &|_| {},
     )
     .unwrap_err();
     assert!(why.contains("no build for plan9-mips"), "{why}");
@@ -132,7 +133,7 @@ fn a_release_whose_program_says_another_version_is_refused() {
         key: &public,
         system: SYSTEM,
     };
-    let why = install(&source, Version(0, 2, 0), &bins).unwrap_err();
+    let why = install(&source, Version(0, 2, 0), &bins, &|_| {}).unwrap_err();
     assert_eq!(why, "localixd 0.2.0 does not run here");
     assert_eq!(std::fs::read_dir(&bins).unwrap().count(), 0);
     std::fs::remove_dir_all(&dir).unwrap();
@@ -206,7 +207,7 @@ fn a_folder_where_the_copy_goes_is_refused_with_a_reason_and_no_work_left() {
         key: &public,
         system: SYSTEM,
     };
-    let why = install(&source, Version(0, 1, 0), &bins).unwrap_err();
+    let why = install(&source, Version(0, 1, 0), &bins, &|_| {}).unwrap_err();
     assert_eq!(
         why,
         format!(

@@ -27,6 +27,7 @@ const keeper: Keeper = {
   told: async () => NOTHING_TOLD,
   watch: () => () => undefined,
   install: async () => NOTHING_TOLD,
+  mend: async () => false,
   update: async () => ({ newest: '0.8.0' }),
   reveal: async () => undefined,
 }

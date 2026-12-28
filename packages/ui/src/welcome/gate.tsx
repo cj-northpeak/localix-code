@@ -7,8 +7,8 @@
  * Waiting, only while the person's browser has the sign-in (an app's way, RFC 8252): where to
  * finish it; a wait with nothing to do is the host's window skeleton, never a step here. Stopped: why, with Try Again, and, where the host goes again by
  * itself, a quiet line saying when. A host whose window has machines of its own (the Mac, the
- * phone) offers a quiet Not Now under the ways (TERM-162): its window opens without the account,
- * and what needs the account says so in place (`home/needs-account.tsx`). A browser has nothing
+ * phone) says what an account is for and offers to go on without one under the ways (TERM-162,
+ * TERM-200): its window opens without the account, and what needs the account says so in place (`home/needs-account.tsx`). A browser has nothing
  * without the account, so it offers none. Sign Out is the quiet way back.
  */
 import type { FC } from 'react'
@@ -138,9 +138,14 @@ function SignInStep({ stage }: { readonly stage: Of<'sign-in'> }) {
         </p>
       )}
       {stage.signIn.later === undefined ? null : (
-        <Button look="quiet" block onClick={stage.signIn.later}>
-          Not Now
-        </Button>
+        <>
+          <p className="lx-first-hint lx-gate-promise">
+            An account is for your other devices. Here everything works without one.
+          </p>
+          <Button look="quiet" block onClick={stage.signIn.later}>
+            Continue Without an Account
+          </Button>
+        </>
       )}
     </FirstLook>
   )

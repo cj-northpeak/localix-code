@@ -187,6 +187,8 @@ export const devicesPort = (calls: DeviceCalls): DevicesPort => ({
   stop: calls.stop,
   remove: calls.remove,
   install: calls.install,
+  setup: calls.setup,
+  mend: calls.mend,
   watch: calls.watch,
   screen: (id) =>
     liveScreen({

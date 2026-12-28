@@ -6,6 +6,8 @@
  * (`workspace/events.ts`). Pure.
  */
 
+import type { EngineStep } from '@localix-code/contracts'
+
 /** The copy the chats use. */
 export interface KeptCopy {
   /** Where it is from, in the person's words ("from your PATH", "kept up to date by Localix Code"). */
@@ -21,6 +23,10 @@ export interface KeeperTold {
   readonly failed: string | null
   /** The first look at the app's start is still under way. */
   readonly looking: boolean
+  /** What is done now; null while nothing is. */
+  readonly step: EngineStep | null
+  /** Why none runs on this computer; null while one does, or it is not known yet. */
+  readonly down: string | null
 }
 
 /** What an update asked for came to. */
@@ -36,6 +42,9 @@ export interface Keeper {
   /** Calls `heard` with each change; answers the way to stop. */
   readonly watch: (heard: (told: KeeperTold) => void) => () => void
   readonly install: () => Promise<KeeperTold>
+  /** Finds, brings, starts or renews localixd, whatever it lacks. True: an older one was left, as it
+   *  still runs work, which `force` ends. Why it could not is told (`down`) and thrown. */
+  readonly mend: (force: boolean) => Promise<boolean>
   readonly update: () => Promise<KeeperUpdated>
   readonly reveal: () => Promise<void>
 }
@@ -45,6 +54,8 @@ export const NOTHING_TOLD: KeeperTold = {
   installing: null,
   failed: null,
   looking: true,
+  step: null,
+  down: null,
 }
 
 /** What an update asked for came to, as Settings says it under the copy. */

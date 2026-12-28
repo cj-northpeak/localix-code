@@ -77,7 +77,7 @@ describe('a device’s tab, asked for something', () => {
     await act(async () => button('Start').click())
     expect(box.textContent).toContain('No simulator here.')
 
-    const none = { kind: 'missing', size: 9 } as const
+    const none = { kind: 'old', size: 9 } as const
     const download = computer(none)
     await draw(
       {

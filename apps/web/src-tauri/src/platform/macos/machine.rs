@@ -78,15 +78,16 @@ fn target(machine: Option<&str>) -> Result<String, String> {
     }
 }
 
-/// This Mac's `serve` made to run as the app opens, where none listens yet, on a thread of its own:
-/// its copy installed when there is none, with nobody signed in and no window asking yet. A start
-/// that does not go is said by the first connection, which tries it again (`connected`).
+/// This Mac's `serve` made to run as the app opens, on a thread of its own: its copy installed when
+/// there is none, one older than that copy replaced where it holds no work, with nobody signed in and
+/// no window asking yet. A start that does not go is told by the keeper, and the first connection
+/// tries it again (`connected`).
 pub(crate) fn begin(keeper: &Arc<Keeper>) {
     let keeper = Arc::clone(keeper);
     let begun = std::thread::Builder::new()
         .name("localixd-start".into())
         .spawn(move || {
-            if let Err(why) = find::start(&keeper) {
+            if let Err(why) = find::mend(&keeper, false) {
                 eprintln!("localixd: {}", why.said());
             }
         });
@@ -288,6 +289,21 @@ pub(crate) async fn machine_close(lines: State<'_, Lines>, id: u32) -> Result<()
         let _ = tauri::async_runtime::spawn_blocking(move || line.wire.close()).await;
     }
     Ok(())
+}
+
+/// This Mac's localixd found, brought, started or replaced by a newer one, whatever it lacks: whether
+/// an older one was left, as it still runs work (`force` ends that). The person asked, by the one
+/// button of the page that says how it stands.
+#[tauri::command]
+pub(crate) async fn machine_mend(
+    keeper: State<'_, Arc<Keeper>>,
+    force: bool,
+) -> Result<bool, String> {
+    let keeper = Arc::clone(&keeper);
+    let mended = tauri::async_runtime::spawn_blocking(move || find::mend(&keeper, force)).await;
+    mended
+        .map_err(|why| why.to_string())?
+        .map_err(|why| why.said())
 }
 
 /// This Mac's home folder, where its projects are looked for first.

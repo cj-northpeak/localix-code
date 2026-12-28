@@ -77,8 +77,8 @@ describe('an install', () => {
     const ports: InstallPorts = {
       ...whole,
       progress: (_text, share) => void shares.push(share),
-      fetch: (url, max, onFraction) => {
-        if (url.endsWith(BUILD)) onFraction?.(0.5)
+      fetch: (url, max, onBytes) => {
+        if (url.endsWith(BUILD)) onBytes?.(5, 10)
         return whole.fetch(url, max)
       },
     }

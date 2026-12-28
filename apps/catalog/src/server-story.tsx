@@ -22,10 +22,11 @@ import {
   ServerSheet,
   UiScope,
 } from '@localix-code/ui'
-import type { Keeper, KeeperTold } from '@localix-code/ui'
-import { DraftScreen, ProjectChoice } from '@localix-code/ui/catalog'
+import { DraftScreen } from '@localix-code/ui/catalog'
 import type { ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
+
+import { ENGINE_STATES } from './engine-story.tsx'
 
 const none = () => undefined
 
@@ -160,32 +161,6 @@ const agents = (named: string, change: (state: ViewState) => ViewState = (state)
   )
 }
 
-/** The middle of a computer's window with no project, its engine as the app's keeper tells it. */
-const middle = (told: Partial<KeeperTold>) => {
-  const says = { used: null, installing: null, failed: null, looking: true, ...told }
-  const keeper = {
-    told: () => Promise.resolve(says),
-    watch: () => none,
-    install: () => Promise.resolve(says),
-  } as unknown as Keeper
-  const { state } = story('agents', Date.now())
-  const ready = says.used !== null
-  const view: ViewState = {
-    ...state,
-    projects: [],
-    sessions: [],
-    listing: 'complete',
-    flags: { 'first-agent.later': true },
-    connection: { ...state.connection, phase: ready ? 'ready' : 'starting' },
-  }
-  const store = storeOf(view)
-  return (
-    <UiScope state={view} host={store.host} place="editor" slots={{ keeper }}>
-      <ProjectChoice store={store} />
-    </UiScope>
-  )
-}
-
 /** Each state, by the name its frame's address gives it. */
 export const SERVER_STATES: Readonly<
   Record<string, { readonly label: string; readonly draw: () => ReactNode }>
@@ -281,15 +256,7 @@ export const SERVER_STATES: Readonly<
         agents: { ...state.agents, catalog: 'failed', available: [] },
       })),
   },
-  engine: { label: 'A computer, its engine comes', draw: () => middle({ installing: '0.20.0' }) },
-  'engine-failed': {
-    label: 'A computer, its engine did not come',
-    draw: () => middle({ looking: false, failed: 'The network could not be reached.' }),
-  },
-  project: {
-    label: 'A computer, the first project',
-    draw: () => middle({ looking: false, used: { from: 'kept' } }),
-  },
+  ...ENGINE_STATES,
   repair: {
     label: 'The server, repaired',
     draw: () => (

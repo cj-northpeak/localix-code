@@ -1,6 +1,8 @@
-//! The copy localixd's home keeps: the latest release installed there when there is no copy
-//! anywhere, and brought up to date there, each time as localixd's installer does it, with the
-//! app's link and the installer's moved to the new copy.
+//! The copy localixd's home keeps: the latest release installed there when there is no copy new
+//! enough anywhere, and brought up to date there, each time as localixd's installer does it, with
+//! the app's link and the installer's moved to the new copy. Where the version the app needs is not
+//! out, the latest that is runs; where none can be had, whatever is here does: the page says it when
+//! the two do not speak to each other.
 
 use std::ffi::OsStr;
 use std::fs::Permissions;
@@ -9,7 +11,10 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use super::version::Version;
-use super::{Found, Keeper, Origin, Updated, fetched, find, held, warn};
+use super::{Found, Keeper, Origin, Step, Updated, fetched, find, held, warn};
+
+/// Older than any release: a copy of whatever version, as long as it runs.
+const ANY: Version = Version(0, 0, 0);
 
 impl Keeper {
     /// The latest release installed, never older than the page needs; when another install runs,
@@ -20,14 +25,42 @@ impl Keeper {
         if let Some(found) = self.found(path) {
             return Ok(found);
         }
-        let (home, bins) = self.bins()?;
-        // The latest release, never older than the page needs: while it is (a release of the app
-        // before its daemon's), the version it needs, which an install then fetches by name.
-        let needs = self.given.needs;
-        let version =
-            fetched::latest(&self.given.releases, &bins).map_or(needs, |latest| latest.max(needs));
-        let program = self.put(&home, &bins, version)?;
+        let brought = self.brought(path);
         drop(hold);
+        brought.or_else(|why| {
+            let older = self.newest_here(path).ok_or_else(|| why.clone())?;
+            warn(&format!("{why}; the older copy is used"));
+            Ok(older)
+        })
+    }
+
+    /// The best of the copies here, whatever their version: one as new as the newest kept, else any.
+    fn newest_here(&self, path: Option<&OsStr>) -> Option<Found> {
+        let home = self.given.home.as_deref()?;
+        let kept = find::newest(&find::bins(home)).map(|(version, _)| version);
+        kept.and_then(|version| self.found_from(path, version))
+            .or_else(|| self.found_from(path, ANY))
+    }
+
+    /// The release a page can use, put in place: the latest, or the version the page needs where that
+    /// is newer (a release of the app before its daemon's), fetched by name; and where that one is
+    /// not out, the latest all the same, unless a copy as new is here: an older one may speak a
+    /// protocol the page no longer does.
+    fn brought(&self, path: Option<&OsStr>) -> Result<Found, String> {
+        let (home, bins) = self.bins()?;
+        let needs = self.given.needs;
+        let latest = fetched::latest(&self.given.releases, &bins);
+        let wanted = latest.as_ref().map_or(needs, |latest| needs.max(*latest));
+        let (version, program) = match (self.put(&home, &bins, wanted), latest) {
+            (Ok(program), _) => (wanted, program),
+            (Err(_), Ok(latest)) if latest < wanted => {
+                if let Some(found) = self.found_from(path, latest) {
+                    return Ok(found);
+                }
+                (latest, self.put(&home, &bins, latest)?)
+            }
+            (Err(why), _) => return Err(why),
+        };
         Ok(Found {
             program,
             version: Some(version),
@@ -59,8 +92,11 @@ impl Keeper {
             system: self.given.system,
         };
         self.tell(|told| told.installing = Some(version));
-        let placed = fetched::install(&source, version, bins);
-        self.tell(|told| told.installing = None);
+        let placed = fetched::install(&source, version, bins, &|step: Step| self.at(step));
+        self.tell(|told| {
+            told.installing = None;
+            told.step = None;
+        });
         let program = placed?;
         let link = home.join(".local/bin/localixd");
         let before = fetched::relink(&link, bins, &program).or(before);

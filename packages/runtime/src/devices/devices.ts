@@ -16,6 +16,7 @@ import type { HostNotes } from '../host-notes.ts'
 import { describeError } from '../log.ts'
 import type { WayEnd } from './way-end.ts'
 import { sentence } from './way-end.ts'
+import { problemsSaid, setupsSaid } from './setups.ts'
 
 /** What a byte stream of a screen tells. */
 export interface ScreenHeard {
@@ -46,6 +47,11 @@ export interface DeviceCalls {
   readonly remove: (id: string) => Promise<string | null>
   /** Downloads the program that runs them; null once it is there, else why not. */
   readonly install: () => Promise<string | null>
+  /** Brings what a system's devices need, which the person approved with its terms; null once it is
+   *  all here, else why not. Its steps are told with the devices. */
+  readonly setup: (os: MadeSystem) => Promise<string | null>
+  /** Mends a problem the computer named; null once it is, else why not. */
+  readonly mend: (problem: string) => Promise<string | null>
   /** Hears the devices as any client changes them, and `again` on each connection made. */
   readonly watch: (heard: (devices: Devices) => void, again: () => void) => () => void
   readonly way: (id: string) => Promise<ScreenWay>
@@ -85,6 +91,8 @@ const devicesSaid = (said: ScreensListResult): Devices =>
   TWIN[said.twin]?.(said) ?? {
     kind: 'here',
     devices: said.devices.map(deviceOf),
+    setups: setupsSaid(said.setups),
+    problems: problemsSaid(said.problems),
   }
 
 /** localixd's own words for a refusal, where it gave any. */
@@ -168,6 +176,8 @@ export function devicesOf(
     stop: (id) => done(request('_ai.localix/screens/stop', { id })),
     remove: (id) => done(request('_ai.localix/screens/remove', { id })),
     install: () => done(request('_ai.localix/screens/install', {})),
+    setup: (os) => done(request('_ai.localix/screens/setup', { os, acceptLicenses: true })),
+    mend: (problem) => done(request('_ai.localix/screens/mend', { problem })),
     watch: (heard, again) => {
       const stops = [
         notes.onScreensChanged((note) => heard(devicesSaid(note))),

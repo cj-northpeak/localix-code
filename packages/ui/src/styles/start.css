@@ -40,8 +40,8 @@
 }
 
 /* A tab's page stands under its tab's own line, a phone's under its sheet's head. */
-.lx-begin[data-at='devices'],
-.lx-window[data-phone] .lx-begin[data-at='devices'] {
+.lx-begin:is([data-at='devices'], [data-at='making']),
+.lx-window[data-phone] .lx-begin:is([data-at='devices'], [data-at='making']) {
   padding-top: 0;
 }
 
@@ -214,6 +214,12 @@
 
 .lx-begin-foot > .lx-button-block {
   font-size: var(--lx-first-body);
+}
+
+/* Terms to read in a note under the step: links of the note's own size. */
+.lx-begin-foot .lx-first-hint .lx-link-button {
+  color: inherit;
+  font-size: inherit;
 }
 
 /* The agents: one of them chosen, on the soft ground every chosen row has. Its ground reaches past
@@ -438,6 +444,12 @@
   transition: color var(--lx-duration-section) var(--lx-ease-soft);
 }
 
+/* What will come, read before it is said yes to: a list of the column's width in the text's ink. */
+.lx-begin:not(.lx-begin-moment) .lx-begin-parts {
+  max-width: none;
+}
+
+.lx-begin:not(.lx-begin-moment) .lx-begin-parts > li,
 .lx-begin-parts > li:is([data-at='running'], [data-at='done']) {
   color: var(--lx-fg);
 }

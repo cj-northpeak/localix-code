@@ -111,6 +111,8 @@ const KEPT_TOLD: KeeperTold = {
   installing: null,
   failed: null,
   looking: false,
+  step: null,
+  down: null,
 }
 
 /** The Mac app's keeper of its engine, in the frames of its own computer. */
@@ -118,6 +120,7 @@ export const KEEPER: Keeper = {
   told: () => Promise.resolve(KEPT_TOLD),
   watch: () => none,
   install: () => Promise.resolve(KEPT_TOLD),
+  mend: () => Promise.resolve(false),
   update: () => Promise.resolve({ newest: '0.11.0' }),
   reveal: () => Promise.resolve(),
 }

@@ -121,6 +121,7 @@ impl Platform for Macos {
                 machine::machine_open,
                 machine::machine_send,
                 machine::machine_close,
+                machine::machine_mend,
                 machine::machine_home,
                 keeper::commands::keeper_told,
                 keeper::commands::keeper_update,

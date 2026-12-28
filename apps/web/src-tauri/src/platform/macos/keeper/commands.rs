@@ -15,7 +15,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, State, Wry};
 
 use super::run::within;
-use super::{Keeper, Origin, Told, Updated, warn};
+use super::{Keeper, Origin, Step, Told, Updated, warn};
 
 /// How long the Finder's `open -R` may take.
 const ASKED_MOST: Duration = Duration::from_secs(20);
@@ -42,6 +42,27 @@ pub(crate) struct ToldShown {
     installing: Option<String>,
     failed: Option<String>,
     looking: bool,
+    step: Option<StepShown>,
+    down: Option<String>,
+}
+
+/// What is done now to have localixd run, as the page reads it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "at", rename_all = "camelCase")]
+pub(crate) enum StepShown {
+    Download { received: u64, size: Option<u64> },
+    Check,
+    Start,
+}
+
+impl From<Step> for StepShown {
+    fn from(step: Step) -> Self {
+        match step {
+            Step::Download { received, size } => Self::Download { received, size },
+            Step::Check => Self::Check,
+            Step::Start => Self::Start,
+        }
+    }
 }
 
 /// What an update came to, as the page reads it: one key, its value.
@@ -76,6 +97,8 @@ pub(crate) fn told_shown(told: &Told, home: Option<&Path>) -> ToldShown {
         installing: told.installing.map(|version| version.to_string()),
         failed: told.failed.clone(),
         looking: told.looking,
+        step: told.step.map(StepShown::from),
+        down: told.down.clone(),
     }
 }
 

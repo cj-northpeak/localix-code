@@ -299,45 +299,6 @@
   gap: var(--lx-space-2);
 }
 
-/* The daemon being set up: a title, the step dim under it, a quiet bar without a measure. */
-.lx-setup {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--lx-space-1);
-  width: 100%;
-  max-width: 320px;
-  margin: 0 auto;
-  padding: var(--lx-space-7) var(--lx-gutter);
-  text-align: center;
-}
-
-.lx-setup-title {
-  margin: 0;
-  color: var(--lx-fg);
-  font-size: var(--lx-text-md);
-}
-
-/* What the setup does now changes as it runs: one line cut at its end, so nothing moves. */
-.lx-setup-step {
-  overflow: hidden;
-  max-width: 100%;
-  min-height: 1.4em;
-  margin: 0;
-  color: var(--lx-fg-faint);
-  font-size: var(--lx-text-sm);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-/* The ui's one progress bar under the setup's words, a short line in the middle. */
-.lx-setup > .lx-install-bar {
-  width: calc(var(--lx-space-8) * 5);
-  margin-top: var(--lx-space-3);
-}
-
 /* Why a place that reads the computer has nothing yet (TERM-150, `home/machine-wait.tsx`): its
    title one quiet line, the one thing to do under it in the soft ink, a press where this device
    can act; centred in the place, a hint kept to a reading width. No glyph, frame or motion. */

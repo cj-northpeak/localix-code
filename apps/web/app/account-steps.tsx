@@ -9,7 +9,8 @@
  * (the Mac, over its daemon's socket) is made as soon as the person is signed in (`signedIn`); its
  * joining is let in, as every device's is, by a person typing its code. Signing out brings the
  * ways in back. A host whose window has machines of its own offers Not Now, and its window opens
- * without the account until the person asks for it (`sign-in-later.tsx`, TERM-162).
+ * without the account until the person asks for it (`sign-in-later.tsx`, TERM-162); nor does an account
+ * that cannot be reached hold that window (`standsApart`).
  */
 import { admitsByLog } from '@localix-code/contracts'
 import { AccountGate as GateScreen, WindowSkeleton } from '@localix-code/ui'
@@ -22,7 +23,7 @@ import { keptPlace } from '../src/host/kept-place.ts'
 import type { PageAccount } from '../src/host/page-account.ts'
 import type { Later } from './sign-in-later.tsx'
 import { Awaited, usePutOff, windowNotMade } from './sign-in-later.tsx'
-import { firstFrame, signedIn } from '../src/window/first-frame.ts'
+import { firstFrame, signedIn, standsApart } from '../src/window/first-frame.ts'
 import { GateStep } from '../src/window/gate-step.tsx'
 import { JoinStep } from '../src/window/join-step.tsx'
 
@@ -99,7 +100,10 @@ export function SignInFirst(props: {
   useEffect(() => {
     if (frame === 'ways') setWaysShown(true)
   }, [frame])
-  if (putOffNow.off && props.later)
+  // An account out of reach holds nothing of this computer's own.
+  const apart = useRef(false)
+  apart.current = props.later !== undefined && made === null && standsApart(view, apart.current)
+  if ((putOffNow.off || apart.current) && props.later)
     return <Awaited make={props.later.window} failed={() => <WindowFailed account={account} />} />
   if (frame === 'skeleton') return <WindowSkeleton at={kept} {...sideOf(kept)} />
   if (frame === 'window' && made !== null && 'window' in made)

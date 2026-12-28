@@ -19,6 +19,20 @@
   wherever you are. Open in Localix Code takes a talk into a new chat of your project.
 - Your chats are apart from those another program has with localixd, once localixd knows whose each is (from
   its version 0.21.0) and that program says its name to it. Everything you have now stays in your list.
+- A new Android phone, iPhone or Linux machine brings what it needs by itself. Press New Android Phone and
+  the page says what will come and how much of it; say yes once, and the download, the setup and the first
+  start go on with nothing more to press, each part with its bytes, whether you watch or not. Android needs
+  no Android Studio any more. For an iPhone, Apple gives Xcode only to you, so that step has a button to
+  the App Store and the rest goes on once it is here. Stopped halfway, it goes on from what came.
+- A device that did not start because something it needs is gone offers Set Up in its place, and starts
+  after. One still run by an older version says Needs a Restart in Devices, and its menu has Restart….
+- The Mac app sets up the part your agents run on and keeps it running, with no account: its download,
+  check and start are shown as they go, and why it stopped, with one button that mends it. Before, a first
+  install that failed looked like one that never ended, and an older copy at work was left as it was.
+- Where the newest version of that part is not out yet, the app runs the newest there is. It waited for
+  one it could not download, and did not connect. An older copy the app cannot speak to is replaced, and a
+  damaged one is brought anew.
+- With the account's server out of reach, the Mac app opens your own computer all the same.
 - What you attach stands in your words, where the caret is: a picture, a file, anything picked with @.
   The agent reads the words and the attachments in that same order, so it knows which picture "this
   one" is. A file still on its way holds its place while you type on. The sent message and the queue

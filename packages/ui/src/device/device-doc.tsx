@@ -12,13 +12,30 @@ import { useEffect } from 'react'
 import { Button } from '../controls/button.tsx'
 import { showToast } from '../toast/store.ts'
 import { DeviceChoice } from './device-choice.tsx'
-import { deviceIn, deviceList, raise, useDevices } from './device-list.ts'
+import { deviceIn, deviceList, problemOf, raise, useDevices } from './device-list.ts'
 import { screenOf } from './device-keeper.tsx'
+import { setupOf, useMaking } from './device-making.ts'
+import { MakingPage } from './device-making-page.tsx'
 import type { Attempt } from './device-said.tsx'
 import { DeviceSaid, DeviceWaits, NoDevices, useAttempt } from './device-said.tsx'
 import { DeviceScreen } from './device-screen.tsx'
 import type { DevicesPort } from './devices-port.ts'
 import { useDevicesPort } from './devices-port.ts'
+
+type Offered = Extract<Devices, { kind: 'here' | 'missing' | 'coming' }>
+
+/** Whether there is a choice to offer: of devices, or of the systems one can be made with, for which
+ *  the program that runs them comes on the way. */
+const OFFERS: { readonly [K in Devices['kind']]: K extends Offered['kind'] ? true : false } = {
+  here: true,
+  missing: true,
+  coming: true,
+  old: false,
+  unavailable: false,
+  older: false,
+  failed: false,
+}
+const offers = (devices: Devices): devices is Offered => OFFERS[devices.kind]
 
 /** The computer's devices to choose from, or why there are none. */
 function Choice(props: {
@@ -29,7 +46,7 @@ function Choice(props: {
 }) {
   const { port, devices, choose, older } = props
   const install = useAttempt(port.install)
-  return devices === null || 'devices' in devices ? (
+  return devices === null || offers(devices) ? (
     <DeviceChoice
       {...{ port, devices }}
       choose={(id) => {
@@ -87,15 +104,28 @@ function Ended(props: {
   )
 }
 
-function Stopped({ device, start }: { readonly device: Device; readonly start: Attempt }) {
-  const { why, run } = start
+/** Start; and where it did not start and its system lacks something here, what brings that. */
+function Stopped(props: {
+  readonly port: DevicesPort
+  readonly device: Device
+  readonly start: Attempt
+}) {
+  const { port, device } = props
+  const { why, run } = props.start
+  const devices = useDevices(port)
+  const { all, startAfter, ...ways } = useMaking(port, { made: () => undefined })
+  const making = all.find(({ start, away }) => start === device.id && !away)
+  if (making !== undefined)
+    return <MakingPage {...{ making, devices }} ways={{ all, startAfter, ...ways }} />
+  const setup = setupOf(devices, device.os)
+  const lacks = why !== null && setup !== null && !setup.ready
   return (
     <DeviceSaid
       title={why === null ? `${device.name} is stopped` : `${device.name} did not start`}
-      detail={why}
+      detail={why ?? problemOf(devices, device.id)?.said ?? null}
     >
-      <Button look="ink" onClick={run}>
-        Start
+      <Button look="ink" onClick={lacks ? () => startAfter(setup.os, device.id) : run}>
+        {lacks ? 'Set Up' : 'Start'}
       </Button>
     </DeviceSaid>
   )
@@ -110,7 +140,7 @@ const DEVICE: {
   }) => ReactNode
 } = {
   running: ({ port, device, again }) => <Running {...{ port, device, again }} />,
-  stopped: ({ device, start }) => <Stopped {...{ device, start }} />,
+  stopped: ({ port, device, start }) => <Stopped {...{ port, device, start }} />,
   starting: ({ device }) => <DeviceWaits title={`Starting ${device.name}`} share={null} />,
 }
 

@@ -3,7 +3,7 @@
  * suggestions, inserted parts, the editor, link hits and what the host says are decoded whole; an
  * op is checked for a known name and taken as the host made it. `null` for anything else.
  */
-import type { Attaching, HostMessage, HostTip } from './bridge.ts'
+import type { Attaching, EngineStep, HostMessage, HostTip } from './bridge.ts'
 import { SCREENS } from './bridge.ts'
 import type {
   ActiveEditor,
@@ -99,6 +99,12 @@ const iconTheme: Decoder<FileIconTheme> = fields({
   folderNames: record(string),
 })
 
+const engineStep = tagged<'at', EngineStep>('at', {
+  download: fields({ at: literal('download'), received: number, size: orNull(number) }),
+  check: fields({ at: literal('check') }),
+  start: fields({ at: literal('start') }),
+})
+
 /**
  * The page's parser of what the host posts. The envelope, routes, suggestions, inserted parts,
  * the editor and link hits are decoded whole; an op is checked for a known name and taken as the
@@ -141,5 +147,5 @@ export const decodeHostMessage: Decoder<HostMessage> = tagged<'type', HostMessag
   }),
   picked: fields({ type: literal('picked'), request: number, value: orNull(string) }),
   show: fields({ type: literal('show'), screen: oneOf(SCREENS) }),
-  setup: fields({ type: literal('setup'), step: orNull(string) }),
+  setup: fields({ type: literal('setup'), step: orNull(engineStep) }),
 })

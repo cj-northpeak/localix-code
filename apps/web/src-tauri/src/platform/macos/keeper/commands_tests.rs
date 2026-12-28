@@ -22,6 +22,11 @@ fn what_is_told_reads_as_the_page_takes_it() {
         failed: None,
         installing: Some(Version(0, 8, 1)),
         looking: false,
+        step: Some(Step::Download {
+            received: 5,
+            size: Some(9),
+        }),
+        down: None,
     };
     assert_eq!(
         to_value(told_shown(&told, Some(&home))).unwrap(),
@@ -36,6 +41,8 @@ fn what_is_told_reads_as_the_page_takes_it() {
             "installing": "0.8.1",
             "failed": null,
             "looking": false,
+            "step": { "at": "download", "received": 5, "size": 9 },
+            "down": null,
         })
     );
     // A copy of the person's own, outside the home, with no version: its whole path, not kept.
@@ -48,8 +55,12 @@ fn what_is_told_reads_as_the_page_takes_it() {
         failed: Some("why".into()),
         installing: None,
         looking: true,
+        step: Some(Step::Check),
+        down: Some("no network".into()),
     };
     let said = to_value(told_shown(&own, Some(&home))).unwrap();
+    assert_eq!(said["step"], json!({ "at": "check" }));
+    assert_eq!(said["down"], "no network");
     assert_eq!(said["used"]["shown"], "/opt/bin/localixd");
     assert_eq!(said["used"]["version"], json!(null));
     assert_eq!(said["used"]["kept"], false);

@@ -68,6 +68,7 @@ function platformParts(platform: Platform, here: boolean, app: AppSettings | nul
   const { keeper, onDisk, newWindow } = platform
   return {
     ...(keeper === null ? {} : { keeper }),
+    ...(keeper === null || !here ? {} : { keepsThis: true as const }),
     ...(onDisk === null || !here ? {} : { onDisk }),
     ...(app === null ? {} : { app }),
     ...(newWindow === null ? {} : { newWindow }),

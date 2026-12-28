@@ -2,7 +2,13 @@
  * How the computer's devices are said wherever they are listed (TERM-183): each one's glyph and the
  * line under its name, their order, and the ones that can be made here.
  */
-import type { Device, DeviceState, MadeSystem } from '@localix-code/contracts'
+import type {
+  Device,
+  DeviceFix,
+  DeviceProblem,
+  DeviceState,
+  MadeSystem,
+} from '@localix-code/contracts'
 import type { ReactNode } from 'react'
 
 import { Icon } from '../icons/icon.tsx'
@@ -46,33 +52,49 @@ export const NEW: {
     /** As a sentence has it. */
     readonly one: string
     readonly the: string
-    readonly takes?: string
+    /** Its system, as the page that sets it up is called. */
+    readonly system: string
+    /** The device as a title and its own part have it. */
+    readonly yours: string
   }
 } = {
   ios: {
     name: 'New iPhone',
-    about: 'With Xcode on this computer',
+    about: 'A simulator of Xcode’s',
     one: 'an iPhone',
     the: 'The iPhone',
+    system: 'iPhone',
+    yours: 'Your iPhone',
   },
   android: {
     name: 'New Android Phone',
-    about: 'With Android Studio on this computer',
+    about: 'With Google Play',
     one: 'an Android phone',
     the: 'The Android phone',
+    system: 'Android',
+    yours: 'Your Android Phone',
   },
   linux: {
     name: 'New Linux Machine',
-    about: 'Ubuntu, downloaded for the first one',
+    about: 'Ubuntu with a desktop',
     one: 'a Linux machine',
     the: 'The Linux machine',
-    takes: 'The first one downloads Ubuntu, which takes a few minutes.',
+    system: 'Linux',
+    yours: 'Your Linux Machine',
   },
 }
 
+/** What a row says of a device something is wrong with, by what mends it. */
+const NEEDS: { readonly [F in DeviceFix]: string } = {
+  restart: 'Needs a Restart',
+  setup: 'Needs Setup',
+}
+
 /** What stands under a device's name. */
-export const aboutOf = ({ os, state }: Device): string =>
-  [systemOf(os), STATES[state]].filter((part) => part !== null).join(' · ')
+export const aboutOf = ({ os, state }: Device, problem: DeviceProblem | null = null): string =>
+  [systemOf(os), problem?.fix ? NEEDS[problem.fix] : STATES[state]]
+    .filter((part) => part !== null)
+    .join(' · ')
 
 /** The devices in the order of a list. */
 export const inOrder = (devices: readonly Device[]): readonly Device[] =>

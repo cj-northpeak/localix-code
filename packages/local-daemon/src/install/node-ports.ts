@@ -67,7 +67,7 @@ export async function installedVersion(path: string): Promise<string | null> {
 /** The ports and the work folder they use; `dispose` removes it. */
 export async function nodePorts(
   cancel: AbortSignal,
-  progress: (text: string, share: number) => void,
+  progress: InstallPorts['progress'],
 ): Promise<{ readonly ports: InstallPorts; dispose(): Promise<void> }> {
   if (process.getuid?.() === 0)
     throw new InstallError('the editor runs as root: localixd installs for a person, not root')
@@ -75,7 +75,7 @@ export async function nodePorts(
   const home = homedir()
   const ports: InstallPorts = {
     system: async () => systemName(process.platform, process.arch, await translated()),
-    fetch: (url, maxBytes, onFraction) => download(url, maxBytes, { cancel, onFraction }),
+    fetch: (url, maxBytes, onBytes) => download(url, maxBytes, { cancel, onBytes }),
     verify: async (sums, signature) => {
       await writeFile(join(work, 'signers'), signersLine())
       await writeFile(join(work, 'SHA256SUMS.sig'), signature)

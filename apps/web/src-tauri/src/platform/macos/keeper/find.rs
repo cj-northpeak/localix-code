@@ -83,7 +83,8 @@ pub(crate) fn said(text: &str) -> Option<Version> {
 }
 
 /// The first of `places` that is a file and is not older than `needs`, `version` reading what
-/// one says it is. A copy that says no version is used as it is: the person built it.
+/// one says it is. A copy of the person's that says no version is used as it is: they built it. One the
+/// app keeps and that says none is broken, and counts as missing.
 pub(crate) fn first(
     places: Vec<(PathBuf, Origin)>,
     bins: Option<&Path>,
@@ -98,6 +99,9 @@ pub(crate) fn first(
                 return None;
             }
             let kept = bins.is_some_and(|bins| is_kept(&program, bins));
+            if kept && version.is_none() {
+                return None;
+            }
             let from = if kept { Origin::Kept } else { from };
             Some(Found {
                 program,

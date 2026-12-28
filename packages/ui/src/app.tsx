@@ -14,6 +14,7 @@ import { useHost } from './host.tsx'
 import { faceOf } from './home/connection-face.ts'
 import { ConnectionScreen } from './home/connection-screen.tsx'
 import { useReached } from './home/use-reached.ts'
+import { useEngineDown } from './first-run/engine-step.tsx'
 import { DraftScreen } from './home/draft-screen.tsx'
 import { HistoryProvider } from './home/history.tsx'
 import { AccessAsks } from './home/access-ask.tsx'
@@ -53,8 +54,7 @@ function Screen({ state, route }: { readonly state: ViewState; readonly route: R
   const face = faceOf(state.connection.phase, reached, state.connection.problem?.passing === true)
   // Once localixd first answers, a product not yet welcomed shows its welcome over the route.
   if (welcome.show && here !== undefined) return <Welcome here={here} done={welcome.done} />
-  if (face === 'connection')
-    return <ConnectionScreen connection={state.connection} post={host.post} />
+  if (face === 'connection') return <NoLink connection={state.connection} post={host.post} />
   const View = ROUTES[route.kind] as FC<{ readonly state: ViewState; readonly route: Route }>
   return (
     <>
@@ -64,13 +64,18 @@ function Screen({ state, route }: { readonly state: ViewState; readonly route: R
   )
 }
 
+/** The connection's page, or, where the host keeps this computer's localixd, the page that mends it. */
+function NoLink(props: ComponentProps<typeof ConnectionScreen>) {
+  return useEngineDown(props.connection) ?? <ConnectionScreen {...props} />
+}
+
 /** The connection's page over the kept screen; what it covers is put away (`history.css`). */
 function Down(props: ComponentProps<typeof ConnectionScreen>) {
   const box = useRef<HTMLDivElement>(null)
   useMarkAncestors(box, { selector: '.lx-app', attribute: 'data-covered' })
   return (
     <div ref={box} className="lx-down">
-      <ConnectionScreen {...props} />
+      <NoLink {...props} />
     </div>
   )
 }

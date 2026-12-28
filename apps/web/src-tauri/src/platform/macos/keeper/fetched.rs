@@ -7,16 +7,18 @@
 //! only where it already points into that folder. Last, as install.sh ends, the program is run
 //! with `browsers`, so the Chromium browsers may start it for Localix Code for Chrome.
 
+use std::cell::Cell;
 use std::fs::Permissions;
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
+use super::fetch::Reach;
 use super::find;
 use super::run::{token, within, within_from, within_into};
 use super::version::{Version, checksum, sha256};
-use super::{fetch, warn};
+use super::{Step, fetch, warn};
 
 /// The namespace the release's signature is made in, as install.sh names it.
 pub(crate) const NAMESPACE: &str = "localixd-release";
@@ -69,11 +71,13 @@ pub(crate) fn latest(releases: &str, work: &Path) -> Result<Version, String> {
 }
 
 /// localixd `version` fetched from `source`, checked and put in `bins` as
-/// `localixd-<version>`, worked on in a folder of its own there that is removed after.
+/// `localixd-<version>`, worked on in a folder of its own there that is removed after; `told` hears
+/// each step.
 pub(crate) fn install(
     source: &Source<'_>,
     version: Version,
     bins: &Path,
+    told: &dyn Fn(Step),
 ) -> Result<PathBuf, String> {
     let into = bins.join(format!("localixd-{version}"));
     // Only a file is a copy: anything else there (a folder left by hand) is the person's to remove.
@@ -85,7 +89,7 @@ pub(crate) fn install(
     }
     let work = bins.join(format!(".install-{}", token()));
     std::fs::create_dir_all(&work).map_err(|why| format!("{}: {why}", work.display()))?;
-    let placed = fetched(source, version, &work).and_then(|program| {
+    let placed = fetched(source, version, &work, told).and_then(|program| {
         std::fs::rename(&program, &into).map_err(|why| format!("{}: {why}", into.display()))?;
         Ok(into)
     });
@@ -95,7 +99,12 @@ pub(crate) fn install(
 
 /// The executable of `version`, fetched into `work`, held to the signed checksums, unpacked and
 /// run once: where it is in `work`.
-fn fetched(source: &Source<'_>, version: Version, work: &Path) -> Result<PathBuf, String> {
+fn fetched(
+    source: &Source<'_>,
+    version: Version,
+    work: &Path,
+    told: &dyn Fn(Step),
+) -> Result<PathBuf, String> {
     let base = format!("{}/{version}", source.releases);
     let (sums, sig) = (work.join("SHA256SUMS"), work.join("SHA256SUMS.sig"));
     fetch::file(&format!("{base}/SHA256SUMS"), &sums, SUMS_MOST)?;
@@ -106,7 +115,18 @@ fn fetched(source: &Source<'_>, version: Version, work: &Path) -> Result<PathBuf
     let want = checksum(&listed, &name)
         .ok_or_else(|| format!("localixd {version} has no build for {}", source.system))?;
     let packed = work.join(&name);
-    fetch::file(&format!("{base}/{name}"), &packed, ARCHIVE_MOST)?;
+    let from = format!("{base}/{name}");
+    let size = fetch::size(&from, SUMS_MOST);
+    let came = |received| told(Step::Download { received, size });
+    came(0);
+    fetch::file_told(
+        &from,
+        &packed,
+        ARCHIVE_MOST,
+        Reach::default(),
+        &by_steps(&came),
+    )?;
+    told(Step::Check);
     if sha256(&packed)? != want {
         return Err(format!("{name} is not the file that was signed"));
     }
@@ -123,6 +143,20 @@ fn fetched(source: &Source<'_>, version: Version, work: &Path) -> Result<PathBuf
         return Err(format!("localixd {version} does not run here"));
     }
     Ok(program)
+}
+
+/// How much more of a download is worth telling: a page draws no finer.
+const TELLS_EACH: u64 = 256 * 1024;
+
+/// `told` called once for each [`TELLS_EACH`] bytes that came, not at each look.
+fn by_steps(told: &dyn Fn(u64)) -> impl Fn(u64) {
+    let last = Cell::new(0);
+    move |received| {
+        if received >= last.get() + TELLS_EACH {
+            last.set(received);
+            told(received);
+        }
+    }
 }
 
 /// Whether `sig` is the release key's signature of `sums`.
