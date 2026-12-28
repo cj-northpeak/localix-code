@@ -5,8 +5,20 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-28
+
+### Added
+
+- A new Android phone, iPhone or Linux machine brings what it needs by itself, once you say yes: what
+  will come and how much of it is said, and each part shows its bytes. Android needs no Android Studio.
+- A device whose parts are gone offers Set Up in its place, and one run by an older version a restart.
+
 ### Changed
 
+- New Session, Session History and Settings are in the panel itself. The editor hid them where the
+  side bar was narrow or shared with another extension. The rest is in the title's … menu.
+- What you attach stands in your words, where the caret is, and the agent reads both in that order.
+- Your chats are apart from those another program has with localixd, once that program says its name.
 - While an agent works, the light over the words and the turning rings move twenty and twelve times
   a second. They moved at the screen's full rate, and the editor drew its window anew for each move.
 

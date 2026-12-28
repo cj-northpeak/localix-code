@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.22.0
 
 - Localix Wing: your agent, in any Mac app. It comes inside Localix Code and is an app of its own, with
   its own icon in the Dock, a window whose corner is a feather. Press Open Wing at the foot of the sidebar; the first time it asks for what
