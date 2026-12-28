@@ -4,6 +4,9 @@
 //! their primes); nothing outside a test trusts them.
 
 mod keys;
+mod proof;
+
+pub use proof::ProofKey;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;

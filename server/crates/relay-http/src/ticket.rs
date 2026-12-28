@@ -4,7 +4,7 @@
 //! the account's log does not hold, and that does not admit by the account, is `403`, and so is a request with no origin; a device's token
 //! is `401`. A ticket is never logged.
 
-use crate::bearer::admit_either;
+use crate::bearer::{Showing, admit_either};
 use crate::log::json;
 use crate::relay::Relay;
 use crate::upgrade::status;
@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 /// `POST /v1/ticket`.
 pub(crate) async fn issue(relay: Arc<Relay>, req: Request<Body>) -> Response<Body> {
-    let (admitted, page) = match admit_either(&relay, "ticket", req.headers()).await {
+    let (admitted, page) = match admit_either(&relay, "ticket", Showing::of(&req)).await {
         Ok(admitted) => admitted,
         Err(turned) => return turned.answer(),
     };

@@ -1,6 +1,5 @@
-//! What the relay keeps for pages (docs/RELAY.md, "Pages"): the origins it serves, each for one
-//! pages' client, and the
-//! tickets a page opens its sockets with, behind one lock, judged at the relay's own clock. A
+//! What the relay keeps for pages (docs/RELAY.md, "Pages"): the origins it serves, each for the
+//! pages' clients it is listed under, and the tickets a page opens its sockets with, behind one lock, judged at the relay's own clock. A
 //! ticket is 32 fresh random bytes; the relay keeps only their SHA-256, with the bearer as it
 //! was admitted, what it opens and the origin that asked.
 

@@ -195,6 +195,7 @@ fn pages_name_their_own_client_and_the_origins_served() {
         "client = \"localix-web\"\norigins = [\"http://example.com\"]",
         "client = \"localix-web\"\norigins = [\"tauri://example.com\"]",
         "client = \"\"\norigins = [\"https://code.localix.ai\"]",
+        "client = \"code-app\"\norigins = [\"tauri://localhost\", \"tauri://localhost\"]",
     ] {
         assert!(page(bad).unwrap_err().starts_with("relay.pages"), "{bad}");
     }
@@ -207,8 +208,9 @@ fn pages_name_their_own_client_and_the_origins_served() {
     assert!(two("client = \"localix-web\"\norigins = [\"https://tauri.localhost\"]").is_ok());
     let twice = two("client = \"code-web\"\norigins = [\"https://tauri.localhost\"]");
     assert!(twice.unwrap_err().starts_with("relay.pages"));
+    // The app's page signs in as one client now and as another before: both from its one origin.
     let shared = two("client = \"localix-web\"\norigins = [\"https://code.localix.ai\"]");
-    assert!(shared.unwrap_err().starts_with("relay.pages"));
+    assert!(shared.is_ok());
 }
 
 #[test]

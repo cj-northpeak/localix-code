@@ -49,7 +49,7 @@ fn preflight_answer() -> Response<Body> {
     );
     h.insert(
         header::ACCESS_CONTROL_ALLOW_HEADERS,
-        HeaderValue::from_static("authorization, content-type"),
+        HeaderValue::from_static("authorization, content-type, dpop"),
     );
     h.insert(
         header::ACCESS_CONTROL_MAX_AGE,
@@ -61,10 +61,11 @@ fn preflight_answer() -> Response<Body> {
 /// The served origin named in the answer, which differs by origin.
 fn name(headers: &mut HeaderMap, origin: HeaderValue) {
     headers.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin);
-    // A page reads the computers' revision (docs/RELAY.md, "Computers").
+    // A page reads the computers' revision (docs/RELAY.md, "Computers") and the relay's time, by
+    // which one whose clock is wrong dates its next proof ("A bound token").
     headers.insert(
         header::ACCESS_CONTROL_EXPOSE_HEADERS,
-        HeaderValue::from_static("revision"),
+        HeaderValue::from_static("revision, date"),
     );
     headers.append(header::VARY, HeaderValue::from_static("origin"));
 }

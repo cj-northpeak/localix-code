@@ -126,6 +126,11 @@ fn claims(c: &Map<String, Value>) -> Option<TokenClaims> {
             .collect(),
         Value::Null | Value::Bool(_) | Value::Number(_) | Value::Object(_) => return None,
     };
+    // A `cnf` that cannot be read makes the token unreadable, never one bound to nothing.
+    let jkt = match c.get("cnf") {
+        None => None,
+        Some(cnf) => Some(String::from(cnf.get("jkt")?.as_str()?)),
+    };
     Some(TokenClaims {
         iss: text("iss")?,
         aud,
@@ -133,6 +138,7 @@ fn claims(c: &Map<String, Value>) -> Option<TokenClaims> {
         sub: text("sub")?,
         exp: c.get("exp").and_then(Value::as_u64)?,
         gid: c.get("gid").and_then(Value::as_str).map(str::to_owned),
+        jkt,
     })
 }
 

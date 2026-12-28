@@ -116,3 +116,27 @@ fn an_id_token_is_not_an_access_token() {
     );
     assert_eq!(AccessTokenReader.read(&id, &issuer.keys()), TokenRead::Bad);
 }
+
+#[test]
+fn a_tokens_binding_is_read_and_one_that_cannot_be_is_never_taken_for_none() {
+    let issuer = TestIssuer::new(0);
+    let with = |cnf: serde_json::Value| {
+        let mut claims = serde_json::json!({
+            "iss": "i", "aud": "a", "sub": "s", "client_id": "code-app", "iat": 1, "exp": 2,
+        });
+        claims["cnf"] = cnf;
+        AccessTokenReader.read(&issuer.sign("at+jwt", &claims), &issuer.keys())
+    };
+    let TokenRead::Claims(bound) = with(serde_json::json!({"jkt": "k"})) else {
+        panic!("a bound token is a token");
+    };
+    assert_eq!(bound.jkt.as_deref(), Some("k"));
+    for odd in [
+        serde_json::json!(null),
+        serde_json::json!({}),
+        serde_json::json!({"jkt": 1}),
+        serde_json::json!("k"),
+    ] {
+        assert_eq!(with(odd.clone()), TokenRead::Bad, "{odd}");
+    }
+}

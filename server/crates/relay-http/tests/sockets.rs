@@ -7,6 +7,7 @@
 mod sockets {
     mod admission;
     mod book;
+    mod bound;
     mod doubt;
     mod enroll;
     mod frames;

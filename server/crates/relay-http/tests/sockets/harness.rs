@@ -11,7 +11,9 @@ use ed25519_dalek::{Signer as _, SigningKey};
 use futures_util::SinkExt as _;
 use relay_application::Clock as _;
 use relay_application::{Gate, GateConfig, GatePorts, Pages, TrustLog, TrustStore};
-use relay_crypto::{AccessTokenReader, Ed25519Sha256, MonotonicTicks, OsEntropy, SystemClock};
+use relay_crypto::{
+    AccessTokenReader, Ed25519Sha256, Es256Proofs, MonotonicTicks, OsEntropy, SystemClock,
+};
 use relay_domain::{
     Address, Crypto as _, DeviceId, EnrollRules, Limits, Policy, Rate, Span, Timing, proof_message,
 };
@@ -36,6 +38,8 @@ pub(crate) const PATH: &str = "/relay";
 /// The origins of the pages the relay serves.
 pub(crate) const PAGE: &str = "https://page.example";
 pub(crate) const OTHER_PAGE: &str = "https://other.page.example";
+/// The origin of an app\'s own window.
+pub(crate) const APP: &str = "tauri://localhost";
 
 /// A client's socket.
 pub(crate) type Client = WebSocketStream<TcpStream>;
@@ -87,7 +91,7 @@ pub(crate) struct Lab {
     pub(crate) port: u16,
     pub(crate) origin: String,
     pub(crate) books: Mutex<BTreeMap<String, Book>>,
-    issuer: TestIssuer,
+    pub(crate) issuer: TestIssuer,
 }
 
 impl Lab {
@@ -118,7 +122,7 @@ impl Lab {
             issuer: ISSUER.into(),
             address: Address::parse(&origin).unwrap(),
             clients: vec![ClientId::new("localixd")],
-            pages: vec![ClientId::new("code-web")],
+            pages: vec![ClientId::new("code-web"), ClientId::new("code-app")],
         };
         let ticks = Arc::new(MonotonicTicks::new());
         let ports = GatePorts {
@@ -127,6 +131,7 @@ impl Lab {
             entropy: Arc::new(OsEntropy),
             crypto: Arc::new(Ed25519Sha256),
             reader: Arc::new(AccessTokenReader),
+            proofs: Arc::new(Es256Proofs),
             issuer: Arc::new(Published(keys)),
         };
         let gate = Gate::new(
@@ -141,6 +146,7 @@ impl Lab {
             vec![
                 ("code-web".into(), PAGE.into()),
                 ("code-web".into(), OTHER_PAGE.into()),
+                ("code-app".into(), APP.into()),
             ],
             Arc::clone(&ticks) as _,
             Arc::new(OsEntropy),

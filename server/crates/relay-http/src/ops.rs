@@ -11,7 +11,7 @@ use crate::trust;
 use crate::upgrade::status;
 use axum::body::Body;
 use axum::http::{Response, StatusCode};
-use relay_application::{Admitted, NoTicket, StoreDown};
+use relay_application::{Admitted, NoTicket, Shown, StoreDown};
 use relay_domain::{Admission as Admits, Close, DeviceId, Purpose, Span, Sub};
 use relay_wire::{log_page_json, machines_json};
 
@@ -51,7 +51,7 @@ impl Relay {
     /// # Errors
     /// `Status(401)` when refused or not a page's, `Unavailable` when the keys cannot be had.
     pub async fn admit_page_token(&self, token: &str) -> Result<Admitted, Refused> {
-        match self.gate.admit_either(token).await {
+        match self.gate.admit_either(&Shown::bearer(token)).await {
             Ok((admitted, true)) => Ok(admitted),
             Ok((_device, false)) => Err(Refused::Status(401)),
             Err(relay_domain::Refusal::KeysUnavailable) => Err(Refused::Unavailable),

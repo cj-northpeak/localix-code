@@ -1,7 +1,8 @@
 //! Compact JWS verification with RS256 (RFC 7515, RFC 7518 3.3) shared by the relay and the
 //! session adapters. Every verification names a [`TokenKind`] so an access token (`at+jwt`) is
 //! never accepted as an ID or logout token and an ID or logout token is never accepted as an
-//! access token. Key pointers (`jku`, `jwk`, `x5u`, `x5c`, `crit`) are always refused.
+//! access token. Key pointers (`jku`, `jwk`, `x5u`, `x5c`, `crit`) are always refused, but for
+//! the `jwk` of a proof of possession, which is that key's own word ([`Parsed::proof_key`]).
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -50,6 +51,33 @@ impl Parsed {
         (alg == Some("RS256") && !pointer && typ_ok)
             .then(|| self.header.get("kid").and_then(Value::as_str))
             .flatten()
+    }
+
+    /// The public key a proof of possession names in its own header (RFC 9449 4.2): `typ`
+    /// `dpop+jwt`, `alg` `ES256`, and no other source of a key. The one kind of JWS here whose key
+    /// comes with it: it proves that key and nothing else.
+    #[must_use]
+    pub fn proof_key(&self) -> Option<&Map<String, Value>> {
+        let is =
+            |name: &str, value: &str| self.header.get(name).and_then(Value::as_str) == Some(value);
+        let elsewhere = KEY_POINTERS
+            .iter()
+            .any(|k| *k != "jwk" && self.header.contains_key(*k));
+        (is("typ", "dpop+jwt") && is("alg", "ES256") && !elsewhere)
+            .then(|| self.header.get("jwk").and_then(Value::as_object))
+            .flatten()
+    }
+
+    /// The bytes the signature is over.
+    #[must_use]
+    pub fn signed(&self) -> &[u8] {
+        self.input.as_bytes()
+    }
+
+    /// The signature.
+    #[must_use]
+    pub fn signature(&self) -> &[u8] {
+        &self.signature
     }
 
     fn typ_matches(&self, kind: TokenKind) -> bool {

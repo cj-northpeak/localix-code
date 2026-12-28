@@ -1,13 +1,15 @@
 //! Admission (docs/RELAY.md, "Admission"): the bearer token read against the issuer's keys kept
 //! in memory (`keys.rs`), its claims judged by the domain's policy, then the device's proof: a
 //! challenge of fresh random bytes and its answer checked over the exact message the device signed.
+//! A page has no such proof on a request, so its token, when it is bound to a key, is taken only
+//! with that key's proof of the request (docs/RELAY.md, "A bound token").
 
 use crate::Clock;
 use crate::keys::{HeldKeys, KEYS_KEPT};
-use crate::ports::{Entropy, IssuerKeys, Ticks, TokenRead, TokenReader};
-use relay_domain::Sub;
+use crate::ports::{Entropy, IssuerKeys, ProofReader, Ticks, TokenRead, TokenReader};
+use crate::possession::Taken;
 use relay_domain::{
-    Challenge, Challenged, Close, Crypto, Policy, Proven, Refusal, Span, TokenClaims,
+    Challenge, Challenged, Close, Crypto, Policy, ProofFor, Proven, Refusal, Span, Sub, TokenClaims,
 };
 use std::sync::Arc;
 
@@ -38,6 +40,36 @@ pub struct Admitted {
     pub grant: Option<String>,
 }
 
+/// The access token a request shows, and the proof of its key when it came as `DPoP`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Shown {
+    /// The token.
+    pub token: String,
+    /// The proof, when the request presents the token as a bound one.
+    pub proof: Option<Proof>,
+}
+
+impl Shown {
+    /// `token` shown alone, as `Bearer`.
+    pub fn bearer(token: impl Into<String>) -> Self {
+        Self {
+            token: token.into(),
+            proof: None,
+        }
+    }
+}
+
+/// A request's proof of its token's key.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Proof {
+    /// The `DPoP` header's value; empty when there was none, or several.
+    pub text: String,
+    /// The request's method.
+    pub method: String,
+    /// The endpoint, as a path under the relay's address, with no query.
+    pub path: String,
+}
+
 /// Admits connections.
 pub struct Gate {
     config: GateConfig,
@@ -46,6 +78,8 @@ pub struct Gate {
     entropy: Arc<dyn Entropy>,
     crypto: Arc<dyn Crypto>,
     reader: Arc<dyn TokenReader>,
+    proofs: Arc<dyn ProofReader>,
+    taken: Taken,
     keys: HeldKeys,
 }
 
@@ -61,6 +95,8 @@ pub struct GatePorts {
     pub crypto: Arc<dyn Crypto>,
     /// Access tokens.
     pub reader: Arc<dyn TokenReader>,
+    /// Proofs of a bound token's key.
+    pub proofs: Arc<dyn ProofReader>,
     /// The issuer's keys.
     pub issuer: Arc<dyn IssuerKeys>,
 }
@@ -83,6 +119,8 @@ impl Gate {
             entropy: ports.entropy,
             crypto: ports.crypto,
             reader: ports.reader,
+            proofs: ports.proofs,
+            taken: Taken::default(),
             keys,
         }
     }
@@ -102,29 +140,49 @@ impl Gate {
         Ok(self.admitted(token, account, claims))
     }
 
-    /// The account a page's `token` (the pages' client, docs/RELAY.md "Pages") speaks for.
-    ///
-    /// # Errors
-    /// Why it is refused; a device's token is `OtherClient`.
-    pub async fn admit_page(&self, token: &str) -> Result<Admitted, Refusal> {
-        let claims = self.claims(token).await?;
-        let account = self.config.policy.admit_page(&claims, self.clock.now())?;
-        Ok(self.admitted(token, account, claims))
-    }
-
-    /// The account a device's or page's (`true`) `token` speaks for, verifying the signature once.
+    /// The account the token `shown` speaks for, a device's or a page's (`true`), its signature
+    /// verified once. A page's bound token needs its key's proof; a device's does not, since a
+    /// device proves its own key on the socket.
     ///
     /// # Errors
     /// Why it is refused; `KeysUnavailable` while no key could be fetched yet.
-    pub async fn admit_either(&self, token: &str) -> Result<(Admitted, bool), Refusal> {
-        let claims = self.claims(token).await?;
+    pub async fn admit_either(&self, shown: &Shown) -> Result<(Admitted, bool), Refusal> {
+        let claims = self.claims(&shown.token).await?;
         let now = self.clock.now();
         let (account, page) = match self.config.policy.admit(&claims, now) {
             Ok(account) => (account, false),
             Err(Refusal::OtherClient) => (self.config.policy.admit_page(&claims, now)?, true),
             Err(refusal) => return Err(refusal),
         };
-        Ok((self.admitted(token, account, claims), page))
+        let jkt = claims.jkt.clone();
+        let admitted = self.admitted(&shown.token, account, claims);
+        let proven = match (jkt, &shown.proof) {
+            (Some(jkt), Some(proof)) => self.possessed(&jkt, proof, &admitted.token_digest),
+            (Some(_), None) => !page,
+            (None, proof) => proof.is_none(),
+        };
+        if proven {
+            Ok((admitted, page))
+        } else {
+            Err(Refusal::BadProof)
+        }
+    }
+
+    /// Whether `proof` is by the key `jkt`, of its own request with the token of `digest`, and
+    /// taken for the first time.
+    fn possessed(&self, jkt: &str, proof: &Proof, digest: &[u8; 32]) -> bool {
+        let now = self.clock.now();
+        let address = format!("{}{}", self.config.policy.address.as_str(), proof.path);
+        let request = ProofFor {
+            jkt,
+            method: &proof.method,
+            address: &address,
+            token: &self.proofs.named(digest),
+        };
+        self.proofs
+            .read(&proof.text)
+            .filter(|read| read.is_of(&request, now))
+            .is_some_and(|read| self.taken.first(&read, self.crypto.as_ref(), now))
     }
 
     fn admitted(&self, token: &str, account: Sub, claims: TokenClaims) -> Admitted {
@@ -238,4 +296,4 @@ impl Gate {
 
 #[cfg(test)]
 #[path = "gate_tests.rs"]
-mod tests;
+pub(crate) mod tests;

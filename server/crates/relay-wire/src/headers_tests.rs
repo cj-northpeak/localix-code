@@ -1,6 +1,6 @@
-//! Unit tests of the headers: the subprotocol among others, the bearer scheme without case.
+//! Unit tests of the headers: the subprotocol among others, a token by its scheme, read without case.
 
-use super::{bearer, offers_subprotocol};
+use super::{Credential, bearer, credential, offers_subprotocol};
 
 #[test]
 fn the_subprotocol_is_found_in_any_list_and_only_exactly() {
@@ -21,4 +21,14 @@ fn a_bearer_token_is_one_word_after_the_scheme() {
     assert_eq!(bearer("Bearer "), None);
     assert_eq!(bearer("Bearer a b"), None);
     assert_eq!(bearer("Bearer"), None);
+}
+
+#[test]
+fn a_bound_token_is_told_from_a_bearer_by_its_scheme() {
+    assert_eq!(credential("DPoP t"), Some(Credential::Dpop("t")));
+    assert_eq!(credential("dpop t"), Some(Credential::Dpop("t")));
+    assert_eq!(credential("Bearer t"), Some(Credential::Bearer("t")));
+    assert_eq!(credential("DPoP "), None);
+    assert_eq!(credential("Basic t"), None);
+    assert_eq!(bearer("DPoP t"), None);
 }

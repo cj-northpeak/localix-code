@@ -5,7 +5,7 @@
 //! is the domain's own port, `relay_domain::Crypto`.
 
 use relay_domain::{
-    Bounds, Computer, DeviceId, Enrollment, Moment, Rid, Sub, Timestamp, TokenClaims,
+    Bounds, Computer, DeviceId, Enrollment, Moment, Rid, Sub, Timestamp, TokenClaims, TokenProof,
 };
 use std::future::Future;
 use std::pin::Pin;
@@ -68,6 +68,16 @@ pub enum TokenRead {
 pub trait TokenReader: Send + Sync {
     /// `token` read against `keys`.
     fn read(&self, token: &str, keys: &[IssuerKey]) -> TokenRead;
+}
+
+/// Reads a proof of possession.
+pub trait ProofReader: Send + Sync {
+    /// `proof`, a `DPoP` header's value, when the key it names signed it; `None` for anything
+    /// else.
+    fn read(&self, proof: &str) -> Option<TokenProof>;
+
+    /// `digest` as a proof's `ath` writes it: base64url with no padding.
+    fn named(&self, digest: &[u8; 32]) -> String;
 }
 
 /// What takes the issuer's keys once they are fetched, or none when they could not be.

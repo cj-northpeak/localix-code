@@ -6,13 +6,15 @@
 // service's cases (lib/oidc.mjs) add the endpoints of a whole OpenID provider to the same key.
 import { createServer } from 'node:http'
 import { createServer as netServer } from 'node:net'
-import { generateKeyPairSync, randomBytes, sign } from 'node:crypto'
+import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto'
 
 // The client ids the relay takes: the daemon's, and the pages'.
 export const DAEMON = 'localixd'
 export const WEB = 'code-web'
-// The installed app's client, which signs in itself and presents its own token.
-export const APP = 'localix-web'
+// The installed app's client, which signs in itself and presents its own token, bound to its key.
+export const APP = 'code-app'
+// The client an older release of the app signed in as: the same page, a token bound to nothing.
+export const OLD_APP = 'localix-web'
 
 const b64url = (bytes) => Buffer.from(bytes).toString('base64url')
 const part = (value) => b64url(JSON.stringify(value))
@@ -31,6 +33,22 @@ export function freePort() {
 
 // A person of the issuer: its `sub`, opaque and fresh.
 export const person = () => ({ sub: `person-${randomBytes(6).toString('hex')}` })
+
+// A key an access token is bound to (RFC 9449), P-256: `jkt`, its thumbprint (RFC 7638), and
+// `proof(token, method, address, change)`, the `DPoP` header of one request, its claims changed by
+// `change` when given.
+export function tokenKey() {
+  const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+  const { crv, kty, x, y } = publicKey.export({ format: 'jwk' })
+  const jwk = { crv, kty, x, y }
+  const sha256 = (text) => createHash('sha256').update(text).digest('base64url')
+  const proof = (token, method, address, change = {}) => {
+    const claims = { jti: b64url(randomBytes(12)), htm: method, htu: address, iat: Math.floor(Date.now() / 1000), ath: sha256(token), ...change }
+    const input = `${part({ typ: 'dpop+jwt', alg: 'ES256', jwk })}.${part(claims)}`
+    return `${input}.${b64url(sign('sha256', Buffer.from(input), { key: privateKey, dsaEncoding: 'ieee-p1363' }))}`
+  }
+  return { jkt: sha256(JSON.stringify(jwk)), proof }
+}
 
 // The body of a request, read whole.
 const bodyOf = (req) =>

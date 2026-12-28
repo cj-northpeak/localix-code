@@ -47,7 +47,8 @@ pub(crate) struct RelayConfig {
     pub(crate) client_ip_header: Option<String>,
 }
 
-/// `[[relay.pages]]`: a page client and its served origins.
+/// `[[relay.pages]]`: a page client and its served origins. Two clients may share an origin: a
+/// token is judged by its client and its origin together.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct PagesConfig {
@@ -146,6 +147,7 @@ impl PagesConfig {
             && !clients.contains(&self.client)
             && !self.origins.is_empty()
             && self.origins.iter().all(origin_ok)
+            && distinct(self.origins.iter().map(String::as_str))
     }
 }
 
@@ -193,12 +195,7 @@ impl Config {
     fn check_relay(&self) -> Result<(), &'static str> {
         let r = &self.relay;
         let pages_ok = r.pages.iter().all(|p| p.holds(&r.clients))
-            && distinct(r.pages.iter().map(|p| p.client.as_str()))
-            && distinct(
-                r.pages
-                    .iter()
-                    .flat_map(|p| p.origins.iter().map(String::as_str)),
-            );
+            && distinct(r.pages.iter().map(|p| p.client.as_str()));
         if !valid_issuer(&self.issuer) || self.issuer.ends_with('/') {
             return Err("issuer: https://host[:port][/path] (or http loopback), no trailing slash");
         }
@@ -209,7 +206,9 @@ impl Config {
             return Err("relay.clients: at least one client id");
         }
         if !pages_ok {
-            return Err("relay.pages: unique clients/origins, not in relay.clients");
+            return Err(
+                "relay.pages: each client once, its origins once each, none of relay.clients",
+            );
         }
         Ok(())
     }

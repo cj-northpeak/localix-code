@@ -152,7 +152,7 @@ async fn a_page_of_the_log_reaches_a_machine_through_a_ticket() {
 }
 
 /// The machine's end of the stream its link was just asked to open.
-async fn dialled(
+pub(crate) async fn dialled(
     lab: &Lab,
     link: &mut super::harness::Client,
     machine: &Device,

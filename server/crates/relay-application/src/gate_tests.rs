@@ -1,11 +1,13 @@
 //! Unit tests of admission with fake ports: keys fetched on first use and on an unknown `kid` at
 //! most once per gap, every refusal of the policy, and the proof checked over the exact message.
 
-use super::{Gate, GateConfig, GatePorts};
+use super::{Gate, GateConfig, GatePorts, Shown};
 use crate::Clock;
-use crate::ports::{Entropy, IssuerKey, IssuerKeys, KeysTaken, Ticks, TokenRead, TokenReader};
+use crate::ports::{
+    Entropy, IssuerKey, IssuerKeys, KeysTaken, ProofReader, Ticks, TokenRead, TokenReader,
+};
 use relay_domain::{
-    Address, Close, Crypto, Moment, Policy, Refusal, Span, TokenClaims, proof_message,
+    Address, Close, Crypto, Moment, Policy, Refusal, Span, TokenClaims, TokenProof, proof_message,
 };
 use relay_domain::{ClientId, Timestamp};
 use std::future::Future;
@@ -15,14 +17,14 @@ use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 
 /// Runs a future the fakes make ready at once.
-fn now_of<F: Future>(future: F) -> F::Output {
+pub(crate) fn now_of<F: Future>(future: F) -> F::Output {
     match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
         Poll::Ready(out) => out,
         Poll::Pending => panic!("the fakes answer at once"),
     }
 }
 
-struct Fakes {
+pub(crate) struct Fakes {
     millis: AtomicU64,
     /// The `kid`s the issuer publishes; `None` while it cannot be reached.
     published: Mutex<Option<Vec<&'static str>>>,
@@ -73,7 +75,29 @@ impl IssuerKeys for Fakes {
     }
 }
 
-/// Reads `<kid>|<iss>|<aud>|<client>|<exp>[|<sub>]`, signed when the kid is among the keys.
+/// Reads `<jkt>|<jti>|<method>|<address>|<iat>|<ath>`.
+impl ProofReader for Fakes {
+    fn read(&self, proof: &str) -> Option<TokenProof> {
+        let parts: Vec<&str> = proof.split('|').collect();
+        let [jkt, jti, htm, htu, iat, ath] = parts.as_slice() else {
+            return None;
+        };
+        Some(TokenProof {
+            jkt: (*jkt).into(),
+            jti: (*jti).into(),
+            htm: (*htm).into(),
+            htu: (*htu).into(),
+            iat: iat.parse().ok()?,
+            ath: (*ath).into(),
+        })
+    }
+    fn named(&self, digest: &[u8; 32]) -> String {
+        digest[0].to_string()
+    }
+}
+
+/// Reads `<kid>|<iss>|<aud>|<client>|<exp>[|<sub>]`, signed when the kid is among the keys; the
+/// client `code-app`'s and `localixd-bound`'s are bound to the key `k`.
 impl TokenReader for Fakes {
     fn read(&self, token: &str, keys: &[IssuerKey]) -> TokenRead {
         let parts: Vec<&str> = token.split('|').collect();
@@ -92,13 +116,14 @@ impl TokenReader for Fakes {
             sub: sub.into(),
             exp: exp.parse().unwrap_or(0),
             gid: None,
+            jkt: matches!(*client, "code-app" | "localixd-bound").then(|| "k".into()),
         })
     }
 }
 
-const ORIGIN: &str = "https://relay.example";
+pub(crate) const ORIGIN: &str = "https://relay.example";
 
-fn gate(kids: Option<Vec<&'static str>>) -> (Gate, Arc<Fakes>) {
+pub(crate) fn gate(kids: Option<Vec<&'static str>>) -> (Gate, Arc<Fakes>) {
     let fakes = Arc::new(Fakes {
         millis: AtomicU64::new(0),
         published: Mutex::new(kids),
@@ -107,8 +132,8 @@ fn gate(kids: Option<Vec<&'static str>>) -> (Gate, Arc<Fakes>) {
     let policy = Policy {
         issuer: "https://account".into(),
         address: Address::parse(ORIGIN).unwrap(),
-        clients: vec![ClientId::new("localixd")],
-        pages: vec![ClientId::new("localix-web")],
+        clients: vec![ClientId::new("localixd"), ClientId::new("localixd-bound")],
+        pages: vec![ClientId::new("localix-web"), ClientId::new("code-app")],
     };
     let config = GateConfig {
         policy,
@@ -121,6 +146,7 @@ fn gate(kids: Option<Vec<&'static str>>) -> (Gate, Arc<Fakes>) {
         entropy: Arc::clone(&fakes) as _,
         crypto: Arc::clone(&fakes) as _,
         reader: Arc::clone(&fakes) as _,
+        proofs: Arc::clone(&fakes) as _,
         issuer: Arc::clone(&fakes) as _,
     };
     (Gate::new(config, ports), fakes)
@@ -248,19 +274,6 @@ fn a_newer_token_renews_a_link_of_the_same_account_and_client() {
 }
 
 #[test]
-fn a_pages_token_is_admitted_as_a_page_alone() {
-    let (gate, _) = gate(Some(vec!["k1"]));
-    let page = format!("k1|https://account|{ORIGIN}|localix-web|2000");
-    let admitted = now_of(gate.admit_page(&page)).unwrap();
-    assert_eq!(admitted.client, "localix-web");
-    assert_eq!(now_of(gate.admit(&page)).unwrap_err(), Refusal::OtherClient);
-    assert_eq!(
-        now_of(gate.admit_page(&token("k1"))).unwrap_err(),
-        Refusal::OtherClient
-    );
-}
-
-#[test]
 fn a_refused_tokens_signed_claims_are_read_for_its_log_line_and_an_unsigned_ones_never() {
     let (gate, fakes) = gate(Some(vec!["k1"]));
     // Nothing is fetched to read them: with no key known yet, nothing is read.
@@ -289,17 +302,18 @@ fn admit_either_accepts_device_or_page_in_one_pass() {
     let device = token("k1");
     let page = format!("k1|https://account|{ORIGIN}|localix-web|2000");
     let other = format!("k1|https://account|{ORIGIN}|unknown-client|2000");
-    let (d, is_page) = now_of(gate.admit_either(&device)).unwrap();
+    let (d, is_page) = now_of(gate.admit_either(&Shown::bearer(device.as_str()))).unwrap();
     assert!(!is_page && d.client == "localixd");
-    let (p, is_page) = now_of(gate.admit_either(&page)).unwrap();
+    let (p, is_page) = now_of(gate.admit_either(&Shown::bearer(page.as_str()))).unwrap();
     assert!(is_page && p.client == "localix-web");
+    assert_eq!(now_of(gate.admit(&page)).unwrap_err(), Refusal::OtherClient);
     assert_eq!(
-        now_of(gate.admit_either(&other)).unwrap_err(),
+        now_of(gate.admit_either(&Shown::bearer(other.as_str()))).unwrap_err(),
         Refusal::OtherClient
     );
     let elsewhere = "k1|https://account|https://other.example/api|localixd|2000";
     assert_eq!(
-        now_of(gate.admit_either(elsewhere)).unwrap_err(),
+        now_of(gate.admit_either(&Shown::bearer(elsewhere))).unwrap_err(),
         Refusal::OtherAudience
     );
 }

@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createHash, createPrivateKey, createPublicKey, randomBytes, sign, verify } from 'node:crypto'
 import { setTimeout as wait } from 'node:timers/promises'
-import { APP, DAEMON, WEB, freePort, person, startIssuer } from './issuer.mjs'
+import { APP, DAEMON, OLD_APP, WEB, freePort, person, startIssuer } from './issuer.mjs'
 import { dialWs } from './ws.mjs'
 import { currentStore, postgresInfo, createDatabase, urlsOf } from './postgres.mjs'
 import { trust } from './trust.mjs'
@@ -179,13 +179,13 @@ export async function startRelay({ issuer, port, limits = {}, timing = {}, pages
 // The origins a relay of `useRelay({ pages: true })` serves pages of (docs/RELAY.md, "Pages").
 export const PAGE = 'https://page.example'
 export const OTHER_PAGE = 'https://other.page.example'
-// The installed app's origin, served for its own client (`localix-web`).
+// The installed app's origin, served for its own client (`code-app`) and the one before it.
 export const APP_PAGE = 'https://tauri.localhost'
 
 // Returns `() => Promise<env>`; env = { relay, origin, token(user?), pageToken(user?) }. `limits`
 // and `timing` go to the relay's configuration; `ttl.access_token` is how long the issuer's access
 // tokens last (600 s unless told); with `pages` the relay serves PAGE and OTHER_PAGE for the
-// client `code-web` (the session service's) and APP_PAGE for `localix-web` (the app's).
+// client `code-web` (the session service's) and APP_PAGE for the app's two (`code-app`, `localix-web`).
 export function useRelay({ limits, timing, ttl = {}, pages = false } = {}) {
   let started = null
   const parts = []
@@ -197,7 +197,7 @@ export function useRelay({ limits, timing, ttl = {}, pages = false } = {}) {
       const port = await freePort()
       const issued = await startIssuer()
       parts.push({ stop: issued.close })
-      const served = pages ? [{ client: WEB, origins: [PAGE, OTHER_PAGE] }, { client: APP, origins: [APP_PAGE] }] : []
+      const served = pages ? [{ client: WEB, origins: [PAGE, OTHER_PAGE] }, { client: APP, origins: [APP_PAGE] }, { client: OLD_APP, origins: [APP_PAGE] }] : []
       const relay = await startRelay({ issuer: issued.issuer, port, limits, timing, pages: served })
       parts.push(relay)
       const lasts = ttl.access_token ?? 600
@@ -218,8 +218,10 @@ export function useRelay({ limits, timing, ttl = {}, pages = false } = {}) {
       // A page's token for the relay: the client `code-web`.
       // `gid` names the sign-in the token was issued under, when given.
       const pageToken = async (user = person(), { gid } = {}) => mint(user.sub, WEB, relay.origin, gid ? { gid } : {})
-      // The installed app's own token for the relay: the client `localix-web`.
-      const appToken = async (user = person()) => mint(user.sub, APP, relay.origin)
+      // The installed app's own token for the relay, bound to `key` (issuer.mjs, `tokenKey`); with
+      // no key, one of the client an older release signed in as, bound to nothing.
+      const appToken = async (user = person(), key = null) =>
+        key ? mint(user.sub, APP, relay.origin, { cnf: { jkt: key.jkt } }) : mint(user.sub, OLD_APP, relay.origin)
       return { relay, origin: relay.origin, issuer: issued.issuer, token, pageToken, appToken }
     })()
     return started

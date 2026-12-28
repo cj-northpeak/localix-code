@@ -26,7 +26,7 @@ pub use frames::{
     HELLO_MOST, challenge_frame, client_frame, open_frame, read_hello, read_proof,
     restarting_frame, throttled_frame,
 };
-pub use headers::{SUBPROTOCOL, bearer, offers_subprotocol};
+pub use headers::{Credential, SUBPROTOCOL, bearer, credential, offers_subprotocol};
 pub use log::{
     LOG_BODY_MOST, auth_ok_frame, log_error_json, log_frame, log_page_json, log_tip_json,
     read_entry_body,

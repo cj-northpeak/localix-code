@@ -298,12 +298,14 @@ with `retryAfterMs`, and is not kept.
 A page (a browser) is a device of the account like a machine (`browser` in its trust log), with
 its own Ed25519 key, but it never holds a link: it reaches a machine and enrolls, nothing more.
 The relay serves pages only with `[[relay.pages]]` in its configuration: one table per pages' client
-(none of `clients`), each with the origins served for that client alone. The Web's page comes
+(none of `clients`), each with the origins served for that client. The Web's page comes
 through Localix Code's session service (`code-web`, `https://code.localix.ai`); the installed
-app signs in itself and presents its own token (`localix-web`; its own page's origin is
-`https://tauri.localhost` on Android and `tauri://localhost` on macOS, where a WebView has no
-`https` origin: no site in a browser can have that one, so serving it lets in nothing a program
-could not ask with no `Origin` at all).
+app signs in itself and presents its own token (`code-app`, bound to the app's key: "A bound
+token" below). An app signed in by a release before that one goes on as `localix-web`, its token
+bound to nothing, until that sign-in ends. The app's page is served as `https://tauri.localhost` on
+Android and `tauri://localhost` on macOS, where a WebView has no `https` origin: no site in a
+browser can have that one, so serving it lets in nothing a program could not ask with no `Origin`
+at all.
 
 - **Its token** is the issuer's for a pages' client, with the relay's address as `aud`. The Web's
   page never holds it: Localix Code's session service does ([SESSION.md](SESSION.md)), and asks
@@ -314,12 +316,13 @@ could not ask with no `Origin` at all).
   device's token at `POST /v1/ticket` or `/v1/renew` is `401`.
 - **Its origin.** A request that carries `Origin` is answered only when the relay serves that
   origin: a plain request, a preflight or an upgrade from another is `403`. An origin is served
-  for the client it is listed under alone: a page's token from an origin listed under another
-  pages' client is `403` on every endpoint, its ticket included. An answer to a served
+  for the clients it is listed under alone: a page's token from an origin not listed under its
+  own client is `403` on every endpoint, its ticket included. An answer to a served
   one names it in `Access-Control-Allow-Origin` (never `*`) with `Vary: origin`; a preflight
   (`OPTIONS`) is `204` with `Access-Control-Allow-Methods: GET, POST, PUT, DELETE`,
-  `Access-Control-Allow-Headers: authorization, content-type` and a max age of 600 s. A request
-  with no `Origin` (a daemon's) passes as before.
+  `Access-Control-Allow-Headers: authorization, content-type, dpop` and a max age of 600 s. Every
+  answer to a served origin lets its page read `Revision` and `Date`
+  (`Access-Control-Expose-Headers`). A request with no `Origin` (a daemon's) passes as before.
 - **A ticket.** A browser's WebSocket cannot carry `Authorization`, so a page's socket carries a
   ticket in its address. `POST /v1/ticket` with a pages' bearer, naming an origin served for its
   client in `Origin` (the page's own, which the session service passes on; none is `403`), asks `{"purpose":"connect","device":"<id>"}` or `{"purpose":"enroll"}` (anything else,
@@ -364,19 +367,34 @@ could not ask with no `Origin` at all).
   once the proof is given, and the machine is asked nothing. Another sign-in is another grant. A
   token without `gid` binds nothing.
 
-### A bound token (planned, not served yet)
+### A bound token
 
-The app (client `code-app`, a public `program` client) will present DPoP-bound tokens (RFC 9449):
-an access token carrying `cnf.jkt`, the SHA-256 thumbprint of the app's own P-256 key, and with
-each request a `DPoP` header, a JWT signed by that key (`typ: dpop+jwt`, `alg: ES256`, the public
-key in `jwk`) with `htm` the request's method, `htu` the endpoint's address without query,
-`iat` within 60 s of the relay's clock, a `jti` not seen in the last 5 minutes, and `ath` the
-base64url SHA-256 of the access token. The relay will take a `code-app` token only with a proof
-that holds, on the HTTP endpoints and on every upgrade (the proof on the upgrade's request), and
-`401` with `WWW-Authenticate: DPoP error="invalid_dpop_proof"` otherwise; a link's `auth`
-renewal will carry `{"auth":"<token>","dpop":"<proof>"}` with `htm` `GET` and `htu` the link's
-address. Until the relay serves it, `code-app` is not on `clients`, and its tokens are refused as
-any client's not listed.
+The app (client `code-app`, a public `program` client of the issuer) holds DPoP-bound tokens
+(RFC 9449): an access token carrying `cnf.jkt`, the SHA-256 thumbprint (RFC 7638) of the app's own
+P-256 key. Read out of the app without that key, such a token opens nothing here.
+
+A page's token that carries `cnf.jkt` is taken only as `Authorization: DPoP <token>` with one
+`DPoP` header, a JWT signed by that key: `typ` `dpop+jwt`, `alg` `ES256` (the only one taken), the
+public key in `jwk`, and
+
+- `htm`, the request's method;
+- `htu`, the relay's address and the endpoint's path, exactly (`https://code.localix.ai/relay/v1/ticket`),
+  with no query;
+- `iat` within 60 s of the relay's clock, either way;
+- `jti`, 1 to 128 bytes, not used before by that key: a proof is taken once;
+- `ath`, the base64url SHA-256 of the access token.
+
+Anything else is `401` with `WWW-Authenticate: DPoP error="invalid_dpop_proof", algs="ES256"`,
+counted and logged as `bad_proof`: a proof that does not hold, none, several, a bound token shown as
+`Bearer`, a token bound to nothing shown as `DPoP`. The answer's `Date` is readable to the page, so
+an app whose clock is wrong dates its next proof by it. The used proofs are kept in the process for
+as long as they could be taken again, at most 65536 of them; past that a new proof is `401` until
+some have aged out.
+
+It is asked on every endpoint a page's token is taken on. A socket carries no proof of this kind:
+its ticket was issued against one, opens one socket within 30 s, and the device proves its own key on
+it. A device's token (`localixd`) may carry `cnf.jkt` too and is taken as `Bearer`: every link and
+stream of a device is opened by the proof of its own key ("Admission").
 
 ## Guests
 
@@ -464,7 +482,7 @@ A request with the bearer alone carries no proof, so a machine is known by its t
   and `DELETE /v1/computers/<device>`; nothing else wakes one but its own deadline, and another
   account's change never does. An account holds at most `computers_held` requests at once; one
   more is `429`. `/metrics` counts the requests held (`relay_computers_held`). A page's answer
-  from a served origin exposes `Revision` (`Access-Control-Expose-Headers: revision`).
+  from a served origin exposes `Revision` (`Access-Control-Expose-Headers: revision, date`).
 
 Each answers `503` while the store cannot be reached.
 
@@ -626,10 +644,14 @@ client_ip_header = "CF-Connecting-IP"   # optional: the header it names the clie
 
 [[relay.pages]]                         # optional, one per pages' client: without any no page is served
 client = "code-web"                     # the session service's client, never one of `clients`
-origins = ["https://code.localix.ai"]    # https://host[:port], http on a loopback host, or tauri://localhost; each origin under one client
+origins = ["https://code.localix.ai"]    # https://host[:port], http on a loopback host, or tauri://localhost; an origin may be under two clients
 
 [[relay.pages]]
-client = "localix-web"                  # the installed app's own sign-in
+client = "code-app"                     # the installed app's own sign-in, its tokens bound to its key
+origins = ["https://tauri.localhost", "tauri://localhost"]
+
+[[relay.pages]]
+client = "localix-web"                  # the app signed in by an older release, while such sign-ins last
 origins = ["https://tauri.localhost", "tauri://localhost"]
 
 [session]                               # SESSION.md, "Configuration"
@@ -689,7 +711,8 @@ The issuer gives `localixd` the relay as a resource (its client `localixd` lists
 address among its `resources`), and the daemon gets the relay's token by a refresh naming it
 (RFC 8707 `resource`). The pages' client (`code-web`, Localix Code's session service) is given the
 same resource, and the service gets the token for the relay the same way; the Web's page holds
-none. The app's client (`localix-web`) is given it too, for the app's own sign-in.
+none. The app's clients (`code-app`, and `localix-web` before it) are given it too, for the app's own
+sign-in.
 
 ## Vectors
 

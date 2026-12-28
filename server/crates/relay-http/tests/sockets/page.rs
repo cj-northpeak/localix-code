@@ -48,6 +48,11 @@ impl Lab {
             "{head}Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
             body.len()
         );
+        self.raw(&request).await
+    }
+
+    /// The answer to `request`, sent as it is on a connection of its own.
+    pub(crate) async fn raw(&self, request: &str) -> Answer {
         let mut stream = TcpStream::connect(("127.0.0.1", self.port)).await.unwrap();
         tokio::io::AsyncWriteExt::write_all(&mut stream, request.as_bytes())
             .await
@@ -107,6 +112,17 @@ impl Lab {
         origin: &str,
     ) -> Client {
         let ticket = self.ticket(token, origin, purpose).await;
+        self.ticketed((path, &ticket), token, device, origin).await
+    }
+
+    /// A page's socket at `path` by a `ticket` it holds already, proven by `device`.
+    pub(crate) async fn ticketed(
+        &self,
+        (path, ticket): (&str, &str),
+        token: &str,
+        device: &Device,
+        origin: &str,
+    ) -> Client {
         let mut ws = self
             .dial_page(&format!("{path}?ticket={ticket}"), origin)
             .await

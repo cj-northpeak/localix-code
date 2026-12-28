@@ -11,7 +11,7 @@
 //! `404` before anything else.
 
 use crate::admit::prove;
-use crate::bearer::admit_either;
+use crate::bearer::{Showing, admit_either};
 use crate::guest::{self, Asked};
 use crate::held::HeldWs;
 use crate::log::json;
@@ -83,7 +83,7 @@ async fn ready(State(relay): Shared) -> Response<Body> {
 }
 
 async fn machines(State(relay): Shared, req: Request<Body>) -> Response<Body> {
-    let admitted = match admit_either(&relay, "machines", req.headers()).await {
+    let admitted = match admit_either(&relay, "machines", Showing::of(&req)).await {
         Ok((admitted, _page)) => admitted,
         Err(turned) => return turned.answer(),
     };

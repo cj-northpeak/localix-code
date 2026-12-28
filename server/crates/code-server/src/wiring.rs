@@ -6,7 +6,9 @@ use crate::bridge::{InProcessRelay, RelayEvents};
 use crate::config::Config;
 use crate::store::Stores;
 use relay_application::{Gate, GateConfig, GatePorts, Pages, TrustLog};
-use relay_crypto::{AccessTokenReader, Ed25519Sha256, MonotonicTicks, OsEntropy, SystemClock};
+use relay_crypto::{
+    AccessTokenReader, Ed25519Sha256, Es256Proofs, MonotonicTicks, OsEntropy, SystemClock,
+};
 use relay_domain::{Address, ClientId, EnrollRules, Limits, Policy, Rate, Span, Timing};
 use relay_http::{Relay, RelayPorts, Settings as RelaySettings, WatchSettings};
 use relay_issuer::IssuerJwks;
@@ -88,6 +90,7 @@ fn build_relay(config: &Config, stores: &Stores) -> Result<Arc<Relay>, Box<dyn s
             entropy: Arc::new(OsEntropy),
             crypto: Arc::new(Ed25519Sha256),
             reader: Arc::new(AccessTokenReader),
+            proofs: Arc::new(Es256Proofs),
             issuer: Arc::new(IssuerJwks::new(&config.issuer)?),
         },
     );

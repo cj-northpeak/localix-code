@@ -111,6 +111,8 @@ pub struct TokenClaims {
     pub exp: u64,
     /// `gid`: the grant (the sign-in) the token was issued under, when the issuer names one.
     pub gid: Option<String>,
+    /// `cnf.jkt`: the thumbprint of the key the token is bound to, when it is (RFC 9449 6.1).
+    pub jkt: Option<String>,
 }
 
 /// Why a connection is not admitted. All but `KeysUnavailable` are a 401.
@@ -130,6 +132,8 @@ pub enum Refusal {
     OtherAudience,
     /// A client not on the relay's list.
     OtherClient,
+    /// Bound to a key the request did not prove, or a proof with a token bound to none.
+    BadProof,
     /// The issuer's keys could not be read yet: nothing can be checked (503).
     KeysUnavailable,
 }
@@ -146,6 +150,7 @@ impl Refusal {
             Self::OtherIssuer => "issuer",
             Self::OtherAudience => "audience",
             Self::OtherClient => "client",
+            Self::BadProof => "bad_proof",
             Self::KeysUnavailable => "keys_unavailable",
         }
     }
@@ -160,7 +165,8 @@ pub struct Policy {
     pub address: Address,
     /// The clients whose tokens are taken.
     pub clients: Vec<ClientId>,
-    /// The clients of the pages (`code-web`, the session service's; `localix-web`, the app's),
+    /// The clients of the pages (`code-web`, the session service's; `code-app`, the
+    /// app's; `localix-web`, an app's of an older version),
     /// whose tokens are taken only for a page's few requests (docs/RELAY.md, "Pages"); none when
     /// the relay serves no page.
     pub pages: Vec<ClientId>,

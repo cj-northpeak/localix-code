@@ -23,6 +23,7 @@ fn claims() -> TokenClaims {
         sub: String::from("ada"),
         exp: 1000,
         gid: None,
+        jkt: None,
     }
 }
 
