@@ -111,6 +111,7 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
     cwd: orNull(string),
     prompt: orNull(fields({ key: branded(promptKey), parts: array(part) })),
     model: orNull(fields({ from: session, option: string, value: string })),
+    own: orNull(fields({ options: array(fields({ option: string, value: string })) })),
   }),
   'session.open': fields({ type: literal('session.open'), id: session }),
   'session.delete': fields({ type: literal('session.delete'), id: session }),

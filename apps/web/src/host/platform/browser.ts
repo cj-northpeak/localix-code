@@ -124,7 +124,7 @@ export const browserPlatform: Platform = {
   keeper: null,
   menuBar: null,
   anywhereKey: null,
-  write: null,
+  wing: null,
   computerFiles: null,
   returns: null,
   kept: null,

@@ -36,6 +36,7 @@ import {
   RpcError,
 } from '@localix-ai/localixd-sdk'
 
+import type { Product } from './product.ts'
 import type { Request } from './daemon-files.ts'
 import { Arrival } from './link-arrival.ts'
 import type { HostNotes } from './host-notes.ts'
@@ -69,6 +70,8 @@ export interface LinkDeps {
   readonly log: Log
   /** Who this client is, as `initialize` names it. */
   readonly client: Implementation
+  /** The product it is of, whose chats its list holds; none, it is shown every product's. */
+  readonly product: Product | undefined
   /** What it can show besides ACP's base; forms and links the person answers when left out. */
   readonly capabilities?: ClientCapabilities
   /**
@@ -138,6 +141,7 @@ export class DaemonLink {
     return connect({
       transport,
       client: this.deps.client,
+      product: this.deps.product,
       capabilities: this.deps.capabilities ?? CAPABILITIES,
       handlers: this.handlers(mine),
       notifications: this.notifications(mine),

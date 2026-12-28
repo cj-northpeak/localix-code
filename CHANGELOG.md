@@ -2,11 +2,23 @@
 
 ## Unreleased
 
-- On the Mac, Localix Code can work on the text in any other app. Press ⌃⌥F where you type: mistakes
-  are marked and put right, and Tab translates the text or goes on with it. Where nothing is typed you
-  get three replies to choose from. ⌃⌥T translates at once. The answers come from the model of the chat
-  you have open and know the project you have open. It is off until you turn it on in Settings ›
-  General › Other Apps.
+- Localix Wing: your agent, in any Mac app. It comes inside Localix Code and is an app of its own, with
+  its own icon in the Dock, a window whose corner is a feather. Press Open Wing at the foot of the sidebar; the first time it asks for what
+  it needs. From then on ⌃⌥F, or its icon, opens a small window in the corner of the screen with what can
+  be done right where you are: fix or translate what you typed, suggest a reply, fill in a form, sum up a
+  page, explain an error. Or write what you want in your own words. It works with Localix Code closed too.
+- Wing asks your agent about what you have selected in the app, and you can select something else while
+  its window is open. It reads the whole page, the part you have not scrolled to as well, and can click and
+  type in the app by itself; it asks only before it sends, pays, deletes or does something else that cannot
+  be taken back. It knows the project you have open and answers with that chat's model, or with one you
+  choose for it in Settings › Localix Wing. It can also keep useful thoughts it meets in the project's
+  `ideas` folder.
+- Each app keeps its own talk with Wing until you press New Session. While an agent works you can close the
+  window and do something else: the apps it works in stay in the corner as small icons that say how each
+  stands, and unfold to a line for each. A question from any of them comes up there, to be answered from
+  wherever you are. Open in Localix Code takes a talk into a new chat of your project.
+- Your chats are apart from those another program has with localixd, once localixd knows whose each is (from
+  its version 0.21.0) and that program says its name to it. Everything you have now stays in your list.
 - What you attach stands in your words, where the caret is: a picture, a file, anything picked with @.
   The agent reads the words and the attachments in that same order, so it knows which picture "this
   one" is. A file still on its way holds its place while you type on. The sent message and the queue

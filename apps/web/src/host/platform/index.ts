@@ -2,7 +2,7 @@
  * The platform the page runs on, chosen once (the shell's when the page is inside it, else the
  * browser's), and what it gives started: each capability that is there, none that is not.
  */
-import type { PageStore, WriteCardPort } from '@localix-code/ui'
+import type { PageStore } from '@localix-code/ui'
 import {
   setComputerFiles,
   setFileSaver,
@@ -10,7 +10,7 @@ import {
   setClipboardReader,
   takeAnywhereKeys,
   setTouchPlayer,
-  setWrite,
+  setWing,
   watchCues,
   watchLinks,
 } from '@localix-code/ui'
@@ -20,7 +20,8 @@ import { browserPlatform } from './browser.ts'
 import { setDeviceLoopback, setDevicePages } from './device-pages.ts'
 import type { Platform } from './port.ts'
 import { inShell, shellCapabilities } from './shell.ts'
-import { shellCard, tauriPlatform } from './tauri.ts'
+import type { SpotShell } from './tauri-spot.ts'
+import { shellSpot, tauriPlatform } from './tauri.ts'
 import { followGround } from './tauri-ground.ts'
 
 export type { Platform } from './port.ts'
@@ -29,10 +30,10 @@ export type { Platform } from './port.ts'
 export const currentPlatform = (): Platform =>
   inShell() ? tauriPlatform(shellCapabilities()) : browserPlatform
 
-/** The card over other apps this page is (`index.html?card=1`, the shell's own small window); null
+/** The window over other apps this page is (`index.html?card=1`, the shell's own small window); null
  *  where it is a window of the app. */
-export const cardHere = (): WriteCardPort | null =>
-  inShell() && new URLSearchParams(location.search).has('card') ? shellCard() : null
+export const spotHere = (): SpotShell | null =>
+  inShell() && new URLSearchParams(location.search).has('card') ? shellSpot() : null
 
 /** Opens an address in the person's own browser (an agent's sign-in, the account's, About's
  *  links); refused where the platform opens none. */
@@ -55,7 +56,7 @@ export function startPlatform(platform: Platform): {
   resume()
   platform.menuBar?.(keeper)
   if (platform.anywhereKey !== null) takeAnywhereKeys(platform.anywhereKey)
-  if (platform.write !== null) setWrite(platform.write)
+  if (platform.wing !== null) setWing(platform.wing)
   platform.followTitle?.()
   if (platform.computerFiles !== null) setComputerFiles(platform.computerFiles)
   setFileSaver(platform.saveFile)

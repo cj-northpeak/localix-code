@@ -1,5 +1,8 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "build": {
+    "beforeBundleCommand": "scripts/wing.sh"
+  },
   "app": {
     "windows": [
       {
@@ -24,6 +27,13 @@
         }
       }
     ]
+  },
+  "bundle": {
+    "macOS": {
+      "files": {
+        "Helpers/Localix Wing.app": "target/wing/Localix Wing.app"
+      }
+    }
   },
   "plugins": {
     "deep-link": {

@@ -6,16 +6,18 @@
  * floating layer (`body > .lx-float-layer`), out of every row and frame that could clip or shift it.
  * An `over` panel stands on its anchor itself, in that layer too: it only fades, so nothing under
  * it seems to move, and the page under it takes no press while it is up. A menu under a finger is
- * not a popover: it is the ui's one bottom sheet (`Drawer`, `menu.tsx`).
+ * not a popover: it is the ui's one bottom sheet (`Drawer`, `menu.tsx`). In a window too small for
+ * anything to float it is a page of that window (`in-page.tsx`).
  */
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import type { ReactNode, RefObject } from 'react'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { use, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { useBackLayer } from '../lib/back-steps.ts'
 import { MOTION } from '../motion/transitions.ts'
 import { onFloating } from './dialog-hooks.ts'
+import { InPage, PanelPage } from './in-page.tsx'
 import type { OverPlace } from './over-place.ts'
 import { EDGE, useOverPlace } from './over-place.ts'
 
@@ -54,6 +56,8 @@ export interface PopoverProps {
    * a press outside only closes it.
    */
   readonly over?: number | undefined
+  /** What it is called where it is a page of its window (`in-page.tsx`). */
+  readonly title?: string | undefined
   readonly children: ReactNode
 }
 
@@ -91,6 +95,7 @@ function useDismiss(at: {
     const onFocus = (event: FocusEvent) => {
       const target = event.target
       if (!(target instanceof Element) || onFloating(target)) return
+      if (panel.current?.contains(target)) return
       if (!anchor.current?.contains(target)) close()
     }
     const onKey = (event: KeyboardEvent) => {
@@ -284,7 +289,27 @@ function motionOf(at: { readonly still: boolean; readonly over: boolean; readonl
   }
 }
 
+/** The panel as a page of its window: it goes as a floating one does, by the same presses. */
+function PagePanel({ props, page }: { readonly props: PopoverProps; readonly page: HTMLElement }) {
+  const { open, close, onEscape = close, anchor, title = 'Back', className = '', children } = props
+  const panel = useRef<HTMLDivElement>(null)
+  useDismiss({ open, close, onEscape, anchor, panel, escape: props.escape ?? true })
+  useBackLayer(open)
+  if (!open) return null
+  return createPortal(
+    <InPage ref={panel} title={title} className={className} back={onEscape}>
+      {children}
+    </InPage>,
+    page,
+  )
+}
+
 export function Popover(props: PopoverProps) {
+  const page = use(PanelPage)
+  return page === null ? <FloatingPanel {...props} /> : <PagePanel props={props} page={page} />
+}
+
+function FloatingPanel(props: PopoverProps) {
   const { open, close, anchor, side = 'bottom', align = 'start', className, children } = props
   const {
     panel,

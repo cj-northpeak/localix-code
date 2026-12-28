@@ -14,6 +14,7 @@ import type { CoreState, HostEvent } from '@localix-code/core'
 import { init, step } from '@localix-code/core'
 import type { McpServer, McpServerAcp, Transport } from '@localix-ai/localixd-sdk'
 
+import type { Product } from '../product.ts'
 import type { Request } from '../daemon-files.ts'
 import { daemonFiles } from '../daemon-files.ts'
 import type { EffectPorts } from '../handlers.ts'
@@ -66,6 +67,8 @@ interface PageClientParts {
   readonly folder?: string
   /** How `initialize` names this client. */
   readonly client: { readonly name: string; readonly title: string; readonly version: string }
+  /** The product the page is of (`LinkDeps`). */
+  readonly product: Product | undefined
   /** The screen's one view. */
   readonly view: ViewId
   /** The intents the host answers itself (`HOST_REQUIRED` and the optional ones it does). */
@@ -246,6 +249,7 @@ function createLinkStack(
     log: deps.log,
     notes,
     client: deps.client,
+    product: deps.product,
     ...(deps.mcp === undefined ? {} : { mcp: chatTools(deps.mcp, served) }),
   })
   const open = (transport: Transport): Promise<void> => link.open(transport)

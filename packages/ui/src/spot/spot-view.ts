@@ -1,0 +1,90 @@
+/**
+ * The text of the chip that goes with a message of the window over other apps (`brief.ts`), written
+ * as the message goes: what its button wants seen of the app is asked of the shell then, and what
+ * the session has seen already is not said to it again.
+ */
+import { preferences } from '../lib/preferences.ts'
+import { languageName, targetOf } from '../wing/language.ts'
+import type { Seen } from './brief.ts'
+import { briefOf, isWritten } from './brief.ts'
+import type { Deed, Sight } from './deed.ts'
+import type { DeedId } from './deeds.ts'
+import { DEEDS } from './deeds.ts'
+import { IDEA_ASK } from './idea.ts'
+import type { SpotPort } from './spot-port.ts'
+import type { SpotState } from './spot-state.ts'
+
+export const deedOf = (at: string): Deed | null => (at in DEEDS ? DEEDS[at as DeedId] : null)
+
+const READS: { readonly [S in Sight]: (port: SpotPort, desk: number) => Promise<Seen> } = {
+  spot: () => Promise.resolve({}),
+  window: async (port, desk) => ({ around: await port.around(desk) }),
+  controls: async (port, desk) => ({ around: await port.around(desk) }),
+  picture: async (port, desk) => ({ around: await port.around(desk) }),
+  commands: async (port, desk) => ({ commands: await port.commands(desk) }),
+}
+
+/** What a deed sees; an app that cannot be read further leaves what the look has. */
+const seenBy = (port: SpotPort, desk: number, sight: Sight): Promise<Seen> =>
+  READS[sight](port, desk).catch((error: unknown) => {
+    port.warn(`the app could not be read further: ${String(error)}`)
+    return {}
+  })
+
+const filesOf = async (port: SpotPort, project: string): Promise<Seen> => {
+  try {
+    return { files: await port.files(project) }
+  } catch (error) {
+    port.warn(`the project's files could not be listed: ${String(error)}`)
+    return {}
+  }
+}
+
+/** A thought for the project is looked for only where there is something to read. */
+const keepsIdeas = ({ now }: SpotState, deed: Deed | null): boolean =>
+  preferences().keepIdeas && (now?.project ?? null) !== null && deed?.sees !== 'spot'
+
+/** Whether an idea in the answer was asked for: one that comes by itself is written nowhere. */
+export function wantsIdea(state: SpotState): boolean {
+  const deed = state.asked === null ? null : deedOf(state.asked)
+  return deed?.gives === 'keeps' || keepsIdeas(state, deed)
+}
+
+/** `languages`: the person's, their own first. */
+export function spotViews(port: SpotPort, languages: () => readonly string[]) {
+  /** The sessions that were told their part, and what each last saw of the app. */
+  const briefed = new Map<string, string>()
+  /** Those that were told the names of the project's files. */
+  const listed = new Set<string>()
+  const files = async ({ session, now }: SpotState, deed: Deed | null): Promise<Seen> => {
+    const project = now?.project ?? null
+    if (project === null || session === null || listed.has(session)) return {}
+    if (deed !== null && !isWritten(deed)) return {}
+    listed.add(session)
+    return filesOf(port, project)
+  }
+  return async (state: SpotState, at: string): Promise<string | null> => {
+    const { look, desk, session } = state
+    if (look === null || desk === null) return null
+    const deed = deedOf(at)
+    const [seen, names] = await Promise.all([
+      seenBy(port, desk, deed?.sees ?? 'window'),
+      files(state, deed),
+    ])
+    const all = languages()
+    const own = all[0] ?? 'en'
+    const into = targetOf(look.text, { chosen: preferences().translateInto, own: all })
+    const last = session === null ? undefined : briefed.get(session)
+    const sees = JSON.stringify(seen)
+    if (session !== null) briefed.set(session, sees)
+    const brief = briefOf({
+      look,
+      seen: { ...(last === sees ? {} : seen), ...names },
+      deed,
+      into: at === 'translate' ? languageName(into) : null,
+      own: new Intl.DisplayNames(['en'], { type: 'language' }).of(own) ?? own,
+      again: last !== undefined,
+    })
+    return keepsIdeas(state, deed) ? `${brief}\n\n${IDEA_ASK}` : brief
+  }
+}

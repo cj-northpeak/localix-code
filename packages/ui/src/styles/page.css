@@ -119,11 +119,23 @@ html[data-glass]:is([data-reduced], [data-contrast], [data-full], [data-level='o
     --lx-popover-backdrop: none;
   }
 }
-/* The page of the card over other apps (`write.css`): the document is clear round the card, which
-   is the ground, whatever the window is told. */
-html[data-card]:root,
-html[data-card] body {
+/* The page of the window over other apps (`spot.css`): the document is the window's ground, and the
+   shell cuts the window out of it. */
+html[data-card]:root {
   background: transparent;
+}
+html[data-card] body {
+  height: 100vh;
+  overflow: hidden;
+  background: transparent;
+}
+html[data-card] body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: var(--lx-popover-bg);
+  -webkit-backdrop-filter: var(--lx-popover-backdrop, none);
+  backdrop-filter: var(--lx-popover-backdrop, none);
 }
 /* It stands over any app, light over dark and dark over light, so where the window is glass its ground
    lets only a tenth of that through: with a menu's tone the text greyed out over the other scheme. */

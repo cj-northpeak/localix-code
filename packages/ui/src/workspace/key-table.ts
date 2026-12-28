@@ -96,19 +96,12 @@ export const WORKSPACE_KEYS = [
     keys: 'ctrl+alt+cmd+n',
     anywhere: true,
   },
-  // Of the text in any other app, there while the person has that on (`write/write-on.ts`).
+  // Localix Wing's window over any other app, while the person has that on (`wing/wing-on.ts`).
   {
-    id: 'write-anywhere',
-    title: 'Fix or Reply in Any App',
+    id: 'open-wing',
+    title: 'Open Wing',
     group: 'Localix Code',
     keys: 'ctrl+alt+f',
-    anywhere: true,
-  },
-  {
-    id: 'translate-anywhere',
-    title: 'Translate in Any App',
-    group: 'Localix Code',
-    keys: 'ctrl+alt+t',
     anywhere: true,
   },
   { id: 'quit', title: 'Quit Localix Code', group: 'Localix Code', keys: 'cmd+q', kept: true },

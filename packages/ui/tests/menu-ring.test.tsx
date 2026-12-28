@@ -56,3 +56,32 @@ test('the ring stands on the button after a key, and not after a press', async (
   expect(rings).toEqual([false, true, true])
   await act(async () => root.unmount())
 })
+
+test('a menu that serves a field gives the focus to the field', async () => {
+  const host = document.body.appendChild(document.createElement('div'))
+  const root = createRoot(host)
+  let restored = 0
+  await act(async () =>
+    root.render(
+      <Menu
+        label="More"
+        entries={[{ id: 'one', label: 'Shorten' }]}
+        pick={() => undefined}
+        restore={() => {
+          restored += 1
+        }}
+        trigger={(props) => (
+          <button {...props} type="button">
+            More
+          </button>
+        )}
+      />,
+    ),
+  )
+  await act(async () => host.querySelector('button')?.click())
+  await act(async () => key('Escape')(document.querySelector('[role="menu"]') as Element))
+  expect(document.querySelector('[role="menu"]')).toBeNull()
+  expect(restored).toBe(1)
+  expect(document.activeElement).not.toBe(host.querySelector('button'))
+  await act(async () => root.unmount())
+})

@@ -58,7 +58,7 @@ final class Paste {
 
     /// Pastes the text. `landed` says that it stands in the field, and is asked only once the text was read: an app that
     /// waits for the text answers no question about its field, and we could not give it the text while we ask one.
-    func put(_ text: String, landed: @escaping @MainActor () -> Bool) async -> Taken {
+    func put(_ text: String, landed: @escaping @MainActor () async -> Bool) async -> Taken {
         await inTurn { [self] in
             let (before, ours) = (kept(), Ours(text))
             let item = NSPasteboardItem()
@@ -80,6 +80,25 @@ final class Paste {
 
     /// What is selected, as the app copies it: for one that tells nothing of its fields.
     func copied(within time: Duration = Paste.copying) async -> String? {
+        let text = await taken(within: time) { board in
+            let file = board.availableType(from: [.fileURL]) != nil
+            return file ? nil : board.string(forType: .string)
+        }
+        // With nothing selected an editor copies the line of the caret, its end too.
+        if let text, text.hasSuffix("\n"), !text.dropLast().contains("\n") { return nil }
+        return text
+    }
+
+    /// The files that are selected, by their paths.
+    func copiedFiles() async -> [String] {
+        await taken(within: Paste.copying) { board in
+            let all = board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [NSURL]
+            return all?.compactMap { $0.filePathURL?.path }
+        } ?? []
+    }
+
+    /// What `read` finds on the clipboard once the app has copied; what was there before comes back.
+    private func taken<T: Sendable>(within time: Duration, _ read: @escaping @MainActor (NSPasteboard) -> T?) async -> T? {
         await inTurn { [self] in
             let (before, count) = (kept(), board.changeCount)
             press(.copy)
@@ -88,13 +107,10 @@ final class Paste {
                 returning = Task { [self] in await giveBackLate(before, count, touched) }
                 return nil
             }
-            let file = board.availableType(from: [.fileURL]) != nil
-            let text = file ? nil : board.string(forType: .string)
+            let came = read(board)
             // The person copies too: what came may be theirs.
             if touches() == touched { fill(before) }
-            // With nothing selected an editor copies the line of the caret, its end too.
-            if let text, text.hasSuffix("\n"), !text.dropLast().contains("\n") { return nil }
-            return text
+            return came
         }
     }
 

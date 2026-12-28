@@ -16,7 +16,7 @@ import { viewId } from '@localix-code/contracts'
 import type { Held, StatusView } from '@localix-code/core'
 import { attentionOf, hold, NOTHING_HELD } from '@localix-code/core'
 import type { PageClient, Toolbox } from '@localix-code/runtime'
-import { createPageClient, pageActions, pageReaders } from '@localix-code/runtime'
+import { createPageClient, LOCALIX_CODE, pageActions, pageReaders } from '@localix-code/runtime'
 import { applyAll, EMPTY_STATE, routeTitle } from '@localix-code/view'
 
 import type { FromPage, Place } from '../bridge.ts'
@@ -143,6 +143,7 @@ export class ChatPane {
       daemon: (link) => engine.daemon(link),
       folder: parts.vault,
       client: { name: 'localix-code-obsidian', title: PRODUCT, version: parts.version },
+      product: LOCALIX_CODE,
       view: VIEW,
       answers: (deps) =>
         obsidianIntents({ ...deps, post: (message) => this.post(message) }, parts, {

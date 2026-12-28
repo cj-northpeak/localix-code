@@ -133,7 +133,7 @@ export class ChatPages {
   private restorePanel(panel: vscode.WebviewPanel, route: Route): ViewId {
     this.panels += 1
     const id = makeViewId(`panel-${this.runId}-${this.panels}`)
-    // The lab's bird as localixd draws it: the light one on a dark theme, the dark one on a light.
+    // Localix Code's mark: the light one on a dark theme, the dark one on a light.
     const media = vscode.Uri.joinPath(this.extensionUri, 'media')
     panel.iconPath = {
       light: vscode.Uri.joinPath(media, 'logo-light.svg'),

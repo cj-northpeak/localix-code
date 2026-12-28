@@ -2,17 +2,23 @@
 //! [`Desk`] is all that is asked of a system, and [`desk`] the one place that knows which it is: a system has a strategy
 //! of its own, or none, and then there is no such feature on it.
 //!
-//! What is read is somebody's text: it is kept only until [`Desk::forget`], and is in no log. Passwords, password
-//! managers and terminals are left alone.
+//! What is read is somebody's text: it is kept only until [`Desk::forget`], and is in no log. Passwords and password
+//! managers are left alone; of a terminal nothing is told unasked but what the person has selected in it.
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
+#[cfg(any(target_os = "macos", test))]
+mod ask;
 #[cfg(target_os = "macos")]
 #[allow(
     unsafe_code,
     reason = "the Swift part is reached by its C names, which Rust calls only with `unsafe`"
 )]
 mod mac;
+mod parts;
+
+pub use parts::{Part, part};
 
 /// The other apps, by one system's own means. Every `told` is called once, on the thread that system has for its
 /// windows and never within the call it was given with, so it is to hand its work on and return.
@@ -29,8 +35,24 @@ pub trait Desk: Send + Sync {
     /// time: a new one, or [`Desk::forget`], gives the last one up, which is told as [`Refused::None`].
     fn read(&self, told: Box<dyn FnOnce(Result<Taken, Refused>) + Send>);
 
-    /// Takes a picture of the window the last text was read in: a JPEG no larger than a model looks at, the field
-    /// outlined in magenta. None, where there is nothing read, or the system does not let the app see it.
+    /// One question about the app in front, by its name; `args` and the answer are JSON.
+    ///
+    /// `look` tells the place the person is in, and never refuses for want of a text. The others are about the window it
+    /// took, until [`Desk::forget`] or another look: `again` (the place anew, once they did something in that app; null, where
+    /// they left it, or, but for `any`, there is no text and nothing chosen, and then the last look stands), `icon` (the app's
+    /// picture, as a data address), `around` (its words round the place), `outline` (its controls, each with a ref),
+    /// `act` (on one of them), `keys`, `scroll`, `commands` (the app's menu) and `press-command`. They are answered one after
+    /// another, each in some seconds at most, with what it has by then. A text that is looked at is one that
+    /// [`Desk::put`] and [`Desk::shot`] are for, as one that is read.
+    ///
+    /// An `Err` is words an agent or a person can read; of `look`, one of `reads` (the system does not let the app),
+    /// `closed` (a password manager) and `silent` (the app does not answer). `act` and `keys` need the app's own keys: the
+    /// card gives them back first, and may stay in sight.
+    fn ask(&self, what: &str, args: Value, told: Box<dyn FnOnce(Result<Value, String>) + Send>);
+
+    /// Takes a picture of the window the last text was read in, or that was looked at: a JPEG no larger than a model looks
+    /// at, the field outlined in magenta. None, where there is neither, or the system does not let the app see it, or the
+    /// app is a terminal.
     fn shot(&self, told: Box<dyn FnOnce(Option<Vec<u8>>) + Send>);
 
     /// Puts `text` where the last one was read, as `how` says: only while that still stands there, in the same
@@ -100,7 +122,7 @@ impl std::fmt::Debug for Taken {
 }
 
 /// A place on the screen, in points, from the top left of the main one.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Frame {
     /// From the left.
     pub x: f64,

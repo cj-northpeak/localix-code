@@ -8,6 +8,7 @@ import type { CommandView } from '@localix-code/contracts'
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { useHost } from '../host.tsx'
+import { useSlots } from '../slots.tsx'
 import { offerCaret } from '../lib/caret.ts'
 import { usePhoneWindow } from '../lib/screen.ts'
 import { useNarrower } from '../lib/use-narrower.ts'
@@ -58,11 +59,12 @@ export interface ComposerFieldProps {
 /** How the field shows itself now; the same object while nothing of it changed. */
 function useFace(props: ComposerFieldProps, short: boolean, phone: boolean): FieldFace {
   const { c, commands, activeId, underWay } = props
+  const asks = useSlots().small?.asks
   const listed = c.suggest.open !== null
   const { busy } = c
   return useMemo(
     () => ({
-      placeholder: placeholderOf({ busy, underWay, short }),
+      placeholder: (busy ? undefined : asks) ?? placeholderOf({ busy, underWay, short }),
       commands,
       attributes: {
         class: 'lx-composer-input',
@@ -77,7 +79,7 @@ function useFace(props: ComposerFieldProps, short: boolean, phone: boolean): Fie
         ...(activeId === undefined ? {} : { 'aria-activedescendant': activeId }),
       },
     }),
-    [busy, underWay, short, phone, commands, listed, activeId],
+    [busy, underWay, asks, short, phone, commands, listed, activeId],
   )
 }
 

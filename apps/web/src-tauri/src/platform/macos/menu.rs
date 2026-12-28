@@ -192,7 +192,7 @@ fn app_menu(app: &AppHandle, group: Option<&Group>) -> tauri::Result<Submenu<Wry
 }
 
 /// Edit: the system's editing, then the Edit group's shortcuts.
-fn edit_menu(app: &AppHandle, group: Option<&Group>) -> tauri::Result<Submenu<Wry>> {
+pub(super) fn edit_menu(app: &AppHandle, group: Option<&Group>) -> tauri::Result<Submenu<Wry>> {
     let menu = Submenu::new(app, EDIT, true)?;
     menu.append(&PredefinedMenuItem::undo(app, None)?)?;
     menu.append(&PredefinedMenuItem::redo(app, None)?)?;

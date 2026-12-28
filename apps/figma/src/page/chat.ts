@@ -13,6 +13,7 @@ import {
   consoleLog,
   createPageClient,
   followPresence,
+  LOCALIX_CODE,
   pageActions,
   presenceOf,
 } from '@localix-code/runtime'
@@ -84,6 +85,7 @@ export function openChat({ plugin, address, pairing, kept, draws, refused }: Cha
     },
     ...(kept.folder === null ? {} : { folder: kept.folder }),
     client: { name: 'localix-code-figma', title: 'Localix Code for Figma', version: pkg.version },
+    product: LOCALIX_CODE,
     view: VIEW,
     answers: (parts) =>
       figmaIntents(

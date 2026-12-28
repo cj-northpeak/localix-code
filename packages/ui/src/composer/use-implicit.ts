@@ -9,6 +9,7 @@ import type { ActiveEditor, ContextRef } from '@localix-code/contracts'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { useHost } from '../host.tsx'
+import { useSlots } from '../slots.tsx'
 import { refKey } from './draft-parts.ts'
 import { implicitRef } from './ref-face.ts'
 import { listenTo } from './signals.ts'
@@ -21,7 +22,10 @@ export interface Implicit {
   readonly reset: () => void
 }
 
-export function useImplicit(enabled: boolean): Implicit {
+export function useImplicit(offers: boolean): Implicit {
+  // The small window is about what is under it, whatever the person's chats are given.
+  const { small } = useSlots()
+  const enabled = offers || small !== undefined
   const host = useHost()
   const [editor, setEditor] = useState<ActiveEditor | null>(null)
   const [sight, setSight] = useState<ContextRef | null>(null)

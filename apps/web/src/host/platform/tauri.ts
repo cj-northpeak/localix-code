@@ -5,7 +5,7 @@
  * again on resume, the app's own updates by the shell's commands, web pages inside the window.
  */
 import { consoleLog } from '@localix-code/runtime'
-import type { AnywhereKeyId, NoticeTeller, OnDisk, WriteCardPort } from '@localix-code/ui'
+import type { AnywhereKeyId, NoticeTeller, OnDisk } from '@localix-code/ui'
 import { askAboutLink, eventFired, openInside } from '@localix-code/ui'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
@@ -35,7 +35,9 @@ import { watchResume } from './tauri-ground.ts'
 import { playTouch } from './tauri-haptics.ts'
 import { windowKeys, windowLight } from './window-bridge.ts'
 import { followTitle, openAppWindow } from './tauri-windows.ts'
-import { tauriWrite } from './tauri-write.ts'
+import type { SpotShell } from './tauri-spot.ts'
+import { tauriSpot } from './tauri-spot.ts'
+import { tauriWing } from './tauri-wing.ts'
 import { readText } from '@tauri-apps/plugin-clipboard-manager'
 
 const warn = (text: string) => consoleLog.warn(text)
@@ -105,7 +107,7 @@ const shellCalls = (prefix: string): ShellCalls => ({
 
 /** What the page of the card over other apps has of the shell, and all it has: that window is no
  *  window of the app's, and starts nothing else (`app/card.tsx`). */
-export const shellCard = (): WriteCardPort => tauriWrite(shellCalls(''), warn).card
+export const shellSpot = (): SpotShell => tauriSpot(shellCalls(''), warn)
 
 /** The in-app browser over the shell's commands; this window hears its own pages' events. */
 const shellPages = (cuts: boolean) =>
@@ -205,7 +207,7 @@ export function tauriPlatform(capabilities: ReadonlySet<ShellCapability>): Platf
     keeper: has('keeper') ? tauriKeeper : null,
     menuBar: has('menu-bar') ? (keeper) => followMenuBar(keeper, warn) : null,
     anywhereKey: given('anywhere-key', anywhereKey),
-    write: given('write', tauriWrite(shellCalls(''), warn)),
+    wing: given('wing', tauriWing(shellCalls(''), warn)),
     computerFiles: given('computer-files', tauriComputerFiles),
     returns: given('returns', tauriReturns),
     kept: given('kept', tauriKept),

@@ -20,7 +20,7 @@ import type {
 import type { CallError } from './link.ts'
 import { refused } from './errors.ts'
 import type { Tx } from './tx.ts'
-import { call, emit, log, meta, setLive } from './tx.ts'
+import { call, emit, liveOf, log, meta, setLive } from './tx.ts'
 import type { Obj } from './wire.ts'
 import { noteMode, noteModel } from './prefs.ts'
 import { bool, child, knownTag, list, metaOf, obj, str } from './wire.ts'
@@ -195,7 +195,7 @@ export function onOptionIntent(tx: Tx, intent: Extract<CoreIntent, { type: 'opti
   if (!typed) return log(tx, 'warn', `option '${option.id}' does not take that value`)
   const params = { sessionId: intent.session, configId: option.id, ...typed } as SetParams
   call(tx, 'session/set_config_option', params, { kind: 'option', session: intent.session })
-  if (typeof intent.value !== 'string') return
+  if (typeof intent.value !== 'string' || liveOf(tx, intent.session)?.own) return
   const value = intent.value
   if (option.category === 'model') noteModel(tx, value)
   if (option.category === 'mode') {

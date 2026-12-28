@@ -1,44 +1,75 @@
-//! Writing in any app (TERM-190): a shortcut takes the text in front, the model of the chat that is open puts it right,
-//! translates it, goes on with it or answers, and a card over that app shows it and puts it in.
+//! The window over any other app (TERM-190, TERM-196): one shortcut takes where the person is there, and a small window
+//! in the corner of the screen offers what can be done with it. The agent and its session are the page's, which is an ordinary client of
+//! localixd; here is what a page cannot do itself: look into the app in front and act there, stand over it, and put a text in.
 //!
 //! What another system needs of its own is behind two traits: the other apps (`localix_desk::Desk`) and a window that
-//! stands over them ([`Over`]). What the model is asked is the crate `localix_write`'s, how the card looks the page's.
-//! Here they are joined. Until the person turns it on none of it is there: no window, no session, no leave asked; and
-//! turned off it is all gone again.
+//! stands over them ([`Over`]). Here they are joined. It is a program of its own beside Localix Code (on the Mac
+//! `platform/macos/wing.rs`), which runs while the person has it on.
 
 mod commands;
+mod files;
+mod ideas;
+mod now;
 mod on;
 mod place;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use localix_desk::Desk;
-use localix_write::Now;
 use tauri::{AppHandle, Emitter as _, Manager as _, WebviewWindow};
 
 pub(crate) use commands::*;
+pub(crate) use files::*;
+pub(crate) use ideas::*;
+pub(crate) use now::Now;
 pub(crate) use place::Rect;
 
 use on::On;
 
 /// The card's window, which is none of the person's.
 pub(crate) const CARD: &str = "card";
-/// The shortcuts of the page's table (`key-table.ts`) that are for this.
-pub(crate) const FIX: &str = "write-anywhere";
-pub(crate) const TRANSLATE: &str = "translate-anywhere";
+/// The shortcut of the page's table (`key-table.ts`) that is for this.
+pub(crate) const KEY: &str = "open-wing";
+
+/// How the window stands there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Manner {
+    /// It takes the keys.
+    Takes,
+    /// The keys stay where they are; without them it hears what the person does in the app under it.
+    Stays,
+    /// It has none for a moment, while something is done in the app under it, and hears nothing.
+    Aside,
+    /// Out of the way in the corner of the screen: it never has any, and stands over every app.
+    Corner,
+}
+
+/// What the person does while the card is seen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Heard {
+    /// They go to another app.
+    Away,
+    /// They came to the card: it has the keys.
+    Came,
+    /// They went from it into the app under it, which has the keys now.
+    Went,
+    /// They clicked or typed there.
+    Touched,
+}
 
 /// How a system has a window stand over another app and take the keys while that app stays in front. Each call is made
 /// on the main thread.
 pub(crate) trait Over: Send + Sync {
-    /// Makes `window` one; `left` is called as the person goes on elsewhere: they click there, or type while the card
-    /// has not the keys.
-    fn stand(&self, window: &WebviewWindow, left: Box<dyn Fn() + Send + Sync>) -> bool;
-    /// Shows it there; with `keys` it takes them.
-    fn show(&self, at: Rect, keys: bool);
+    /// Makes `window` one; `heard` is told what the person does while it is seen.
+    fn stand(&self, window: &WebviewWindow, heard: Box<dyn Fn(Heard) + Send + Sync>) -> bool;
+    /// Shows it there, or moves it: its foot is what stays.
+    fn show(&self, at: Rect, manner: Manner);
     /// Out of sight: the keys are the app's in front again.
     fn hide(&self);
     /// Lets go of the window before it is closed.
     fn gone(&self);
+    /// Has it light or dark; none, as the system is.
+    fn look(&self, light: Option<bool>);
 }
 
 /// What a system gives.
@@ -46,14 +77,18 @@ pub(crate) trait Over: Send + Sync {
 pub(crate) struct System {
     pub(crate) desk: fn() -> Option<Box<dyn Desk>>,
     pub(crate) over: &'static dyn Over,
+    /// Has a text go on in a chat of Localix Code.
+    pub(crate) chat: fn(&AppHandle, String) -> Result<(), String>,
 }
 
-/// The feature, on or off.
+/// The window, once it is made.
 pub(crate) struct Anywhere {
     system: System,
     on: Mutex<Option<On>>,
-    /// What is open in the window that was in front last: known to it the moment it is turned on.
+    /// What is open in Localix Code's window in front, or was last: told to the page as it begins.
     now: Mutex<Now>,
+    /// The person's preferences as Localix Code's page keeps them, which the window looks by too.
+    looks: Mutex<Option<String>>,
 }
 
 impl Anywhere {
@@ -62,6 +97,7 @@ impl Anywhere {
             system,
             on: Mutex::default(),
             now: Mutex::default(),
+            looks: Mutex::default(),
         }
     }
 
@@ -70,46 +106,55 @@ impl Anywhere {
         held(&self.on).as_mut().map(work)
     }
 
-    /// Turns it on or off. On the main thread, as windows are made and closed there.
-    fn turn(&self, app: &AppHandle, on: bool) -> Result<(), String> {
-        let mut now = held(&self.on);
-        if on == now.is_some() {
-            return Ok(());
-        }
-        let last = now.take();
-        drop(now);
-        // Outside the lock: closing it calls back.
-        drop(last);
-        if on {
-            let made = On::begin(app, self.system, held(&self.now).clone())?;
-            *held(&self.on) = Some(made);
-        }
+    /// Makes the window. On the main thread, as windows are made there.
+    pub(crate) fn begin(&self, app: &AppHandle) -> Result<(), String> {
+        let made = On::begin(app, self.system)?;
+        *held(&self.on) = Some(made);
         Ok(())
     }
 
-    /// What is open now, for the next question.
-    fn opened(&self, now: Now) {
+    /// Opens it over the app in front, where the page is there; else as soon as it is.
+    pub(crate) fn open(&self) {
+        self.with(On::call);
+    }
+
+    /// What is open now: the window makes its next session ready for it.
+    pub(crate) fn opened(&self, now: Now) {
         held(&self.now).clone_from(&now);
-        self.with(|on| on.write.now(now));
+        self.with(|on| on.now(&now));
+    }
+
+    fn open_now(&self) -> Now {
+        held(&self.now).clone()
+    }
+
+    /// The person's preferences are these now.
+    pub(crate) fn looks(&self, looks: Option<String>) {
+        *held(&self.looks) = looks;
+        self.looks_on();
+    }
+
+    fn looks_on(&self) {
+        let looks = held(&self.looks).clone();
+        if let Some(looks) = looks {
+            self.with(|on| on.looks(looks));
+        }
     }
 }
 
 /// A shortcut of this was pressed; false where `id` is another's.
 pub(crate) fn pressed(app: &AppHandle, id: &str) -> bool {
-    let mode = match id {
-        FIX => None,
-        TRANSLATE => Some("translate"),
-        _ => return false,
-    };
-    let id = id.to_owned();
-    app.state::<Anywhere>().with(|on| on.press(app, id, mode));
+    if id != KEY {
+        return false;
+    }
+    app.state::<Anywhere>().with(On::press);
     true
 }
 
 /// Tells the card's page.
 fn tell(app: &AppHandle, event: &str, what: impl serde::Serialize + Clone) {
     if let Err(why) = app.emit_to(CARD, event, what) {
-        eprintln!("Localix Code: the card was not told: {why}");
+        eprintln!("Localix Wing: the window was not told: {why}");
     }
 }
 

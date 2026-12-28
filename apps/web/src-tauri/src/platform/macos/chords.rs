@@ -1,4 +1,5 @@
-//! The shortcuts that work in any app: New Session from Any App, and those that write there (`crate::anywhere`). The page
+//! The shortcuts that work in any app: New Session from Any App, which is Localix Code's, and the one that opens Localix Wing,
+//! which Wing itself has from the system (`wing.rs`), so it works with Localix Code shut too. The page
 //! tells each one's chord from the one shortcut table as it starts and whenever the person changes it or takes it off, and
 //! the system gives its press to the app alone. Needs no permission of the person's: the system tells the app of these
 //! chords and of no other key.
@@ -11,6 +12,7 @@ use tauri::{AppHandle, Manager as _, Wry};
 use tauri_plugin_global_shortcut::{Builder, GlobalShortcutExt as _, Shortcut, ShortcutState};
 
 use super::keeper::held;
+use super::wing::Door;
 use super::{dock, menu};
 
 /// The chords the system gives the app now, by the ids of the page's table.
@@ -46,9 +48,18 @@ fn shortcut(keys: &str) -> Option<Shortcut> {
     menu::accelerator(keys)?.parse().ok()
 }
 
-/// Takes `keys` from the system for the shortcut `id` in place of its chord before; none gives that back.
+/// The person's chord for the shortcut `id`, or none: Wing's is told to Wing.
 #[tauri::command]
 pub(crate) fn anywhere(app: AppHandle, id: String, keys: Option<String>) -> Result<(), String> {
+    if id == crate::anywhere::KEY {
+        app.state::<Door>().keys(keys);
+        return Ok(());
+    }
+    take(&app, id, keys)
+}
+
+/// Takes `keys` from the system for the shortcut `id` in place of its chord before; none gives that back.
+pub(super) fn take(app: &AppHandle, id: String, keys: Option<String>) -> Result<(), String> {
     let wanted = keys
         .map(|keys| shortcut(&keys).ok_or(format!("{keys} is no key the system takes")))
         .transpose()?;

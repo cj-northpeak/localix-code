@@ -86,5 +86,6 @@ export const ICON_NAMES = [
   'keyboard',
   'stop-round',
   'play',
+  'wing',
 ] as const
 export type IconName = (typeof ICON_NAMES)[number]

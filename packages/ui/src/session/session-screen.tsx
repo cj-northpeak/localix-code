@@ -13,6 +13,7 @@ import type {
   SessionView,
   ViewState,
 } from '@localix-code/contracts'
+import type { ReactNode } from 'react'
 import { useEffect, useMemo, useRef } from 'react'
 
 import { useArrives } from '../controls/skeleton.tsx'
@@ -97,7 +98,15 @@ function useLimits(all: readonly PlanUsage[], harness: PlanUsage['harness'] | nu
   )
 }
 
-function SessionBody({ state, id }: { readonly state: ViewState; readonly id: SessionId }) {
+export interface SessionScreenProps {
+  readonly state: ViewState
+  readonly id: SessionId
+  /** What stands in the transcript's place (the window over another app: its answer, or null,
+   *  nothing yet); none given, the transcript. */
+  readonly body?: ReactNode
+}
+
+function SessionBody({ state, id, body }: SessionScreenProps) {
   const host = useHost()
   const slot = useComposerSlot()
   const draft = useWatchedDraft(host, id)
@@ -131,26 +140,26 @@ function SessionBody({ state, id }: { readonly state: ViewState; readonly id: Se
   const dropped = useDropAlert(state)
   const icon = state.connection.harnesses.find((h) => h.id === harnessId)?.icon ?? null
   const limits = useLimits(state.limits, harnessId)
+  const transcript = () =>
+    waiting !== null ? (
+      <div className="lx-transcript lx-session-opening" aria-busy="true" aria-label={waiting}>
+        <MachineWait>
+          <OpeningLog />
+        </MachineWait>
+      </div>
+    ) : (
+      <Transcript
+        session={session}
+        icon={icon}
+        className={arrives}
+        empty={<EmptyDraft workspace={state.workspace} slot={slot} quiet={!draft.empty} agent />}
+      />
+    )
   return (
     <SessionScopeProvider value={scope}>
       <DropZone slot={slot} className="lx-session">
         <SubagentsProvider session={id} all={session.subagents} items={session.items}>
-          {waiting !== null ? (
-            <div className="lx-transcript lx-session-opening" aria-busy="true" aria-label={waiting}>
-              <MachineWait>
-                <OpeningLog />
-              </MachineWait>
-            </div>
-          ) : (
-            <Transcript
-              session={session}
-              icon={icon}
-              className={arrives}
-              empty={
-                <EmptyDraft workspace={state.workspace} slot={slot} quiet={!draft.empty} agent />
-              }
-            />
-          )}
+          {body === undefined ? transcript() : body}
           <HostProvider value={draft.host}>
             <Dock
               workspace={state.workspace}
@@ -169,14 +178,8 @@ function SessionBody({ state, id }: { readonly state: ViewState; readonly id: Se
   )
 }
 
-export function SessionScreen({
-  state,
-  id,
-}: {
-  readonly state: ViewState
-  readonly id: SessionId
-}) {
+export function SessionScreen(props: SessionScreenProps) {
   // A swipe down over the chat puts the on-screen keyboard away.
   useKeyboardSwipe()
-  return <SessionBody key={id} state={state} id={id} />
+  return <SessionBody key={props.id} {...props} />
 }

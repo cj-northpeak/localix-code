@@ -44,17 +44,33 @@ struct Reading {
         do {
             let found = try await self.found(in: app)
             field = found
-            let part = try found.part()
-            return Reading(source: .field(found, part), frame: found.frame(of: part.range))
+            return try await at(found)
         } catch {
             refusal = error
         }
         guard [.none, .asleep, .empty].contains(refusal) else { throw refusal }
+        return try await copied(from: app, field, after: refusal)
+    }
+
+    /// What stands in the field, and is meant there. With `any`, a number alone is a text too.
+    static func at(_ field: Field, any: Bool = false) async throws(Field.Refusal) -> Reading {
+        let came = await off { () -> Result<(Field.Part, CGRect?), Field.Refusal> in
+            do throws(Field.Refusal) {
+                let part = try field.part(any: any)
+                return .success((part, field.frame(of: part.range)))
+            } catch { return .failure(error) }
+        }
+        let (part, frame) = try came.get()
+        return Reading(source: .field(Afar(field: field), part), frame: frame)
+    }
+
+    /// What the app copies as it is asked to, where it told of no text; else the place for one, if there is any.
+    static func copied(from app: NSRunningApplication, _ field: Field?, after refusal: Field.Refusal) async throws(Field.Refusal) -> Reading {
         let blank = refusal != .none
         guard !over(app) else { throw .none }
         // A reply is wanted where nothing is typed: its picture is on its way meanwhile, if the system lets it be taken.
-        let picture = blank && Access.sees ? Self.picture(of: app, field) : nil
-        let frame = field?.frame(of: NSRange())
+        let (place, frame) = await off { (field?.place, field?.frame(of: NSRange())) }
+        let picture = blank && Access.sees ? Self.picture(of: app, at: place) : nil
         // An app may say that a field is empty and still have something selected in it, but mostly it is
         // right, and the person waits.
         if let text = await Paste.shared.copied(within: refusal == .empty ? Paste.glance : Paste.copying), text.contains(where: \.isLetter) {
@@ -62,14 +78,15 @@ struct Reading {
             return Reading(source: .copied(text), frame: frame)
         }
         guard blank else { throw refusal }
-        return Reading(source: .blank(field), frame: frame, picture: picture)
+        return Reading(source: .blank(field.map(Afar.init)), frame: frame, picture: picture)
     }
 
-    static func picture(of app: NSRunningApplication, _ field: (any Typed)?) -> Task<Data, Error> {
-        let (id, place) = (app.processIdentifier, field?.place)
+    /// The window of `app` with `place` in it, which is outlined; else the one that stands at `window`.
+    static func picture(of app: NSRunningApplication, at place: CGRect?, in window: CGRect? = nil) -> Task<Data, Error> {
+        let id = app.processIdentifier
         return Task {
             guard #available(macOS 14, *) else { throw Late() }
-            return try await within(Shot.patience) { try await Shot.taken(of: id, field: place) }
+            return try await within(Shot.patience) { try await Shot.taken(of: id, field: place, window: window) }
         }
     }
 
@@ -80,7 +97,7 @@ struct Reading {
             var refusal: Field.Refusal?
             var field: Field?
             _ = await Paste.until(within: wait) {
-                do throws(Field.Refusal) { field = try Field(of: app) } catch { refusal = error }
+                do throws(Field.Refusal) { field = try await Field(of: app) } catch { refusal = error }
                 return field != nil || ![.asleep, .silent].contains(refusal)
             }
             if let field { return field }

@@ -192,6 +192,11 @@
   font-size: var(--lx-type-second, var(--lx-text-sm));
 }
 
+/* It only holds off early presses (`dock/meant.tsx`): the question is laid out as if it were not there. */
+.lx-meant {
+  display: contents;
+}
+
 /* The way to type first, quiet beside the question's close. */
 .lx-ask-later {
   flex: none;
@@ -210,7 +215,8 @@
   border-color: var(--lx-line-strong);
 }
 
-.lx-composer[data-instead] > * {
+.lx-composer[data-instead] > *,
+.lx-composer[data-instead] > .lx-meant > * {
   flex: none;
 }
 

@@ -72,8 +72,7 @@ export const PLACE_WORDS: { readonly [P in SettingsPlace]: PlaceWords } = {
     icon: 'gear',
     lead: 'How chats behave, kept by the computer for every device.',
     group: 'App',
-    words:
-      'chat enter thoughts context commit starred models agent access finished commands other apps fix translate reply',
+    words: 'chat enter thoughts context commit starred models agent access finished commands',
   },
   appearance: {
     label: 'Appearance',
@@ -95,6 +94,13 @@ export const PLACE_WORDS: { readonly [P in SettingsPlace]: PlaceWords } = {
     lead: 'Every shortcut, and the keys that press it.',
     group: 'App',
     words: 'shortcuts keys',
+  },
+  wing: {
+    label: 'Localix Wing',
+    icon: 'wing',
+    lead: 'Your agent, in any Mac app.',
+    group: 'App',
+    words: 'other apps window anywhere fix translate reply shortcut ideas model access screen',
   },
   about: {
     label: 'About',

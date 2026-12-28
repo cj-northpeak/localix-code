@@ -19,7 +19,7 @@ It is for the lab's own apps, is not on npm, and its protocol may change with an
 
 1. Build it: `bun run --cwd apps/embed build` writes `dist/`, and `bun run --cwd apps/embed pack` a tarball with the protocol's types for an app outside this repository.
 2. Serve `dist/index.html` from the app's own origin, in an `<iframe>`. The page speaks to no other origin.
-3. When it posts `READY`, answer with a `MessagePort` and `Start`: the client's name, the folder chats start in, the look, the tools and the chat to open.
+3. When it posts `READY`, answer with a `MessagePort` and `Start`: the client's name, the app's product (its `key`, so its chats are its own and not Localix Code's), the folder chats start in, the look, the tools and the chat to open.
 4. From then on both speak over the port. For each `connect`, open a connection to localixd and answer `open`; pass `say` to it and send back each line as `said`.
 
 ```ts

@@ -50,8 +50,6 @@ pub(crate) fn look(window: WebviewWindow, light: bool, follows: bool, solid: boo
     if let Err(error) = window.set_theme(fixed(light, follows)) {
         eprintln!("the window's appearance was not set: {error}");
     }
-    // The card over other apps has no window of its own to be told by.
-    localix_macos::card::appear((!follows).then_some(light));
     if let Err(error) = window.set_effects((!solid).then(|| effects(light))) {
         eprintln!("the window's material was not set: {error}");
     }

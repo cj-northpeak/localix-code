@@ -1,77 +1,72 @@
-//! The feature while it is on: the card's window, the text it is for, and what the shortcut comes to.
+//! The window for the app in front, and what the shortcut comes to.
 
+use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::time::Duration;
 
-use localix_desk::{Desk, Refused, Taken};
+use localix_desk::Desk;
 use localix_steady::steady;
-use localix_write::{Daemon, Event, Now, Work, Write};
 use serde::Serialize;
+use serde_json::{Value, json};
 use tauri::{AppHandle, Manager as _, WebviewUrl, WebviewWindowBuilder};
 
-use super::place::{Rect, Stand};
-use super::{Anywhere, CARD, Over, System, tell};
+use super::now::{Now, Told};
+use super::place::{Rect, Size, area_of, corner};
+use super::{Anywhere, CARD, Heard, Manner, System, tell};
+
+/// So long after the last click or key in the app under the window it is looked at again.
+const SETTLED: Duration = Duration::from_millis(150);
 
 pub(super) struct On {
-    pub(super) desk: Arc<dyn Desk>,
-    pub(super) write: Write,
+    /// Each window that is worked in, by the number of the opening it was looked at for: until the page gives it back.
+    desks: HashMap<u64, Arc<dyn Desk>>,
+    system: System,
     app: AppHandle,
-    over: &'static dyn Over,
-    /// The shortcut the card was opened by; none, there is no card.
-    by: Option<String>,
-    stand: Option<Stand>,
-    /// The card has the keys. Told by the window as it loses them, maybe while this is worked on: so by itself.
+    /// Where the agent works with no project open.
+    folder: PathBuf,
+    /// The one the window is open over, or is just being looked at for; none, it is shut.
+    front: Option<u64>,
+    /// The window may be shown: where the person is was looked at, or why it was not is said.
+    stands: bool,
+    /// The room of the screen they were on last.
+    area: Option<Rect>,
+    /// It was shown and not hidden since: a press of the shortcut goes by what the person sees.
+    seen: bool,
+    /// Its size as last drawn.
+    size: Size,
+    /// The app has its keys for a moment: something is done there.
+    aside: bool,
+    /// The window has the keys. Told by it as it gets and loses them, maybe while this is worked on: so by itself.
     keys: Arc<AtomicBool>,
-    /// Another text is another turn: what comes late of the last one is nobody's.
+    /// It is to take them as it is shown next.
+    takes: bool,
+    /// The number of the last opening.
     turn: u64,
-    /// The question under way: one that was given up says so later, when another is asked already.
-    asked: Arc<AtomicU64>,
+    /// The page is there, and hears what it is told.
+    hears: bool,
+    /// It was called before the page was there: it opens as that is.
+    called: bool,
 }
 
-/// A text taken from the app in front.
+/// Where the person is, for the page.
 #[derive(Clone, Serialize)]
 struct Opened {
-    text: String,
-    app: String,
-    mode: &'static str,
-}
-
-#[derive(Clone, Serialize)]
-struct Not {
-    why: Why,
-}
-
-/// Why there is no text.
-#[derive(Clone, Serialize)]
-#[serde(untagged)]
-enum Why {
-    App(Refused),
-    /// The system does not let the app read any.
-    #[serde(serialize_with = "reads")]
-    Reads,
-}
-
-fn reads<S: serde::Serializer>(to: S) -> Result<S::Ok, S::Error> {
-    to.serialize_str("reads")
-}
-
-impl From<Refused> for Why {
-    fn from(why: Refused) -> Self {
-        Self::App(why)
-    }
+    desk: u64,
+    from: Option<u64>,
+    look: Value,
+    now: Told,
 }
 
 impl On {
-    pub(super) fn begin(app: &AppHandle, system: System, now: Now) -> Result<Self, String> {
-        let desk: Arc<dyn Desk> = (system.desk)()
-            .ok_or("this system has no way to other apps")?
-            .into();
+    pub(super) fn begin(app: &AppHandle, system: System) -> Result<Self, String> {
         let folder = app.path().app_cache_dir().map_err(|why| why.to_string())?;
-        let folder = folder.join("write");
+        let folder = folder.join("talks");
         std::fs::create_dir_all(&folder).map_err(|why| why.to_string())?;
         let page = WebviewUrl::App("index.html?card=1".into());
         let window = WebviewWindowBuilder::new(app, CARD, page)
-            .title("Localix Code")
+            .title("Localix Wing")
             .visible(false)
             .focused(false)
             .decorations(false)
@@ -81,109 +76,164 @@ impl On {
             .build()
             .map_err(|why| why.to_string())?;
         let keys = Arc::new(AtomicBool::new(false));
-        let (left, has) = (app.clone(), Arc::clone(&keys));
-        let stands = system.over.stand(
-            &window,
-            Box::new(move || {
-                has.store(false, Ordering::Relaxed);
-                tell(&left, "write://left", ());
-            }),
-        );
+        let stands = system.over.stand(&window, hears(app, &keys));
         if !stands {
             let _ = window.destroy();
             return Err("the card has no window".to_owned());
         }
-        let write = Write::new(
-            tauri::async_runtime::handle().inner().clone(),
-            Daemon::default(),
-            folder,
-        );
-        write.now(now);
         Ok(Self {
-            desk,
-            write,
-            asked: Arc::default(),
+            desks: HashMap::new(),
+            system,
             app: app.clone(),
-            over: system.over,
-            by: None,
-            stand: None,
+            folder,
+            front: None,
+            stands: false,
+            area: None,
+            seen: false,
+            size: Size::default(),
+            aside: false,
             keys,
+            takes: false,
             turn: 0,
+            hears: false,
+            called: false,
         })
     }
 
-    pub(super) fn turn(&self) -> u64 {
-        self.turn
+    /// What is open changed: the page makes its next session ready for it.
+    pub(super) fn now(&self, now: &Now) {
+        tell(&self.app, "anywhere://now", now.told(&self.folder));
     }
 
-    /// The shortcut `id` was pressed; `mode`, what is wanted of a text.
-    pub(super) fn press(&mut self, app: &AppHandle, id: String, mode: Option<&'static str>) {
-        if self.by.as_ref() == Some(&id) {
-            // The same again: back to a card the person had left, else out of it.
-            if self.keys.load(Ordering::Relaxed) || self.stand.is_none() {
-                self.leave();
-                return tell(app, "write://closed", ());
-            }
-            return tell(app, "write://back", ());
+    /// The page is there anew, and holds nothing of what the last one did.
+    pub(super) fn fresh(&mut self) {
+        self.leave(None, false);
+        self.desks.clear();
+        self.hears = true;
+        if std::mem::take(&mut self.called) {
+            self.open(None);
         }
-        self.leave();
-        self.by = Some(id);
+    }
+
+    /// The person's preferences, as Localix Code's page keeps them.
+    pub(super) fn looks(&self, looks: String) {
+        tell(&self.app, "anywhere://looks", looks);
+    }
+
+    /// It is called by its icon or from Localix Code: it opens, whatever stands.
+    pub(super) fn call(&mut self) {
+        self.called = !self.hears;
+        if self.hears {
+            self.open(None);
+        }
+    }
+
+    pub(super) fn desk(&self, desk: u64) -> Option<Arc<dyn Desk>> {
+        self.desks.get(&desk).map(Arc::clone)
+    }
+
+    pub(super) fn is_front(&self, desk: u64) -> bool {
+        self.front == Some(desk)
+    }
+
+    /// The page asks nothing more of that window.
+    pub(super) fn release(&mut self, desk: u64) {
+        self.desks.remove(&desk);
+    }
+
+    /// The shortcut was pressed.
+    pub(super) fn press(&mut self) {
+        if !self.hears {
+            self.called = true;
+            return;
+        }
+        let looked = self.stands;
+        // In sight without the keys, the person is in the app: they come back to it from there.
+        let seen = self.seen && self.keys.load(Ordering::Relaxed);
+        if !shuts(self.front.is_some(), looked, seen) {
+            return self.open(None);
+        }
+        // Its page never heard of one that was still being looked at.
+        if let Some(desk) = self.front.filter(|_| !looked) {
+            self.release(desk);
+        }
+        // The page says what stays of it.
+        tell(&self.app, "anywhere://closed", ());
+        if !looked {
+            self.leave(self.front, false);
+        }
+    }
+
+    /// The window that `desk` is of comes in front, and this one opens over it.
+    pub(super) fn bring(&mut self, desk: u64) {
+        let Some(held) = self.desk(desk) else { return };
+        let app = self.app.clone();
+        let told = move |came: Result<Value, String>| {
+            app.state::<Anywhere>().with(|on| match came {
+                Ok(_) => on.open(Some(desk)),
+                // It would open over another app, as if it were of that one.
+                Err(_) => on.refused("silent"),
+            });
+        };
+        held.ask("front", json!({}), Box::new(told));
+    }
+
+    /// Looks where the person is, and opens over it. `from`: they asked back the window of that desk.
+    fn open(&mut self, from: Option<u64>) {
+        self.leave(self.front, true);
+        self.turn += 1;
         let turn = self.turn;
-        if !self.desk.allowed().reads {
-            return self.refused(Why::Reads);
+        self.front = Some(turn);
+        let Some(desk) = (self.system.desk)() else {
+            return self.refused("silent");
+        };
+        if !desk.allowed().reads {
+            return self.refused("reads");
         }
-        let app = app.clone();
-        self.desk.read(Box::new(move |read| {
-            app.state::<Anywhere>().with(|on| {
-                if on.turn == turn {
-                    on.taken(read, mode);
+        let desk: Arc<dyn Desk> = desk.into();
+        self.desks.insert(turn, Arc::clone(&desk));
+        let app = self.app.clone();
+        let told = move |look: Result<Value, String>| {
+            let state = app.state::<Anywhere>();
+            let now = state.open_now();
+            state.with(|on| {
+                if on.is_front(turn) {
+                    on.looked(turn, from, look, &now);
                 }
             });
-        }));
+        };
+        desk.ask("look", json!({}), Box::new(told));
     }
 
-    fn taken(&mut self, read: Result<Taken, Refused>, mode: Option<&'static str>) {
-        match read {
-            Ok(taken) => {
-                self.stand = self.beside(taken.frame.map(|at| Rect {
-                    x: at.x,
-                    y: at.y,
-                    width: at.width,
-                    height: at.height,
-                }));
-                let mode = if taken.text.is_empty() {
-                    "reply"
-                } else {
-                    mode.unwrap_or("correct")
-                };
-                let Taken { text, app, .. } = taken;
-                tell(&self.app, "write://opened", Opened { text, app, mode });
-            }
-            Err(why) => self.refused(why),
+    fn looked(&mut self, desk: u64, from: Option<u64>, look: Result<Value, String>, now: &Now) {
+        let look = match look {
+            Ok(look) => look,
+            Err(why) if why == "closed" => return self.refused("closed"),
+            Err(_) => return self.refused("silent"),
+        };
+        self.stands_at(place(&look["place"]));
+        let opened = Opened {
+            desk,
+            from,
+            look,
+            now: now.told(&self.folder),
+        };
+        tell(&self.app, "anywhere://opened", opened);
+    }
+
+    fn refused(&mut self, why: &'static str) {
+        // Said, and over: pressed again, it is tried again.
+        if let Some(desk) = self.front.take() {
+            self.release(desk);
         }
+        self.stands_at(None);
+        tell(&self.app, "anywhere://refused", json!({ "why": why }));
     }
 
-    fn refused(&mut self, why: impl Into<Why>) {
-        self.stand = self.beside(None);
-        tell(&self.app, "write://refused", Not { why: why.into() });
-    }
-
-    /// By the text, or by the pointer where nobody says where that is.
-    fn beside(&self, text: Option<Rect>) -> Option<Stand> {
+    /// On the screen of what the person is at, or of the pointer where nobody says where that is.
+    fn stands_at(&mut self, place: Option<Rect>) {
         let monitors = self.app.available_monitors().unwrap_or_default();
-        let areas: Vec<Rect> = (monitors.iter())
-            .map(|monitor| {
-                let (scale, room) = (monitor.scale_factor(), monitor.work_area());
-                let at = room.position.to_logical::<f64>(scale);
-                let size = room.size.to_logical::<f64>(scale);
-                Rect {
-                    x: at.x,
-                    y: at.y,
-                    width: size.width,
-                    height: size.height,
-                }
-            })
-            .collect();
+        let areas: Vec<Rect> = monitors.iter().map(room).collect();
         let pointer = || {
             let at = self.app.cursor_position().ok()?;
             // Where screens differ in scale the pointer is told in that of the first.
@@ -194,82 +244,191 @@ impl On {
                 ..Rect::default()
             })
         };
-        Stand::by(text.or_else(pointer).unwrap_or_default(), &areas)
+        self.area = area_of(place.or_else(pointer).unwrap_or_default(), &areas);
+        (self.stands, self.takes) = (true, true);
     }
 
-    /// Asks the model; `wish`, for the last answer another way.
-    pub(super) fn ask(
-        &mut self,
-        work: Work,
-        text: Option<String>,
-        wish: String,
-        picture: Option<Vec<u8>>,
-    ) {
-        let mine = self.asked.fetch_add(1, Ordering::Relaxed) + 1;
-        let (app, asked) = (self.app.clone(), Arc::clone(&self.asked));
-        // It may be told within the call itself: nothing here is locked for it.
-        let heard = move |event: Event| {
-            if asked.load(Ordering::Relaxed) == mine {
-                tell(&app, "write://heard", event);
-            }
+    /// Shows the window as large as its page drew it. Nothing, where it was left meanwhile.
+    pub(super) fn show(&mut self, size: Size, keys: bool) {
+        self.size = size;
+        if !self.stands {
+            return;
+        }
+        self.seen = true;
+        let manner = if self.aside {
+            Manner::Aside
+        } else if keys && std::mem::take(&mut self.takes) {
+            self.keys.store(true, Ordering::Relaxed);
+            Manner::Takes
+        } else {
+            Manner::Stays
         };
-        match text {
-            Some(text) => self.write.ask(work, text, picture, heard),
-            None => self.write.change(work, wish, heard),
+        self.put(size, manner);
+    }
+
+    /// Shows the stack alone, in the same corner, unless the window is open.
+    pub(super) fn corner(&mut self, size: Size) {
+        if self.front.is_none() {
+            self.put(size, Manner::Corner);
         }
     }
 
-    /// The question under way is given up.
-    pub(super) fn stop(&mut self) {
-        self.asked.fetch_add(1, Ordering::Relaxed);
-        self.write.stop();
+    /// On the screen it stood on last, or on the first where that is there no more.
+    fn put(&self, size: Size, manner: Manner) {
+        let monitors = self.app.available_monitors().unwrap_or_default();
+        let areas: Vec<Rect> = monitors.iter().map(room).collect();
+        let Some(area) = (self.area.filter(|area| areas.contains(area))).or(areas.first().copied())
+        else {
+            return;
+        };
+        let (over, at) = (self.system.over, corner(area, size));
+        on_main(&self.app, move || over.show(at, manner));
     }
 
-    /// Shows the card as large as its page drew it. Nothing, where it was left meanwhile.
-    pub(super) fn show(&mut self, width: f64, height: f64, keys: bool) {
-        let Some(stand) = self.stand else { return };
-        let (over, at) = (self.over, stand.at(width, height));
-        let takes = keys && !self.keys.swap(keys, Ordering::Relaxed);
-        on_main(&self.app, move || over.show(at, takes));
+    /// The app has its keys again and the window stays in sight: something is typed or pressed there.
+    pub(super) fn aside(&mut self) {
+        if !self.stands || self.aside {
+            return;
+        }
+        // Where the person had gone into the app themselves, the keys stay there after.
+        self.takes = self.keys.swap(false, Ordering::Relaxed);
+        self.aside = true;
+        self.put(self.size, Manner::Aside);
     }
 
-    /// The card is out of sight and the text is still known: it is put in.
+    /// The window has the keys again after [`Self::aside`], if it is still open.
+    pub(super) fn returns(&mut self) {
+        if std::mem::take(&mut self.aside) {
+            self.show(self.size, true);
+        }
+    }
+
+    /// The window is out of sight and the place is still known: the text is put in.
     pub(super) fn yields(&mut self) {
+        self.shut();
+        self.hide();
+    }
+
+    /// The window over `desk` is left; nothing, where it is open over another by now. `stays`: it is in sight until its page
+    /// has drawn what comes in its place.
+    pub(super) fn leave(&mut self, desk: Option<u64>, stays: bool) {
+        if self.front.is_some() && self.front != desk {
+            return;
+        }
+        (self.front, self.stands) = (None, false);
+        self.shut();
+        if !stays {
+            self.hide();
+        }
+    }
+
+    fn shut(&mut self) {
+        (self.seen, self.aside) = (false, false);
         self.keys.store(false, Ordering::Relaxed);
-        let over = self.over;
+    }
+
+    fn hide(&self) {
+        let over = self.system.over;
         on_main(&self.app, move || over.hide());
     }
 
-    /// The card is left, and all of its text.
-    pub(super) fn leave(&mut self) {
-        self.turn += 1;
-        self.asked.fetch_add(1, Ordering::Relaxed);
-        self.write.leave();
-        self.desk.forget();
-        (self.by, self.stand) = (None, None);
-        self.yields();
+    /// The person did something in the app under the window: its page is told, which asks again what they have chosen.
+    fn touched(&self) {
+        let there = self.stands && !self.aside && !self.keys.load(Ordering::Relaxed);
+        if let Some(desk) = self.front.filter(|_| there) {
+            tell(&self.app, "anywhere://touched", json!({ "desk": desk }));
+        }
     }
 }
 
 impl Drop for On {
     fn drop(&mut self) {
-        self.write.leave();
-        self.desk.forget();
-        let (over, app) = (self.over, self.app.clone());
+        self.desks.clear();
+        let (over, app) = (self.system.over, self.app.clone());
         on_main(&self.app, move || {
             over.hide();
             over.gone();
             if let Some(Err(why)) = app.get_webview_window(CARD).map(|card| card.destroy()) {
-                eprintln!("Localix Code: the card's window did not close: {why}");
+                eprintln!("Localix Wing: the window did not close: {why}");
             }
         });
     }
+}
+
+/// What the window hears of the person comes to its page, and to `keys`, which says whether it has them.
+fn hears(app: &AppHandle, keys: &Arc<AtomicBool>) -> Box<dyn Fn(Heard) + Send + Sync> {
+    let (app, keys, last) = (app.clone(), Arc::clone(keys), Arc::new(AtomicU64::new(0)));
+    Box::new(move |heard| match heard {
+        Heard::Away => {
+            keys.store(false, Ordering::Relaxed);
+            tell(&app, "anywhere://closed", ());
+        }
+        Heard::Came => keys.store(true, Ordering::Relaxed),
+        Heard::Went => keys.store(false, Ordering::Relaxed),
+        Heard::Touched => {
+            let (app, last) = (app.clone(), Arc::clone(&last));
+            let this = last.fetch_add(1, Ordering::Relaxed) + 1;
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(SETTLED).await;
+                // The last of several is the one it has come to.
+                if last.load(Ordering::Relaxed) == this {
+                    app.state::<Anywhere>().with(|on| on.touched());
+                }
+            });
+        }
+    })
+}
+
+/// Whether a press of the shortcut shuts the window, or opens one. One that is `open` and was `looked` for but is not `seen`
+/// is no window to the person, whatever its page is at: a text was being put in, or the page never drew it. It is opened
+/// anew.
+fn shuts(open: bool, looked: bool, seen: bool) -> bool {
+    open && (seen || !looked)
+}
+
+/// The room of a screen, without its menu bar and Dock.
+fn room(monitor: &tauri::Monitor) -> Rect {
+    let (scale, room) = (monitor.scale_factor(), monitor.work_area());
+    let at = room.position.to_logical::<f64>(scale);
+    let size = room.size.to_logical::<f64>(scale);
+    Rect {
+        x: at.x,
+        y: at.y,
+        width: size.width,
+        height: size.height,
+    }
+}
+
+/// A place as the desk tells it; none, it does not.
+fn place(at: &Value) -> Option<Rect> {
+    let of = |name: &str| at.get(name).and_then(Value::as_f64);
+    Some(Rect {
+        x: of("x")?,
+        y: of("y")?,
+        width: of("width")?,
+        height: of("height")?,
+    })
 }
 
 fn on_main(app: &AppHandle, work: impl FnOnce() + Send + 'static) {
     if let Err(why) = app.run_on_main_thread(|| {
         steady(work);
     }) {
-        eprintln!("Localix Code: the card was not moved: {why}");
+        eprintln!("Localix Wing: the window was not moved: {why}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::shuts;
+
+    #[test]
+    fn the_shortcut_goes_by_what_is_seen() {
+        assert!(!shuts(false, false, false));
+        // Still being looked for: the person thinks better of it.
+        assert!(shuts(true, false, false));
+        assert!(shuts(true, true, true));
+        // A text did not go in and nobody showed the window after.
+        assert!(!shuts(true, true, false));
     }
 }

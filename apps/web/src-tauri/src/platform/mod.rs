@@ -2,7 +2,7 @@
 //! (what it attaches to the app and what capabilities it tells the page). Which one is built is
 //! chosen here alone; nothing else in the shell names a system.
 
-use tauri::{AppHandle, Builder, RunEvent, Wry};
+use tauri::{AppHandle, Builder, Context, RunEvent, Wry};
 
 #[cfg(target_os = "android")]
 mod android;
@@ -21,9 +21,9 @@ pub(crate) trait Platform {
     fn attach(builder: Builder<Wry>) -> Builder<Wry>;
     /// What the system does as the app runs (its icon pressed again, its end); nothing by default.
     fn ran(_app: &AppHandle, _event: &RunEvent) {}
-    /// Brings a window of the person's in front, and says its name; none where there is none.
-    fn in_front(_app: &AppHandle) -> Option<String> {
-        None
+    /// The app's configuration, as the build wrote it or with what is this one's own.
+    fn context(built: Context) -> Context {
+        built
     }
     /// What the page may use here, by the names the page knows (`host/platform/shell.ts`).
     const CAPABILITIES: &'static [&'static str];
@@ -36,7 +36,7 @@ pub(crate) use ios::Ios as Current;
 #[cfg(target_os = "linux")]
 pub(crate) use linux::Linux as Current;
 #[cfg(target_os = "macos")]
-pub(crate) use macos::Macos as Current;
+pub(crate) use macos::{Macos as Current, Wing};
 #[cfg(target_os = "windows")]
 pub(crate) use windows::Windows as Current;
 

@@ -1,24 +1,27 @@
 /**
- * The page of the card over other apps (`index.html?card=1`): the ui's card alone, in the
- * person's look, over the shell's way to other apps. No account, no machine, no store and no
- * errors sent: the card holds what the person types elsewhere, and lives as the shell shows it.
+ * Localix Wing's page (`index.html?card=1`), the window over other apps: the ui's own page of it, in
+ * the person's look, over this computer's localixd and the shell's way to other apps. Wing is a
+ * program of its own with a storage of its own, so what the person set in Localix Code comes to it
+ * by the shell. No account, no project's window and no errors sent: it holds what the person has in
+ * another app, and lives as the shell shows it.
  */
-import type { WriteCardPort } from '@localix-code/ui'
-import { applyPreferences, followOtherWindows, WriteCard } from '@localix-code/ui'
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
+import { applyPreferences, takePreferences } from '@localix-code/ui'
 
-export function startCard(root: HTMLElement, port: WriteCardPort): void {
-  // The document is clear round the card (`page.css`), and the window's width is the card's: it says
-  // nothing of the screen, so no phone's type and layout.
+import { currentPlatform } from '../src/host/platform/index.ts'
+import { followGround } from '../src/host/platform/tauri-ground.ts'
+import type { SpotShell } from '../src/host/platform/tauri-spot.ts'
+import { startSpot } from '../src/host/spot/spot-window.ts'
+
+export function startCard(root: HTMLElement, shell: SpotShell): void {
+  // The document is clear round the window (`page.css`), and its width says nothing of the screen,
+  // so no phone's type and layout.
   const { dataset } = document.documentElement
   dataset['card'] = ''
   dataset['frame'] = ''
   applyPreferences()
-  followOtherWindows()
-  createRoot(root).render(
-    <StrictMode>
-      <WriteCard port={port} />
-    </StrictMode>,
-  )
+  shell.looks(takePreferences)
+  followGround(shell.look)
+  const machine = currentPlatform().thisMachine
+  if (machine === null) throw new Error('this computer has no localixd to reach')
+  startSpot(root, shell, machine.connect)
 }

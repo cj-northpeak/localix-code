@@ -1,27 +1,36 @@
 //! The card over other apps on the Mac (`crate::anywhere`): a panel of the system's own that has the keys while the app
 //! under it stays in front (`localix_macos::card`).
 
-use localix_macos::card::{self, Frame};
+use localix_macos::card::{self, Frame, Keys, Told};
 use tauri::WebviewWindow;
 
-use crate::anywhere::{Over, Rect, System};
+use crate::anywhere::{Heard, Manner, Over, Rect, System};
 
 /// What the Mac gives to write in any app.
 pub(super) const SYSTEM: System = System {
     desk: localix_desk::desk,
     over: &Panel,
+    chat: super::wing::send,
 };
 
 struct Panel;
 
 impl Over for Panel {
-    fn stand(&self, window: &WebviewWindow, left: Box<dyn Fn() + Send + Sync>) -> bool {
+    fn stand(&self, window: &WebviewWindow, heard: Box<dyn Fn(Heard) + Send + Sync>) -> bool {
+        let told = move |told| {
+            heard(match told {
+                Told::Away => Heard::Away,
+                Told::Came => Heard::Came,
+                Told::Went => Heard::Went,
+                Told::Touched => Heard::Touched,
+            });
+        };
         window
             .ns_window()
-            .is_ok_and(|window| card::stand(window.addr(), left))
+            .is_ok_and(|window| card::stand(window.addr(), Box::new(told)))
     }
 
-    fn show(&self, at: Rect, keys: bool) {
+    fn show(&self, at: Rect, manner: Manner) {
         let Rect {
             x,
             y,
@@ -34,7 +43,13 @@ impl Over for Panel {
             width,
             height,
         };
-        card::show(frame, keys);
+        let has = match manner {
+            Manner::Takes => Keys::Taken,
+            Manner::Stays => Keys::Left,
+            Manner::Aside => Keys::Lent,
+            Manner::Corner => Keys::Never,
+        };
+        card::show(frame, has);
     }
 
     fn hide(&self) {
@@ -43,5 +58,9 @@ impl Over for Panel {
 
     fn gone(&self) {
         card::gone();
+    }
+
+    fn look(&self, light: Option<bool>) {
+        card::appear(light);
     }
 }

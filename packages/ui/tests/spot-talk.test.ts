@@ -1,0 +1,180 @@
+/**
+ * The window over other apps as it is used: a session made ahead that no list has, a button's press
+ * as its message with the app as its chip, the chip's text written as the message goes, and all of
+ * it gone when it is left for good.
+ */
+import { afterEach, expect, test } from 'bun:test'
+
+import { setPreference } from '../src/lib/preferences.ts'
+import { SpotSessions } from '../src/spot/spot-session.ts'
+import { SpotTalk } from '../src/spot/spot-talk.ts'
+import { machine, NOW, opened, shell, turns } from './support/spot.ts'
+
+afterEach(() => setPreference('keepIdeas', false))
+
+test('a session is ready before the window opens, as an own one with what is open', () => {
+  const at = machine()
+  const { port, tell } = shell()
+  const talk = new SpotTalk(at.store, port, () => ['en'])
+  tell({ kind: 'now', now: NOW })
+  expect(at.of('session.new')).toEqual([
+    {
+      type: 'session.new',
+      harness: 'codex' as never,
+      cwd: '/w/shop',
+      prompt: null,
+      model: null,
+      own: { options: NOW.options },
+    },
+  ])
+  at.answer()
+  tell(opened())
+  expect(String(talk.state().session)).toBe('s1')
+  // Another project is open by the next time: the one made ahead is taken back for its own.
+  tell({ kind: 'closed' })
+  tell({ kind: 'now', now: { ...NOW, folder: '/w/other' } })
+  expect(at.of('session.delete')).toHaveLength(1)
+  expect(at.of('session.new').at(-1)).toMatchObject({ cwd: '/w/other' })
+})
+
+test('a button is a message with the app as its chip, pressed too soon or not', async () => {
+  const at = machine()
+  const { port, tell, called } = shell()
+  const talk = new SpotTalk(at.store, port, () => ['en'])
+  tell(opened())
+  talk.press('fix')
+  expect(at.of('prompt')).toEqual([])
+  at.answer()
+  await turns()
+  expect(at.of('prompt')).toMatchObject([
+    {
+      session: 's1',
+      parts: [
+        { kind: 'ref', ref: { kind: 'view', at: 'fix', label: 'Mail: Cats' } },
+        { kind: 'text', text: ' Fix' },
+      ],
+    },
+  ])
+  // Its chip's text: the lines by their numbers, and nothing of the window that Fix has no use for.
+  const brief = await talk.view('fix')
+  expect(brief).toContain('1| teh cat')
+  expect(brief).not.toContain('Do you like it?')
+  expect(called).toEqual([])
+})
+
+test('one’s own words take the window’s text, once while it stays the same', async () => {
+  const at = machine()
+  const { port, tell } = shell()
+  const talk = new SpotTalk(at.store, port, () => ['en'])
+  tell(opened())
+  at.answer()
+  const first = await talk.view('own')
+  expect(first).toContain('Do you like it?')
+  expect(first).toContain('You are in Localix Wing')
+  const second = await talk.view('own')
+  expect(second).not.toContain('Do you like it?')
+  expect(second).not.toContain('You are in Localix Wing')
+  expect(second).toContain('teh cat')
+})
+
+test('a text written for them is told what the project has, once; a corrected one is not', async () => {
+  const at = machine()
+  const { port, tell } = shell()
+  const talk = new SpotTalk(at.store, port, () => ['en'])
+  tell(opened())
+  at.answer()
+  expect(await talk.view('fix')).not.toContain('prices.md')
+  const reply = await talk.view('reply')
+  expect(reply).toContain('<project-files>\nprices.md\n</project-files>')
+  expect(reply).toContain('Before you write')
+  expect(await talk.view('reply')).not.toContain('prices.md')
+})
+
+test('a talk that was left stays, however long, and only past a great many does the oldest go', () => {
+  const at = machine()
+  const sessions = new SpotSessions(at.store, () => undefined)
+  const talks = Array.from({ length: 25 }, () => {
+    sessions.open(NOW, null)
+    if (sessions.current() === null) at.answer()
+    sessions.used()
+    const talk = sessions.current()
+    sessions.leave()
+    at.answer()
+    return talk
+  })
+  expect(at.of('session.delete')).toEqual([{ type: 'session.delete', id: talks[0] as never }])
+  expect(sessions.open(NOW, talks[1] ?? null)).toBe(true)
+})
+
+test('a talk whose agent failed is gone on with', () => {
+  const at = machine()
+  const sessions = new SpotSessions(at.store, () => undefined)
+  sessions.open(NOW, null)
+  at.answer()
+  sessions.used()
+  const talk = sessions.current()
+  sessions.leave()
+  at.tells('s1', { queueHeld: 'error' })
+  expect(sessions.open(NOW, talk)).toBe(true)
+  expect(at.of('session.delete')).toEqual([])
+})
+
+test('localixd gone took the sessions; back, another is made', () => {
+  const at = machine()
+  const sessions = new SpotSessions(at.store, () => undefined)
+  sessions.open(NOW, null)
+  at.answer()
+  at.goes('stopped')
+  expect(sessions.current()).toBeNull()
+  at.goes('ready')
+  expect(at.of('session.new')).toHaveLength(2)
+})
+
+test('another agent’s model picked here is the window’s, and no chat is made', () => {
+  const at = machine()
+  const { port, tell } = shell()
+  const talk = new SpotTalk(at.store, port, () => ['en'])
+  tell(opened())
+  at.answer()
+  const from = talk.state().session
+  if (from === null) throw new Error('no session')
+  const model = { from, option: 'model', value: 'claude/fast' }
+  const harness = 'claude' as never
+  talk.post({ type: 'session.new', harness, cwd: null, prompt: null, model })
+  expect(at.of('session.new').at(-1)).toMatchObject({
+    harness: 'claude',
+    model: null,
+    own: { options: [{ option: 'model', value: 'claude/fast' }] },
+  })
+})
+
+test('a picture goes with the words for what has none', async () => {
+  const at = machine()
+  const { port, tell } = shell()
+  const talk = new SpotTalk(at.store, port, () => ['en'])
+  tell(opened())
+  at.answer()
+  talk.press('describe')
+  await turns()
+  const [prompt] = at.of('prompt')
+  expect(prompt && 'parts' in prompt ? prompt.parts?.at(-1) : null).toMatchObject({
+    kind: 'image',
+    mime: 'image/jpeg',
+  })
+})
+
+test('an agent that is done by the time the page hears of it is not waited for', async () => {
+  const at = machine()
+  const { port, tell } = shell()
+  const talk = new SpotTalk(at.store, port, () => ['en'])
+  tell(opened())
+  at.answer()
+  talk.press('fix')
+  await turns()
+  expect(talk.state().starting).toBe(true)
+  const asked = { echo: 'k1', parts: [] }
+  at.tells('s1', { items: [asked] as never })
+  expect(talk.state().starting).toBe(true)
+  at.tells('s1', { items: [asked, { markdown: 'the cat' }] as never })
+  expect(talk.state().starting).toBe(false)
+})

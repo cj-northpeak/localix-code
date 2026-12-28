@@ -1,7 +1,8 @@
 //! The system's notifications the shell follows for the app's whole life: this Mac or its displays
 //! waking (`follow_wake`), so every `WebView` is woken after sleep, a window out of full screen
 //! (`follow_full_screen_left`), told once the system's own animation is over, and the display's
-//! accessibility settings changed (`follow_display`), whichever app is in front.
+//! accessibility settings changed (`follow_display`), whichever app is in front; and the person logging
+//! out or shutting the Mac down (`follow_power_off`).
 
 use std::ptr::NonNull;
 use std::sync::Arc;
@@ -11,7 +12,7 @@ use localix_steady::steady;
 use objc2_app_kit::{
     NSWindowDidExitFullScreenNotification, NSWorkspace,
     NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification, NSWorkspaceDidWakeNotification,
-    NSWorkspaceScreensDidWakeNotification,
+    NSWorkspaceScreensDidWakeNotification, NSWorkspaceWillPowerOffNotification,
 };
 use objc2_foundation::{NSNotification, NSNotificationCenter, NSNotificationName};
 
@@ -60,6 +61,14 @@ pub fn follow_full_screen_left(heard: Box<dyn Fn() + Send + Sync>) {
 pub fn follow_display(heard: Box<dyn Fn() + Send + Sync>) {
     // SAFETY: AppKit's static name, valid for the process's lifetime.
     let name = unsafe { NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification };
+    let center = NSWorkspace::sharedWorkspace().notificationCenter();
+    follow(&center, &[name], heard);
+}
+
+/// Calls `heard` as the person logs out, restarts or shuts down: each app is about to be ended.
+pub fn follow_power_off(heard: Box<dyn Fn() + Send + Sync>) {
+    // SAFETY: AppKit's static name, valid for the process's lifetime.
+    let name = unsafe { NSWorkspaceWillPowerOffNotification };
     let center = NSWorkspace::sharedWorkspace().notificationCenter();
     follow(&center, &[name], heard);
 }

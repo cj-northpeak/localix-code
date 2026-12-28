@@ -34,6 +34,20 @@ interface HostStart {
   readonly run: () => void
 }
 
+/**
+ * A chat in a small window over another app: nothing of the project's stands over its composer
+ * (Git, tips, what is open), and nothing of the turn under its words, only what needs the person.
+ */
+export interface Small {
+  /** What the empty field asks for while the agent is not at work. */
+  readonly asks: string
+  /** The line under the field, in the place of the composer's tools; `model` opens their
+   *  picker, `restore` gives the keys back to the field. */
+  readonly foot: (model: () => void, restore: () => void) => ReactNode
+  /** What the window itself asks the person, in the field's place; null, nothing. */
+  readonly ask: ReactNode
+}
+
 export interface Slots {
   /** What an empty chat offers of the host's own, before the chat's rows; none elsewhere. */
   readonly starts?: readonly HostStart[]
@@ -57,6 +71,8 @@ export interface Slots {
   /** The chat is a pane of a bigger window (the web's workspace): the model picker rises over the
    *  composer, the chat's own width, rather than a drawer over the whole window. */
   readonly pickerOverComposer?: boolean
+  /** The chat is a small window over another app (`Small`). */
+  readonly small?: Small
   /** The composer always names the mode, not only one that acts unasked: for an app where what
    *  the agent does without a question costs money. */
   readonly modeInSight?: true

@@ -92,6 +92,11 @@ test('things alone are sent, a blank is not, and the editor goes last', () => {
   expect(draftParts({ text: '  \n', parts: [] }, editor)).toEqual([])
   const draft = placeLast({ text: '/review', parts: [] }, [cart])
   expect(draftParts(draft, editor)).toEqual([text('/review '), cart, { kind: 'ref', ref: editor }])
+  // What is open stands a space from the last word, not run into it.
+  expect(draftParts({ text: 'why here?', parts: [] }, editor)).toEqual([
+    text('why here? '),
+    { kind: 'ref', ref: editor },
+  ])
 })
 
 test('a message taken back stands on its own line as it was written, twice the same file too', () => {

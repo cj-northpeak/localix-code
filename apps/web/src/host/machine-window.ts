@@ -9,7 +9,7 @@
  */
 import type { Intent, WindowRoute } from '@localix-code/contracts'
 import { NO_PLACE } from '@localix-code/contracts'
-import type { PageActions } from '@localix-code/runtime'
+import type { PageActions, Product, Toolbox } from '@localix-code/runtime'
 import { consoleLog, workspaceOf } from '@localix-code/runtime'
 import type {
   Carry,
@@ -67,6 +67,8 @@ export interface WindowAt {
 export interface MachineWay {
   /** A new connection to the machine at each attempt. */
   readonly connect: Reaching
+  /** The product the window is (`MachineHostDeps`). */
+  readonly product?: Product
   /** Makes ready what the next connection starts from; none, nothing is. */
   readonly prepare?: () => Promise<void>
   /** The machine is reached through the relay, not on this computer. */
@@ -115,6 +117,12 @@ export interface MachineWindowDeps extends MachineWay {
    *  person works): it follows neither the page's title nor its address and keeps no place, until
    *  the pool turns the page to it (`WarmWindowPool.acquire`). */
   readonly quiet?: true
+  /** What this window serves its agents, and the screens its chips may point at, where the window is
+   *  not the workspace's (the one over another app, `spot/spot-window.ts`). */
+  readonly instead?: {
+    readonly tools: (chat: string) => Toolbox
+    readonly view: (at: string) => Promise<string | null>
+  }
 }
 
 /** What a host's window is drawn from and acts by. */
@@ -197,12 +205,13 @@ function openMachineClient(
       post: at.post,
       copy: (text) => navigator.clipboard.writeText(text),
       version: APP_VERSION,
+      ...(deps.product ? { product: deps.product } : {}),
       log: consoleLog,
       workspace: { folder: deps.at.folder, ask: at.asks.ask },
       ...(deps.walk ? { openFolder: () => at.walk.open() } : {}),
       ...(deps.missed ? { missed: deps.missed } : {}),
       ...(deps.actions ? { actions: deps.actions } : {}),
-      window: at.served(),
+      ...(deps.instead ?? { window: at.served() }),
       ...(at.pages ? { pages: { live: at.pages, docs: at.docs } } : {}),
       ...(deps.probes ? { pageReading: pageReading(deps.probes, deps.hands === true) } : {}),
     })

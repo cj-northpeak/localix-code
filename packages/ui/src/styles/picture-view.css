@@ -13,6 +13,20 @@
   -webkit-touch-callout: none;
 }
 
+/* In a window no larger than what it holds the picture is a page of it, as tall as the window grows,
+   and no taller than the picture, under the line that goes back: a corner of the page behind is out of the person's sight. */
+.lx-in-page.lx-picture-page {
+  max-height: none;
+}
+
+.lx-picture-page > .lx-picture-view {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  min-height: var(--lx-well-sm);
+  max-height: calc(var(--lx-well-lg) + var(--lx-well-sm));
+}
+
 /* One picture, not two: its small one is out of sight until the large one is back in its place. */
 :is(.lx-app, .lx-ground) [data-flown] {
   visibility: hidden !important;

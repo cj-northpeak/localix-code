@@ -2,7 +2,7 @@
  * Everything the catalogue shows, in groups (TERM-123, owner 2026-12-14): the foundations, the
  * primitives, the dialogs (stories and questions), the steps of signing in, the phone's server
  * and the first agent, the terminal's states, the code editor's,
- * a web page's, the card over other apps, and the screens, the fixtures' stories sorted by what they show. Each entry is a frame of its
+ * a web page's, the window over other apps, and the screens, the fixtures' stories sorted by what they show. Each entry is a frame of its
  * own, its address the one the page opens alone; how it is laid out (`fit`): a page of
  * specimens, a window, or a screen at several widths. A story no group names lands in Other, so
  * a new one is never lost (`entries.test.ts` keeps Other empty).
@@ -10,7 +10,6 @@
 import { SCREENS } from './screens.ts'
 import { STORY_NAMES, TERMINAL_STATE_NAMES } from '@localix-code/fixtures'
 
-import { CARD_FRAMES } from './card-frame.tsx'
 import { CONTROLS } from './control-frame.tsx'
 import { EDITOR_STATES } from './editor-frame.tsx'
 import { FOUNDATIONS } from './foundation-frame.tsx'
@@ -19,6 +18,7 @@ import { PAGE_STATES } from './page-frame.tsx'
 import { SERVER_STATES } from './server-story.tsx'
 import type { Shown } from './shown-entries.ts'
 import { SHOWN } from './shown-entries.ts'
+import { SPOT_FRAMES } from './spot-states.ts'
 import { WINDOWS } from './window-entries.ts'
 
 /** How a frame is laid out: specimens down a page, one window, or a screen at several widths. */
@@ -221,11 +221,11 @@ export const ENTRIES: readonly Entry[] = [
     src: `?device=${state}`,
     fit: 'window' as const,
   })),
-  ...CARD_FRAMES.map(([state, label]) => ({
-    id: `card:${state}`,
+  ...SPOT_FRAMES.map(([state, label]) => ({
+    id: `spot:${state}`,
     label,
     group: 'Over other apps',
-    src: `?card=${state}`,
+    src: `?spot=${state}`,
     fit: 'page' as const,
   })),
   ...WINDOWS.map(([state, press, label]) => ({

@@ -1,0 +1,129 @@
+/**
+ * What a host's shell gives the window over other apps (docs/ui.md "Over other apps"): where the
+ * person is, what else that app shows, and a text put there; the agent and the session are the
+ * page's own (`machine-window.ts`). What the shell's desk answers is parsed where it comes in
+ * (`apps/web` `tauri-spot.ts`).
+ */
+import type { Idea } from './idea.ts'
+import type { Spot } from './spot.ts'
+
+/** Where the person is as they call the window, and the text a change is made to: what is
+ *  selected, else all of the field; empty, there is none. */
+export interface Look {
+  readonly spot: Spot
+  readonly text: string
+  /** The system's own name for the window, the same one while that stands. */
+  readonly window: string
+}
+
+/** The words round the place, also those scrolled out of sight. */
+export interface Around {
+  readonly before: string
+  readonly after: string
+  /** How the page begins, where that is not in `before`. */
+  readonly page: string
+}
+
+/** A command of the app's own menu. */
+export interface MenuCommand {
+  readonly path: readonly string[]
+  readonly keys: string
+  readonly on: boolean
+}
+
+/** What is open in Localix Code: the chat's own folder and what a session starts with to be the
+ *  same agent. `folder` is always there: the shell has one for no project. */
+export interface SpotNow {
+  readonly project: string | null
+  readonly folder: string
+  readonly harness: string | null
+  readonly options: readonly { readonly option: string; readonly value: string }[]
+}
+
+/** Why the shell has nothing to show: it may not read, the app is left alone, or says nothing. */
+export const SPOT_REFUSALS = ['reads', 'closed', 'silent'] as const
+export type SpotRefusal = (typeof SPOT_REFUSALS)[number]
+
+export type SpotTold =
+  | {
+      readonly kind: 'opened'
+      /** The shell's hold on that app and window, which every question of it names. */
+      readonly desk: number
+      /** The hold whose window the person asked back (`bring`); null, they pressed the shortcut. */
+      readonly from: number | null
+      readonly look: Look
+      readonly now: SpotNow
+    }
+  /** The person clicked or typed in the app under the open window: they may have chosen something. */
+  | { readonly kind: 'touched'; readonly desk: number }
+  /** What is open changed: the next session is made ready for it. */
+  | { readonly kind: 'now'; readonly now: SpotNow }
+  | { readonly kind: 'refused'; readonly why: SpotRefusal }
+  /** The person is done with the window: the shortcut again, or another app. */
+  | { readonly kind: 'closed' }
+
+/** In the place of what was read, or behind it. */
+export type SpotHow = 'instead' | 'after'
+
+export type SpotPut =
+  | { readonly kind: 'done' }
+  /** Not put in: it is on the clipboard, and why. */
+  | { readonly kind: 'copied'; readonly why: string }
+
+/** What the system lets the app do: read other apps and act there, see their windows. */
+export interface SpotLeaves {
+  readonly reads: boolean
+  readonly sees: boolean
+}
+
+/** A picture of the app's window, or why there is none: no leave yet, the system asking for it just
+ *  now, or nothing to see. */
+export type SpotShot =
+  | { readonly kind: 'shot'; readonly mime: string; readonly data: string }
+  | { readonly kind: 'sees' }
+  | { readonly kind: 'unseen' }
+
+interface SpotSize {
+  readonly width: number
+  readonly height: number
+  readonly keys: boolean
+  /** The stack alone, only to be noticed: it stands over every app and never takes the keys. */
+  readonly corner: boolean
+}
+
+export interface SpotPort {
+  /** Hears what the shell tells, until the returned call. */
+  readonly hear: (heard: (told: SpotTold) => void) => () => void
+  /** Looks again where the person is in that window; null: they went to another app, or, but for
+   *  `any`, there is neither a text there nor anything chosen. */
+  readonly again: (desk: number, any: boolean) => Promise<Look | null>
+  readonly around: (desk: number) => Promise<Around>
+  /** The picture of that window's app, as an address a page can show. */
+  readonly icon: (desk: number) => Promise<string>
+  readonly commands: (desk: number) => Promise<readonly MenuCommand[]>
+  /** The names of what the project has, what is written for people first; no file is opened. */
+  readonly files: (project: string) => Promise<readonly string[]>
+  readonly shot: (desk: number) => Promise<SpotShot>
+  readonly put: (desk: number, text: string, how: SpotHow) => Promise<SpotPut>
+  /** Shows the window at the size its page is drawn; `keys`, it takes the keyboard. */
+  readonly size: (size: SpotSize) => void
+  /** The keys are the app's again, and the window out of sight; `stays`: the stack is drawn in its
+   *  place at once. `desk`: what it was open over; one opened over another meanwhile stays. */
+  readonly leave: (desk: number | null, stays: boolean) => void
+  /** Nothing more is asked of that app and window. */
+  readonly release: (desk: number) => void
+  /** Brings that window in front; the shell then opens this one over it. */
+  readonly bring: (desk: number) => void
+  /** Brings Localix Code's window in front, on a new chat with this text in its field. */
+  readonly chat: (text: string) => void
+  readonly allow: (what: keyof SpotLeaves) => void
+  /** Keeps an idea for the project; its file, and that it was kept before. */
+  readonly keep: (
+    project: string,
+    idea: Idea,
+    from: string,
+  ) => Promise<{ readonly file: string; readonly again: boolean }>
+  readonly unkeep: (file: string) => void
+  /** What went wrong and is not the person's to mend, for the log. */
+  readonly warn: (text: string) => void
+}

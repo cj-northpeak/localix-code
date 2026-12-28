@@ -25,6 +25,7 @@ import type { DraftSlot } from '../composer/toolbar.tsx'
 import { Composer } from '../composer/composer.tsx'
 import { BUSY, RUNNING } from '../lib/session-facts.ts'
 import { mainItems } from '../lib/subagents.ts'
+import { useSlots } from '../slots.tsx'
 import { Asks, asking } from './asks.tsx'
 import type { Alert } from './alert.ts'
 import { AlertLine } from './alert-line.tsx'
@@ -84,13 +85,14 @@ function Over(props: {
   readonly workspace: WorkspaceView
 }) {
   const { session, suggest, said, workspace } = props
+  const { small } = useSlots()
   return (
     <>
       {suggest ? (
         <PromptSuggestions session={session.id} suggestions={session.suggestions} />
       ) : null}
       {said ? <AlertLine alert={said} /> : null}
-      <GitChips workspace={workspace} />
+      {small ? null : <GitChips workspace={workspace} />}
     </>
   )
 }

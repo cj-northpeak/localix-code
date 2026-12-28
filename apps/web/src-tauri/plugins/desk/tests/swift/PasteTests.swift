@@ -129,6 +129,16 @@ struct PasteTests {
         #expect(await Paste.until(within: .seconds(2)) { there == "the person's" })
     }
 
+    @Test func filesAreAskedForAsTextIs() async {
+        let paste = Paste(on: board, press: app(after: .milliseconds(20)) {
+            board.clearContents()
+            board.writeObjects([NSURL(fileURLWithPath: "/tmp/a b.txt")])
+        }, touches: { 0 })
+        #expect(await paste.copiedFiles() == ["/tmp/a b.txt"])
+        #expect(there == "the person's")
+        #expect(await paste.copied() == nil, "a file is no text")
+    }
+
     @Test func whatThePersonCopiesMeanwhileStays() async {
         let paste = Paste(on: board, press: app(after: .milliseconds(100)) {
             board.clearContents()

@@ -16,8 +16,7 @@ publish = false
 localix-steady = { path = "../../steady" }
 # The page hears why nothing was read, and what became of a text, as these types say it.
 serde = { version = "=1.0.230", features = ["derive"] }
-
-[dev-dependencies]
+# A question about the app in front and its answer.
 serde_json = "1"
 
 [lints.rust]

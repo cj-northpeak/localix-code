@@ -31,6 +31,7 @@ import {
   consoleLog,
   createPageClient,
   followPresence,
+  LOCALIX_CODE,
   pageActions,
   presenceOf,
 } from '@localix-code/runtime'
@@ -105,6 +106,7 @@ async function chat(first: Opened): Promise<void> {
       title: 'Localix Code for Chrome',
       version: pkg.version,
     },
+    product: LOCALIX_CODE,
     view: VIEW,
     answers: (parts) =>
       panelIntents(

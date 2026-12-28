@@ -87,14 +87,14 @@ export function useWindowSubscriptions(
     if (platform.recents === null || store === null) return undefined
     return followRecents(store, platform.recents)
   }, [platform.recents, store])
-  // The text of other apps: what is open here is what its answers come from, and one the person
-  // goes on with in a chat stands in a new one's field, not sent.
+  // Localix Wing: what is open here is what its answers come from, and a text the person goes on
+  // with in a chat stands in a new one's field, not sent.
   useEffect(() => {
-    const { write } = platform
-    if (write === null || store === null) return undefined
+    const { wing } = platform
+    if (wing === null || store === null) return undefined
     const stops = [
-      followOpenNow(store, here, write.now),
-      write.chats((text) => takeShared(store, { subject: null, text, files: [], missed: [] })),
+      followOpenNow(store, here, wing.now),
+      wing.chats((text) => takeShared(store, { subject: null, text, files: [], missed: [] })),
     ]
     return () => {
       for (const stop of stops) stop()

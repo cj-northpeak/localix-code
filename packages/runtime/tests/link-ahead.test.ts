@@ -31,6 +31,7 @@ test('a chat asked for as the connection opens goes right behind initialize', as
     },
     log: quiet,
     client: { name: 'test', version: '0.0.0' },
+    product: undefined,
   })
   const chat = { sessionId: '6f1c2a9e', cwd: '/w', mcpServers: [] }
   link.call({ kind: 'call', call: 3, method: 'session/resume', params: chat })

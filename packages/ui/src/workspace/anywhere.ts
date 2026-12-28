@@ -1,13 +1,13 @@
 /**
  * The shortcuts that work in any app (docs/ui.md "The keyboard reaches everything"): New Session
- * from Any App brings the window in front on a new chat, and two work on the text of the app in
- * front while the person has that on (`write/write-on.ts`). The system gives such a key to the
+ * from Any App brings the window in front on a new chat, and Open Wing opens Localix Wing's small
+ * window over the app in front while the person has that on (`wing/wing-on.ts`). The system gives such a key to the
  * app's shell alone, so a host with one takes them (`takeAnywhereKeys`) and is told each chord by
  * the key's id as the person changes it, takes it off or no longer wants it; one that is not
  * wanted, or a host that takes none (a browser), has it in no list of Settings.
  */
 import { showToast } from '../toast/store.ts'
-import { followWrite, writeOn } from '../write/write-on.ts'
+import { followWing, wingOn } from '../wing/wing-on.ts'
 import type { AnywhereKeyId, WorkspaceKey } from './key-table.ts'
 import { isAnywhere, onMac, WORKSPACE_KEYS } from './key-table.ts'
 import { keyLabel } from './keys.ts'
@@ -17,8 +17,7 @@ let taken = false
 
 /** When each is wanted; one not named here always is. */
 const WANTED: Partial<Record<AnywhereKeyId, () => boolean>> = {
-  'write-anywhere': writeOn,
-  'translate-anywhere': writeOn,
+  'open-wing': wingOn,
 }
 const wanted = (id: AnywhereKeyId): boolean => WANTED[id]?.() ?? true
 
@@ -55,7 +54,7 @@ export function takeAnywhereKeys(take: TakeKeys): () => void {
     }
   }
   again(false)
-  const stops = [followBindings(() => again(true)), followWrite(again)]
+  const stops = [followBindings(() => again(true)), followWing(again)]
   return () => {
     taken = false
     for (const stop of stops) stop()

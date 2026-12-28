@@ -124,13 +124,20 @@ export function attachedAlready(implicit: ContextRef | null, parts: readonly Dra
 
 /**
  * What a prompt sends: the draft piece by piece as it is read, the blank at its ends let go, then
- * the implicit ref, when kept and not attached already. Empty when there is nothing.
+ * the implicit ref, when kept and not attached already, a space from the last word. Empty when
+ * there is nothing.
  */
 export function draftParts(draft: Draft, implicit: ContextRef | null): DraftPart[] {
   const pieces = piecesOf({ ...draft, text: draft.text.trim() })
   if (pieces.length === 0) return []
   const extra = implicit !== null && !attachedAlready(implicit, draft.parts)
-  return extra ? [...pieces, { kind: 'ref', ref: implicit }] : pieces
+  if (!extra) return pieces
+  const last = pieces.at(-1)
+  const words = last !== undefined && !stands(last) ? [{ ...last, text: `${last.text} ` }] : null
+  return [
+    ...(words === null ? pieces : [...pieces.slice(0, -1), ...words]),
+    { kind: 'ref', ref: implicit },
+  ]
 }
 
 /** Whether `part` is a comment on an element of a page. */

@@ -31,6 +31,9 @@ export interface Way extends Screen {
 export interface Start {
   /** How the chat's client names itself to localixd. */
   readonly client: { readonly name: string; readonly title: string; readonly version: string }
+  /** The app's product to localixd (`ai.localix/product`): its chats are kept under the key, and the list
+   *  holds them alone; `unclaimed`, those of no product beside them. Left out, it holds every product's. */
+  readonly product?: { readonly key: string; readonly unclaimed?: true }
   /** The folder chats start in: an absolute path on the machine. */
   readonly folder: string
   readonly tools: readonly Tools[]

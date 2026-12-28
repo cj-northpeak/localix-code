@@ -15,8 +15,8 @@
  * this client's own over ACP), where the host gives one.
  */
 import { type HostMessage, type ViewId, viewId, type WorkspaceAsk } from '@localix-code/contracts'
-import type { ChromeParts, DaemonWindowParts, Log } from '@localix-code/runtime'
-import type { PageActions, PageClient, WindowDocs } from '@localix-code/runtime'
+import type { ChromeParts, DaemonWindowParts, Log, Product } from '@localix-code/runtime'
+import type { PageActions, PageClient, Toolbox, WindowDocs } from '@localix-code/runtime'
 import {
   attachAnswers,
   createPageClient,
@@ -24,6 +24,7 @@ import {
   chromeBrowser,
   daemonTerminal,
   daemonWindow,
+  LOCALIX_CODE,
   momentNow,
   pageActions,
   pageIntents,
@@ -160,6 +161,8 @@ export interface MachineHostDeps {
   readonly post: (message: HostMessage) => void
   readonly copy: (text: string) => Promise<void>
   readonly version: string
+  /** The product the page is, where it is not Localix Code itself (Localix Wing). */
+  readonly product?: Product
   readonly log: Log
   /**
    * A project of the machine shown as a workspace around the chat: new chats start in its
@@ -179,6 +182,9 @@ export interface MachineHostDeps {
    * that chat's tabs, terminals on the machine; none where the host serves none.
    */
   readonly window?: MachineWindow
+  /** Tools of the host's own in its place, for the sessions this client makes and no other of the
+   *  machine's (the window over another app, whose tool is that app). */
+  readonly tools?: (chat: string) => Toolbox
   /** The window's own pages (the Mac's in-app browser) and the documents that hold their tabs,
    *  read for a page chip as a message goes and listed for `@ › Pages`; none where a link opens
    *  outside. */
@@ -186,6 +192,9 @@ export interface MachineHostDeps {
   /** What the agents' hands add to a page as a message reads it (its selection, their access);
    *  none where they have no hands in the window's pages. */
   readonly pageReading?: PageReading
+  /** Reads the text of a screen a `view` chip points at, by an address this host gave; none where
+   *  it has no such screen. */
+  readonly view?: (at: string) => Promise<string | null>
 }
 
 export interface MachineWindow {
@@ -208,11 +217,8 @@ type Forward = (method: string, params: unknown) => Promise<unknown>
 
 /** The server each chat declares its window under; the core makes the id the chat's own. On the
  *  machine it is of, the window serves every chat there, one started on a phone too. */
-const WINDOW_SERVER = {
-  name: 'window',
-  serverId: 'window',
-  _meta: { 'ai.localix/everyChat': true },
-}
+const OWN_SERVER = { name: 'window', serverId: 'window' }
+const WINDOW_SERVER = { ...OWN_SERVER, _meta: { 'ai.localix/everyChat': true } }
 
 interface MachineWorkspace {
   readonly folder: string
@@ -241,6 +247,7 @@ function machineReaders(deps: MachineHostDeps, request: PageClient['request']) {
   return pageReaders(log, {
     terminal: daemonTerminal(request),
     card: cardReader(request),
+    ...(deps.view ? { view: deps.view } : {}),
     ...(deps.pages
       ? {
           page: pageReader(deps.pages.live, deps.pages.docs, deps.pageReading ?? null),
@@ -335,6 +342,7 @@ export function machineHost(deps: MachineHostDeps): MachineClient {
     ...(deps.far ? { far: true } : {}),
     onExited,
     client: { name: 'localix-web', title: 'Localix Code', version: deps.version },
+    product: deps.product ?? LOCALIX_CODE,
     view: VIEW,
     ...(work ? { folder: work.folder } : {}),
     // A refusal shown to the person is told to the page's report by its method and code alone.
@@ -352,7 +360,11 @@ export function machineHost(deps: MachineHostDeps): MachineClient {
     readers: (parts) => machineReaders(deps, parts.request),
     daemonActions: pageActions(deps.actions),
     log,
-    ...(served === undefined ? {} : { mcp: windowServer(served, forwarded) }),
+    ...(deps.tools
+      ? { mcp: { server: OWN_SERVER, tools: deps.tools } }
+      : served === undefined
+        ? {}
+        : { mcp: windowServer(served, forwarded) }),
   })
   return {
     ...client,

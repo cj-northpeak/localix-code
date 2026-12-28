@@ -40,6 +40,8 @@ export interface MenuProps {
   readonly fixed?: boolean
   /** An ask from elsewhere to open: the menu opens once for each, and says it took it. */
   readonly openAsk?: MenuAsk | null | undefined
+  /** Where the focus goes as it shuts, when that is not its button: the field a menu serves. */
+  readonly restore?: (() => void) | undefined
   /** What the rows are about, over them (a link's address): no row of its own, keys skip it. */
   readonly head?: ReactNode
 }
@@ -204,17 +206,21 @@ function MenuPanel({ props, choose, shut }: PanelProps) {
 }
 
 export function Menu(props: MenuProps) {
-  const { trigger, side, align, className, pick } = props
+  const { trigger, side, align, className, pick, restore } = props
   const [open, setOpen] = useState(false)
   // Under a finger the list is a bottom sheet of rows a finger's size, as a phone's menus are.
   const sheet = useCoarse()
   const root = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement | null>(null)
   const close = useCallback(() => setOpen(false), [])
-  const shutBy = useCallback((keyed: boolean) => {
-    setOpen(false)
-    giveBack(button.current, keyed)
-  }, [])
+  const shutBy = useCallback(
+    (keyed: boolean) => {
+      setOpen(false)
+      if (restore) restore()
+      else giveBack(button.current, keyed)
+    },
+    [restore],
+  )
   const shut = useCallback(() => shutBy(true), [shutBy])
   useEffect(() => {
     if (!open || sheet) return undefined
@@ -259,6 +265,7 @@ export function Menu(props: MenuProps) {
             side={side}
             align={align}
             fixed={props.fixed}
+            title={props.label}
           >
             {panel}
           </Popover>

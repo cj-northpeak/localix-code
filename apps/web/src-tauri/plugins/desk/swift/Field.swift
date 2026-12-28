@@ -1,11 +1,11 @@
 // The text field of another app, through the Mac's accessibility: what stands in it, where on the
-// screen, and a part of it selected.
+// screen, and a part of it selected. Each question waits for the app to answer, and where the app is this very one its page
+// needs the main thread for that: a field is asked off it, by `off` or as an `Afar`.
 import AppKit
 import ApplicationServices
 
 @available(macOS 13, *)
-@MainActor
-struct Field: Typed {
+struct Field: Sendable {
     /// What is put right: this much of the field, by UTF-16 units, as the system counts.
     struct Part: Equatable {
         let text: String
@@ -31,19 +31,26 @@ struct Field: Typed {
     /// The longest text taken, in UTF-16 units: past it the person selects a part.
     static let most = 4000
 
-    /// Apps that are left alone: terminals, whose text is not being written, and those whose windows show secrets.
-    private static let closed: Set = [
+    /// Terminals: their text is not being written, and a key may stand in it.
+    private static let terminals: Set = [
         "com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "net.kovidgoyal.kitty",
         "org.alacritty", "com.github.wez.wezterm", "dev.warp.Warp-Stable", "co.zeit.hyper",
+    ]
+
+    /// Apps whose windows show secrets.
+    private static let secrets: Set = [
         "com.1password.1password", "com.agilebits.onepassword7", "com.bitwarden.desktop",
         "com.apple.Passwords", "com.apple.keychainaccess",
     ]
 
-    /// Nothing of the app is read, seen or put into.
-    static func closed(_ app: NSRunningApplication) -> Bool { closed.contains(app.bundleIdentifier ?? "") }
+    static func terminal(_ app: NSRunningApplication) -> Bool { terminals.contains(app.bundleIdentifier ?? "") }
+    static func secret(_ app: NSRunningApplication) -> Bool { secrets.contains(app.bundleIdentifier ?? "") }
 
-    /// How long any app has to answer one question about its text, in seconds. The questions are asked on the main
-    /// thread, and the system's own patience is several times that.
+    /// No text of the app is read or put right, and its window is not seen.
+    static func closed(_ app: NSRunningApplication) -> Bool { terminal(app) || secret(app) }
+
+    /// How long any app has to answer one question about its text, in seconds: the system's own patience is several
+    /// times that.
     private static let patience: Float = 0.5
 
     /// Holds for the whole program.
@@ -54,46 +61,40 @@ struct Field: Typed {
 
     /// The title of the app's window in front.
     static func title(of app: NSRunningApplication) -> String {
-        let whole = AXUIElementCreateApplication(app.processIdentifier)
-        guard let window = element(value(whole, kAXFocusedWindowAttribute)) else { return "" }
-        return value(window, kAXTitleAttribute) as? String ?? ""
+        Node(app: app.processIdentifier).node(kAXFocusedWindowAttribute)?.string(kAXTitleAttribute) ?? ""
     }
 
-    let element: AXUIElement
+    let node: Node
     let app: NSRunningApplication
 
-    /// What is asked off the main thread. The system's own names for an app and its field: they never change, and any thread
-    /// may ask by them.
-    private struct Asked: @unchecked Sendable {
-        let app, field: AXUIElement
-    }
+    /// The person's caret is in this field, and not in another of the app.
+    var focused: Bool { Node(app: app.processIdentifier).focus().node == node }
 
-    /// The person's caret is in this field, and not in another of the app. Not asked on the main thread: where the app is
-    /// this very one, whose page is just getting its caret back, the answer needs that thread, and each question would
-    /// hold it until it is given up.
-    func focused() async -> Bool {
-        let asked = Asked(app: AXUIElementCreateApplication(app.processIdentifier), field: element)
-        return await Task.detached {
-            Self.element(Self.value(asked.app, kAXFocusedUIElementAttribute)).map { CFEqual($0, asked.field) } ?? false
-        }.value
+    /// What has the focus in the app, whatever it is.
+    static func focus(in app: pid_t) throws(Refusal) -> Node {
+        let from = ContinuousClock.now
+        let (found, error) = Node(app: app).focus()
+        if let found { return found }
+        // One that knows nothing of such questions says the same at once.
+        throw error == .cannotComplete && from.duration(to: .now) > .seconds(Double(patience)) / 2 ? .silent : .asleep
     }
 
     /// The field the person types in now.
-    init(of app: NSRunningApplication) throws(Refusal) {
+    init(of app: NSRunningApplication) async throws(Refusal) {
         if Self.closed(app) { throw .closed }
-        let whole = AXUIElementCreateApplication(app.processIdentifier)
-        var found: CFTypeRef?
-        let from = ContinuousClock.now
-        let said = AXUIElementCopyAttributeValue(whole, kAXFocusedUIElementAttribute as CFString, &found)
-        guard let element = Self.element(found) else {
-            // One that knows nothing of such questions says the same at once.
-            throw said == .cannotComplete && from.duration(to: .now) > .seconds(Double(Self.patience)) / 2 ? .silent : .asleep
+        let id = app.processIdentifier
+        let found = await off { () -> Result<Facts?, Refusal> in
+            do throws(Refusal) { return .success(Facts(try Self.focus(in: id))) } catch { return .failure(error) }
         }
-        let role = Self.value(element, kAXRoleAttribute) as? String
-        guard Self.value(element, kAXSubroleAttribute) as? String != kAXSecureTextFieldSubrole else { throw .secret }
-        guard [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole].contains(role) else { throw .none }
-        self.element = element
-        self.app = app
+        try self.init(found.get(), of: app)
+    }
+
+    /// What says so of itself as a field; not every one is. By what was asked before.
+    init(_ facts: Facts?, of app: NSRunningApplication) throws(Refusal) {
+        guard let facts else { throw .none }
+        if facts.isSecret { throw .secret }
+        guard facts.isText else { throw .none }
+        (node, self.app) = (facts.node, app)
     }
 
     /// An app built on Chromium tells of its fields only once asked to: Electron's by a name of its
@@ -105,17 +106,19 @@ struct Field: Typed {
         }
     }
 
-    var text: String { Self.value(element, kAXValueAttribute) as? String ?? "" }
-    var selectedText: String { Self.value(element, kAXSelectedTextAttribute) as? String ?? "" }
+    var text: String { node.value(kAXValueAttribute) as? String ?? "" }
+    var selectedText: String { node.value(kAXSelectedTextAttribute) as? String ?? "" }
 
     /// Nothing is typed in it: no letter, or only what the app shows in an empty one.
     var blank: Bool {
         let all = text
-        return !all.contains { $0.isLetter || $0.isNumber } || all == Self.value(element, kAXPlaceholderValueAttribute) as? String
+        return !all.contains { $0.isLetter || $0.isNumber } || all == node.value(kAXPlaceholderValueAttribute) as? String
     }
 
-    var selected: NSRange? {
-        guard let value = Self.value(element, kAXSelectedTextRangeAttribute), CFGetTypeID(value) == AXValueGetTypeID()
+    var selected: NSRange? { Self.selected(in: node) }
+
+    static func selected(in node: Node) -> NSRange? {
+        guard let value = node.value(kAXSelectedTextRangeAttribute), CFGetTypeID(value) == AXValueGetTypeID()
         else { return nil }
         var range = CFRange()
         guard AXValueGetValue(value as! AXValue, .cfRange, &range) else { return nil }
@@ -127,22 +130,23 @@ struct Field: Typed {
         range.location >= 0 && range.length >= 0 ? NSRange(location: range.location, length: range.length) : nil
     }
 
-    /// What to put right: what is selected, else the whole field, else the paragraph of the caret.
-    func part() throws(Refusal) -> Part {
-        let (all, selected) = (text as NSString, selected)
+    /// What is meant of a text: what is selected in it, else all of it, else the paragraph of the caret.
+    static func meant(of all: NSString, _ selected: NSRange?) -> NSRange {
+        if let selected, selected.length > 0 { return selected }
+        if all.length <= most { return NSRange(location: 0, length: all.length) }
+        return all.paragraphRange(for: NSRange(location: min(selected?.location ?? 0, all.length), length: 0))
+    }
+
+    /// What to put right. With no letter in it there is nothing to, but for one who has a use for a number, `any`.
+    func part(any: Bool = false) throws(Refusal) -> Part {
+        let all = text as NSString
         if blank { throw .empty }
-        let whole: NSRange = if let selected, selected.length > 0 {
-            selected
-        } else if all.length <= Self.most {
-            NSRange(location: 0, length: all.length)
-        } else {
-            all.paragraphRange(for: NSRange(location: min(selected?.location ?? 0, all.length), length: 0))
-        }
+        let whole = Self.meant(of: all, selected)
         guard whole.length <= Self.most else { throw .long }
         guard NSMaxRange(whole) <= all.length else { throw .none }
         let range = Self.worded(whole, in: all)
         let part = all.substring(with: range)
-        guard part.contains(where: \.isLetter) else { throw .none }
+        guard any || part.contains(where: \.isLetter) else { throw .none }
         return Part(text: part, range: range)
     }
 
@@ -173,42 +177,20 @@ struct Field: Typed {
     func select(_ range: NSRange) {
         var range = CFRange(location: range.location, length: range.length)
         guard let value = AXValueCreate(.cfRange, &range) else { return }
-        AXUIElementSetAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, value)
+        node.set(kAXSelectedTextRangeAttribute, value)
     }
 
     /// Where the text stands, from the top left of the main screen; the field where that is not told.
     func frame(of range: NSRange) -> CGRect? {
-        var frame = CGRect.zero
-        if let out = told(kAXBoundsForRangeParameterizedAttribute, of: range).value, CFGetTypeID(out) == AXValueGetTypeID(), AXValueGetValue(out as! AXValue, .cgRect, &frame),
-           frame.height > 0 { return frame }
-        return place
+        Node.rect(told(kAXBoundsForRangeParameterizedAttribute, of: range).value) ?? place
     }
 
     /// Where the field itself stands.
-    var place: CGRect? {
-        var (origin, size) = (CGPoint.zero, CGSize.zero)
-        guard let at = Self.value(element, kAXPositionAttribute), CFGetTypeID(at) == AXValueGetTypeID(),
-              let of = Self.value(element, kAXSizeAttribute), CFGetTypeID(of) == AXValueGetTypeID(),
-              AXValueGetValue(at as! AXValue, .cgPoint, &origin), AXValueGetValue(of as! AXValue, .cgSize, &size)
-        else { return nil }
-        return CGRect(origin: origin, size: size)
-    }
+    var place: CGRect? { node.frame }
 
     private func told(_ name: String, of range: NSRange) -> (value: CFTypeRef?, error: AXError) {
         var range = CFRange(location: range.location, length: range.length)
-        var out: CFTypeRef?
         guard let asked = AXValueCreate(.cfRange, &range) else { return (nil, .illegalArgument) }
-        let error = AXUIElementCopyParameterizedAttributeValue(element, name as CFString, asked, &out)
-        return (error == .success ? out : nil, error)
-    }
-
-    private nonisolated static func value(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
-        var out: CFTypeRef?
-        return AXUIElementCopyAttributeValue(element, name as CFString, &out) == .success ? out : nil
-    }
-
-    private nonisolated static func element(_ value: CFTypeRef?) -> AXUIElement? {
-        guard let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
-        return (value as! AXUIElement)
+        return node.told(name, for: asked)
     }
 }

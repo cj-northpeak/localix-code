@@ -1,0 +1,181 @@
+/**
+ * The window over other apps, alone (`?spot=<state>`): the ui's own page of it over a stand-in for
+ * the shell and for the machine, told what each would tell for the state: where the person is, what
+ * they press, and what the agent has answered by then. Settings' section of it and its first steps are here too.
+ */
+import type { SpotPort, SpotTold, WingPort } from '@localix-code/ui'
+import { askHands, mountSpot, setWing, SpotTalk, UiScope } from '@localix-code/ui'
+import { WingButton, WingSection } from '@localix-code/ui/catalog'
+import { createRoot } from 'react-dom/client'
+
+import { comes, drawn } from './frame.tsx'
+import { asksToRun, machineOf } from './spot-machine.ts'
+import type { SettingsFrame, SpotFrame } from './spot-states.ts'
+import { opened, SETTINGS, STATES } from './spot-states.ts'
+
+const none = () => undefined
+const forever = () => new Promise<never>(none)
+
+/** Settings' section of Wing, or the button that opens it and the first steps it leads to. */
+function drawSettings(root: HTMLElement, { steps, there, later }: SettingsFrame): void {
+  let tell: Parameters<WingPort['hear']>[0] = none
+  // One that runs is on, as the person has it.
+  setWing({
+    there: () => Promise.resolve({ left: false, ...there }),
+    hear: (heard) => {
+      tell = heard
+      return none
+    },
+    on: none,
+    open: none,
+    look: none,
+    allow: none,
+    now: none,
+    looks: none,
+    chats: () => none,
+  })
+  const store = machineOf({ label: '', told: null })
+  createRoot(root).render(
+    <UiScope state={store.snapshot().view} host={store.host} place="editor">
+      <div className="catalog-wide">{steps ? <WingButton /> : <WingSection />}</div>
+    </UiScope>,
+  )
+  void (async () => {
+    if (steps) (await button(root, '.lx-icon-button'))?.click()
+    if (later !== undefined) {
+      await button(document.body, '.lx-dialog-card')
+      tell({ left: false, ...later })
+    }
+    if (!steps) await button(root, '[role="switch"]')
+    // The switch is this device's preference: the frame leaves none behind.
+    localStorage.removeItem('lx-preferences')
+  })()
+}
+
+async function pressed(root: HTMLElement, name: string): Promise<void> {
+  const control = await comes(() =>
+    [...root.querySelectorAll<HTMLElement>('.lx-spot-foot button')].find((each) =>
+      each.textContent?.startsWith(name),
+    ),
+  )
+  control?.click()
+}
+
+async function pickRow(root: HTMLElement, name: string): Promise<void> {
+  const row = await comes(() =>
+    [...root.querySelectorAll<HTMLElement>('.lx-in-page [role="option"], [role="menuitem"]')].find(
+      (each) => each.textContent?.startsWith(name),
+    ),
+  )
+  row?.click()
+}
+
+/** An app's picture, as a Mac's are: a rounded square of a colour of its own. */
+const appPicture = (desk: number): string => {
+  const colour = ['#2f7cf6', '#e0523f', '#3aa76d'][desk % 3]
+  const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect x="3" y="3" width="34" height="34" rx="8" fill="${colour}"/><circle cx="20" cy="20" r="8" fill="#fff"/></svg>`
+  return `data:image/svg+xml,${encodeURIComponent(icon)}`
+}
+
+const button = (root: HTMLElement, selector: string) =>
+  comes(() => root.querySelector<HTMLElement>(selector) ?? undefined)
+
+/** The window is left for another app, and maybe opened in a third. */
+async function leaves(
+  root: HTMLElement,
+  { leaves: other, next }: SpotFrame,
+  talk: SpotTalk,
+  tell: (told: SpotTold) => void,
+): Promise<void> {
+  if (other !== undefined) {
+    talk.leave()
+    tell(opened(other, 2))
+    await pressed(root, 'Fix')
+  }
+  if (other !== undefined || next !== undefined) talk.leave()
+  if (next !== undefined) tell(opened(next, 3))
+}
+
+/** What the first app's agent asks, or the picture it took opened large. */
+async function stands(
+  root: HTMLElement,
+  { asks, enlarges }: SpotFrame,
+  first: string | null,
+  store: ReturnType<typeof machineOf>,
+): Promise<void> {
+  if (asks === 'press')
+    void askHands(String(first), 'Press “Submit registration” in Safari?', 'Press')
+  const asking = Object.values(store.snapshot().view.open).find(({ id }) => id === first)
+  if (asks === 'run' && asking !== undefined) {
+    const turn = { ...asking.turn, state: 'waiting' } as const
+    const waits = { ...asking, asks: asksToRun(), turn }
+    store.receive({ type: 'ops', ops: [{ op: 'session.open', session: waits }] })
+  }
+  if (!enlarges) return
+  // Its step is opened first, as a person would.
+  for (let step = 0; step < 4 && root.querySelector('.lx-tool-shot-trigger') === null; step += 1) {
+    const folded = [...root.querySelectorAll<HTMLElement>('.lx-log [aria-expanded="false"]')]
+    folded.at(-1)?.click()
+    await drawn()
+  }
+  ;(await button(root, '.lx-tool-shot-trigger'))?.click()
+}
+
+export function drawSpot(root: HTMLElement, name: string): void {
+  root.className = 'lx-ground catalog-page'
+  const settings = SETTINGS[name]
+  if (settings !== undefined) return drawSettings(root, settings)
+  const frame = STATES[name]
+  if (frame === undefined) return
+  // As its own page is (`apps/web` `card.tsx`): the room's width says nothing of the window's type.
+  document.documentElement.dataset['frame'] = ''
+  const store = machineOf(frame)
+  let tell: (told: SpotTold) => void = none
+  const port: SpotPort = {
+    again: () => Promise.resolve(null),
+    icon: (desk) => Promise.resolve(appPicture(desk)),
+    hear: (heard) => {
+      tell = heard
+      if (frame.told !== null) queueMicrotask(() => heard(frame.told as SpotTold))
+      return none
+    },
+    around: () => Promise.resolve({ before: '', after: '', page: '' }),
+    commands: () => Promise.resolve([]),
+    files: () => Promise.resolve([]),
+    shot: () => Promise.resolve({ kind: 'unseen' }),
+    put: forever,
+    size: none,
+    leave: none,
+    release: none,
+    bring: none,
+    chat: none,
+    allow: none,
+    keep: forever,
+    unkeep: none,
+    warn: none,
+  }
+  localStorage.setItem('lx-spot-stack', frame.lines ? 'lines' : 'icons')
+  const talk = new SpotTalk(store, port)
+  mountSpot(root, { store, port, talk })
+  void (async () => {
+    await drawn()
+    if (frame.press !== undefined) await pressed(root, frame.press)
+    const first = talk.state().session
+    await leaves(root, frame, talk, (told) => tell(told))
+    await stands(root, frame, first, store)
+    if (frame.more !== undefined) {
+      const dots = await comes(() => root.querySelector<HTMLElement>('[aria-label="More"]'))
+      dots?.click()
+      if (frame.more !== '') await pickRow(root, frame.more)
+    }
+    if (frame.types !== undefined) {
+      const input = await comes(() =>
+        root.querySelector<HTMLElement>('.lx-composer [contenteditable], .lx-composer textarea'),
+      )
+      input?.focus()
+      document.execCommand('insertText', false, frame.types)
+    }
+    await drawn()
+    document.documentElement.dataset['pressed'] = ''
+  })()
+}

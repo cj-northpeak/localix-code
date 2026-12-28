@@ -117,7 +117,14 @@ export const ModelChip = memo(function ModelChip(props: ModelChipProps) {
           close={close}
         />
       </PickerFrame>
-      <Popover open={recent} close={closeRecent} anchor={root} side="top" className="lx-recent-pop">
+      <Popover
+        open={recent}
+        close={closeRecent}
+        anchor={root}
+        side="top"
+        className="lx-recent-pop"
+        title="Recent Models"
+      >
         <RecentMenu session={session} face={face} recents={recents} close={closeRecent} />
       </Popover>
     </div>

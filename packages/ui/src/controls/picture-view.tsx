@@ -3,15 +3,17 @@
  * a tool's screenshot, one in an answer, one attached, a picture's file. It comes out of the small
  * one that was pressed, or pinched where it stands, and goes back into it. Pinch, double tap or the wheel bring it closer;
  * dragged any way and let go it shuts, as by a press beside it, Close, Escape and the system's
- * Back. The hands are `picture-hands.ts`.
+ * Back. In a window no larger than what it holds it is a page of that window (`in-page.tsx`), and its
+ * line goes back. The hands are `picture-hands.ts`.
  */
 import type { ComponentPropsWithoutRef, ReactNode, RefObject, SyntheticEvent } from 'react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { use, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { Icon } from '../icons/icon.tsx'
 import { useSlots } from '../slots.tsx'
 import { noLayer, useEscape, useFirstFocus } from './dialog-hooks.ts'
+import { InPage, PanelPage } from './in-page.tsx'
 import type { Finger } from './picture-fingers.ts'
 import { watchPinch } from './picture-fingers.ts'
 import type { PictureHands } from './picture-hands.ts'
@@ -37,6 +39,7 @@ const KEYS: Readonly<Record<string, number | 'rest'>> = {
 const own = (event: SyntheticEvent): void => event.stopPropagation()
 
 function PictureView({ src, alt, small, held, gone }: PictureViewProps) {
+  const page = use(PanelPage)
   const useLayer = useSlots().useLayer ?? noLayer
   const stage = useRef<HTMLDivElement>(null)
   const ground = useRef<HTMLDivElement>(null)
@@ -49,6 +52,9 @@ function PictureView({ src, alt, small, held, gone }: PictureViewProps) {
   useFirstFocus(stage, stage)
   useLayoutEffect(() => {
     if (!stage.current || !ground.current || !picture.current || !bar.current) return undefined
+    // As a page of its window it is as tall as the picture is, which the small one has already read.
+    const { naturalWidth: wide = 0, naturalHeight: tall = 0 } = small.current ?? {}
+    if (page !== null && wide > 0 && tall > 0) stage.current.style.aspectRatio = `${wide} / ${tall}`
     const taken = pictureHands({
       stage: stage.current,
       picture: picture.current,
@@ -59,8 +65,8 @@ function PictureView({ src, alt, small, held, gone }: PictureViewProps) {
     })
     hands.current = taken
     return taken.drop
-  }, [small, held, gone])
-  return createPortal(
+  }, [page, small, held, gone])
+  const view = (
     <div
       ref={stage}
       className="lx-ground lx-picture-view"
@@ -88,13 +94,19 @@ function PictureView({ src, alt, small, held, gone }: PictureViewProps) {
         decoding="sync"
         draggable={false}
       />
-      <div ref={bar} className="lx-picture-bar">
+      <div ref={bar} className="lx-picture-bar" hidden={page !== null}>
         <button type="button" className="lx-picture-close" aria-label="Close" onClick={leave}>
           <Icon name="cross" size={16} />
         </button>
       </div>
-    </div>,
-    document.body,
+    </div>
+  )
+  if (page === null) return createPortal(view, document.body)
+  return createPortal(
+    <InPage title={alt} className="lx-picture-page" back={leave}>
+      {view}
+    </InPage>,
+    page,
   )
 }
 

@@ -8,7 +8,8 @@
 //! (`menu.rs`); files dropped from the Finder given to the page with their real places
 //! (`drop.rs`); what waits for the person told as the system's notices and the Dock's count
 //! (`notices.rs`); the last chats in the menu of the app's icon in the Dock (`dock.rs`); the
-//! shortcuts that work in any app (`chords.rs`), and the card that writes there (`over.rs`); the app's own updates from the product's one channel, made ready as the
+//! shortcuts that work in any app (`chords.rs`); Localix Wing, the window over other apps, a program of
+//! its own inside this one's bundle (`wing.rs`, `over.rs`); the app's own updates from the product's one channel, made ready as the
 //! person works and finished by a restart (`update.rs`); several windows, a tab torn out into its
 //! own (`windows.rs`), each kept where it was left between launches (`placement.rs`); Minimize
 //! putting a window out of sight still drawing, the app's icon bringing it back, and Quit
@@ -42,6 +43,7 @@ mod told;
 mod typing;
 mod update;
 mod windows;
+mod wing;
 
 use std::sync::Arc;
 
@@ -49,8 +51,9 @@ use localix_steady::steady;
 use tauri::{AppHandle, Builder, Emitter as _, Manager, RunEvent, Window, WindowEvent, Wry};
 
 use super::Platform;
-use crate::anywhere::{self, Anywhere};
 use crate::{commands, loopback};
+
+pub(crate) use wing::Wing;
 
 /// The app on macOS.
 pub(crate) struct Macos;
@@ -64,7 +67,6 @@ impl Platform for Macos {
             .plugin(tauri_plugin_deep_link::init())
             .plugin(chords::plugin())
             .manage(chords::Taken::default())
-            .manage(Anywhere::of(over::SYSTEM))
             .manage(machine::Lines::default())
             .manage(drop::Dropped::default())
             .manage(downloads::MacDownloads::default())
@@ -82,6 +84,9 @@ impl Platform for Macos {
                 let updater = Arc::new(update::commands::of_this_app(app.handle()));
                 update::commands::begin(app.handle(), &updater);
                 app.manage(updater);
+                // Localix Wing beside it, which the page has started where the person has it on.
+                app.manage(wing::Door::of(app.handle()));
+                wing::Door::follow(app.handle());
                 // The first window where the person left it, before it is first drawn, with its
                 // vibrancy aligned to the window's theme so Light mode never flashes dark.
                 if let Some(main) = app.get_webview_window("main") {
@@ -124,17 +129,14 @@ impl Platform for Macos {
                 menu::menu,
                 dock::recents,
                 chords::anywhere,
-                anywhere::write_on,
-                anywhere::write_there,
-                anywhere::write_allow,
-                anywhere::write_now,
-                anywhere::write_ask,
-                anywhere::write_change,
-                anywhere::write_stop,
-                anywhere::write_leave,
-                anywhere::write_size,
-                anywhere::write_put,
-                anywhere::write_chat,
+                wing::door::wing_there,
+                wing::door::wing_on,
+                wing::door::wing_open,
+                wing::door::wing_allow,
+                wing::door::wing_look,
+                wing::door::wing_now,
+                wing::door::wing_looks,
+                wing::door::wing_chat,
                 menu_off::menu_off,
                 notices::notices,
                 drop::dropped,
@@ -182,13 +184,6 @@ impl Platform for Macos {
             })
     }
 
-    fn in_front(app: &AppHandle) -> Option<String> {
-        presence::reopened(app);
-        let window = windows::in_front(app).or_else(|| windows::first(app))?;
-        window.set_focus().ok()?;
-        Some(window.label().to_owned())
-    }
-
     fn ran(app: &AppHandle, event: &RunEvent) {
         match event {
             // The app's icon pressed: the windows put away come back, others in sight or not.
@@ -213,7 +208,7 @@ impl Platform for Macos {
         "notices",
         "recents",
         "anywhere-key",
-        "write",
+        "wing",
         "on-disk",
         "updates",
         "windows",

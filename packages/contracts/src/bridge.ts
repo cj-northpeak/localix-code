@@ -219,6 +219,12 @@ export interface StartModel {
   readonly value: string
 }
 
+/** A session of the window's own, no chat of the person's and in no list: the model and the other
+ *  options it starts with, by their ids, and none of the new chat's. */
+export interface OwnStart {
+  readonly options: readonly { readonly option: string; readonly value: string }[]
+}
+
 /** What source a mobile/touch chooser opens for an attachment. */
 export const ATTACH_KINDS = ['camera', 'photos', 'files'] as const
 export type AttachKind = (typeof ATTACH_KINDS)[number]
@@ -240,6 +246,8 @@ export type Intent =
       readonly prompt: { readonly key: PromptKey; readonly parts: readonly DraftPart[] } | null
       /** A model of another harness picked in a started chat (`StartModel`); null: the draft's. */
       readonly model: StartModel | null
+      /** Given, it is the window's own session (`OwnStart`) and no chat. */
+      readonly own?: OwnStart | null
     }
   | { readonly type: 'session.open'; readonly id: SessionId }
   | { readonly type: 'session.delete'; readonly id: SessionId }
@@ -410,4 +418,5 @@ export type CoreIntent =
       readonly cwd: string | null
       readonly prompt: { readonly key: PromptKey; readonly parts: readonly PromptPart[] } | null
       readonly model: StartModel | null
+      readonly own?: OwnStart | null
     }

@@ -1,7 +1,8 @@
 //! The small window that stands over other apps (`src/anywhere`): a panel of the system's own that has the keys while
 //! the app under it stays in front, on every space and over a full screen. A window cannot be made one after it was
 //! begun, so the panel is the app's own and the page is moved into it, glass under it; the window it came from is never
-//! shown. All of it on the main thread.
+//! shown. The page never changes its size: it is drawn a moment after it is told of one, and a corner drawn by it would come
+//! and go. The card is cut out of it here, with its round corners and its line. All of it on the main thread.
 
 use std::cell::{Cell, RefCell};
 use std::ptr::NonNull;
@@ -16,15 +17,20 @@ use objc2_app_kit::{
     NSApplication, NSAutoresizingMaskOptions, NSBackingStoreType, NSColor, NSEvent, NSEventMask,
     NSPanel, NSScreen, NSView, NSVisualEffectBlendingMode, NSVisualEffectMaterial,
     NSVisualEffectState, NSVisualEffectView, NSWindow, NSWindowCollectionBehavior,
-    NSWindowDelegate, NSWindowStyleMask,
+    NSWindowDelegate, NSWindowStyleMask, NSWorkspace,
+    NSWorkspaceDidActivateApplicationNotification,
 };
 use objc2_foundation::{NSNotification, NSPoint, NSRect, NSSize};
 
 /// Over the menus of other apps, as the system's own search is.
 const LEVEL: isize = 101;
 /// How round its corners are.
-/// The page draws its own as round (`write.css`).
 const CORNER: f64 = 12.0;
+/// The page's size: no smaller than the card ever is (`spot.css`).
+const PAGE: NSSize = NSSize {
+    width: 480.0,
+    height: 640.0,
+};
 /// The window is larger than the card by this on each side, and clear there: the system draws a line round the square of a
 /// window that has the keys, and the shadow needs the room.
 const MARGIN: f64 = 36.0;
@@ -42,24 +48,60 @@ pub struct Frame {
     pub height: f64,
 }
 
-type Left = Box<dyn Fn()>;
+/// Whether the card has the keys of the keyboard.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Keys {
+    /// It takes them.
+    Taken,
+    /// They stay where they are.
+    Left,
+    /// The app under it has them for a moment, and nothing is heard.
+    Lent,
+    /// It stands over every app, only to be noticed, and a press on it takes none.
+    Never,
+}
+
+/// What the person does while the card is seen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Told {
+    /// They go to another app.
+    Away,
+    /// They came to the card: it has the keys.
+    Came,
+    /// They went from it into the app under it, which has the keys now.
+    Went,
+    /// They clicked or typed there. Which key it was is not looked at.
+    Touched,
+}
+
+type Hears = Box<dyn Fn(Told)>;
 
 #[derive(Clone)]
 struct Held {
     panel: Retained<Panel>,
     page: Retained<NSView>,
+    /// What cuts the card out of the page.
+    cut: Retained<NSView>,
+    /// What the page lies on.
+    ground: Retained<NSView>,
     /// The window the page came from, which has it back before it is closed.
     from: Retained<NSWindow>,
 }
 
 thread_local! {
     static CARD: RefCell<Option<Held>> = const { RefCell::new(None) };
-    /// What listens to the keys of other apps, while the card is seen and has none itself.
+    /// The app it stands over, by its process.
+    static UNDER: Cell<i32> = const { Cell::new(0) };
+    /// What hears that another app has come to the front.
+    static FRONT: RefCell<Option<Retained<ProtocolObject<dyn NSObjectProtocol>>>> = const { RefCell::new(None) };
+    /// What listens to the keys and clicks in other apps, while the card is seen.
     static HEARS: RefCell<Option<Retained<AnyObject>>> = const { RefCell::new(None) };
     /// Whether it is fixed to the light or the dark; none, it is as the system is.
     static LOOKS: Cell<Option<bool>> = const { Cell::new(None) };
     /// It is put away by the app, and not left by the person.
     static HIDING: Cell<bool> = const { Cell::new(false) };
+    /// How it was shown last.
+    static HAS: Cell<Keys> = const { Cell::new(Keys::Left) };
 }
 
 define_class!(
@@ -67,7 +109,7 @@ define_class!(
     #[unsafe(super(NSPanel))]
     #[thread_kind = MainThreadOnly]
     #[name = "LocalixCard"]
-    #[ivars = Left]
+    #[ivars = Hears]
     struct Panel;
 
     unsafe impl NSObjectProtocol for Panel {}
@@ -76,7 +118,7 @@ define_class!(
         /// A window with no title has the keys only where it says so.
         #[unsafe(method(canBecomeKeyWindow))]
         fn can_become_key(&self) -> bool {
-            true
+            HAS.get() != Keys::Never
         }
     }
 
@@ -84,16 +126,21 @@ define_class!(
         #[unsafe(method(windowDidResignKey:))]
         fn did_resign_key(&self, _note: &NSNotification) {
             if !HIDING.get() {
-                steady(|| (self.ivars())());
+                steady(|| (self.ivars())(Told::Went));
             }
+        }
+
+        #[unsafe(method(windowDidBecomeKey:))]
+        fn did_become_key(&self, _note: &NSNotification) {
+            steady(|| (self.ivars())(Told::Came));
         }
     }
 );
 
 impl Panel {
-    fn new(main: MainThreadMarker, left: Left) -> Retained<Self> {
+    fn new(main: MainThreadMarker, hears: Hears) -> Retained<Self> {
         let this: Allocated<Self> = Self::alloc(main);
-        let this = this.set_ivars(left);
+        let this = this.set_ivars(hears);
         let style = NSWindowStyleMask::Borderless | NSWindowStyleMask::NonactivatingPanel;
         // SAFETY: NSWindow's designated initializer, with values of its own types.
         unsafe {
@@ -103,9 +150,9 @@ impl Panel {
     }
 }
 
-/// Moves the page of the app's window at `address` into the card; `left` is called as the person goes on elsewhere. False
+/// Moves the page of the app's window at `address` into the card; `hears` is told what the person does. False
 /// off the main thread, or where no window with a page stands there.
-pub fn stand(address: usize, left: Left) -> bool {
+pub fn stand(address: usize, hears: Hears) -> bool {
     let Some(main) = MainThreadMarker::new() else {
         return false;
     };
@@ -117,7 +164,7 @@ pub fn stand(address: usize, left: Left) -> bool {
     let Some((from, page)) = from.and_then(|from| Some((from.clone(), from.contentView()?))) else {
         return false;
     };
-    let panel = Panel::new(main, left);
+    let panel = Panel::new(main, hears);
     panel.setDelegate(Some(ProtocolObject::from_ref(&*panel)));
     panel.setLevel(LEVEL);
     panel.setCollectionBehavior(
@@ -131,24 +178,61 @@ pub fn stand(address: usize, left: Left) -> bool {
     // SAFETY: it is held here until the app ends.
     unsafe { panel.setReleasedWhenClosed(false) };
     look(&panel);
-    let whole =
-        NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable;
     let clear = NSView::new(main);
     panel.setContentView(Some(&clear));
     let (ground, shadowed) = ground(main);
     // Glass has a shadow of its own; the window casts that of what has none.
     panel.setHasShadow(!shadowed);
-    ground.setFrame(clear.bounds().inset(MARGIN));
-    ground.setAutoresizingMask(whole);
     clear.addSubview(&ground);
-    page.setFrame(ground.bounds());
-    page.setAutoresizingMask(whole);
-    rounded(&page);
-    ground.addSubview(&page);
+    page.setAutoresizingMask(NSAutoresizingMaskOptions::ViewNotSizable);
+    page.setFrame(NSRect::new(NSPoint::ZERO, PAGE));
+    let cut = NSView::new(main);
+    rounded(&cut);
+    cut.addSubview(&page);
+    clear.addSubview(&cut);
     // The window has given its page away, and whoever asks one with no content view for it ends the app.
     from.setContentView(Some(&NSView::new(main)));
-    CARD.with(|card| *card.borrow_mut() = Some(Held { panel, page, from }));
+    CARD.with(|card| {
+        *card.borrow_mut() = Some(Held {
+            panel,
+            page,
+            cut,
+            ground,
+            from,
+        });
+    });
+    follow_front();
     true
+}
+
+/// The process of the app in front; 0, there is none.
+fn in_front() -> i32 {
+    (NSWorkspace::sharedWorkspace().frontmostApplication()).map_or(0, |app| app.processIdentifier())
+}
+
+/// Hears of each app that comes to the front, until the card is gone.
+fn follow_front() {
+    let heard = RcBlock::new(|_: NonNull<NSNotification>| {
+        steady(|| {
+            with(|held| {
+                if held.panel.isVisible() && HAS.get() != Keys::Never && in_front() != UNDER.get() {
+                    (held.panel.ivars())(Told::Away);
+                }
+            });
+        });
+    });
+    let center = NSWorkspace::sharedWorkspace().notificationCenter();
+    // SAFETY: AppKit's static name; the block is held by what is given back, and told on the main thread, where the
+    // system posts it.
+    let token = unsafe {
+        center.addObserverForName_object_queue_usingBlock(
+            Some(NSWorkspaceDidActivateApplicationNotification),
+            None,
+            None,
+            &heard,
+        )
+    };
+    FRONT.set(Some(token));
 }
 
 /// What the page lies on: the system's glass where there is any, else its material; and whether it has its own shadow.
@@ -179,18 +263,46 @@ fn rounded(view: &NSView) {
     }
 }
 
-/// Shows it at `frame`, or moves it there; with `keys` it has the keys from then on.
-pub fn show(frame: Frame, keys: bool) {
+/// The line round the card, in the colour the system has for one between two of its own surfaces.
+fn lined(held: &Held) {
+    let line = RcBlock::new(|| {
+        if let Some(layer) = held.cut.layer() {
+            layer.setBorderWidth(1.0);
+            layer.setBorderColor(Some(&NSColor::separatorColor().CGColor()));
+        }
+    });
+    let looks = held.panel.effectiveAppearance();
+    looks.performAsCurrentDrawingAppearance(&line);
+}
+
+/// Shows it at `frame`, or moves it there: the foot of the page is what stays.
+pub fn show(frame: Frame, keys: Keys) {
     with(|held| {
+        if matches!(keys, Keys::Never | Keys::Lent) && held.panel.isKeyWindow() {
+            // Gone and there again within one drawing, it has given the keys to the app in front.
+            out(held);
+        }
+        let last = HAS.replace(keys);
+        if keys != Keys::Never && (last == Keys::Never || !held.panel.isVisible()) {
+            UNDER.set(in_front());
+        }
+        let card = NSRect::new(
+            NSPoint::new(MARGIN, MARGIN),
+            NSSize::new(frame.width, frame.height),
+        );
+        held.ground.setFrame(card);
+        held.cut.setFrame(card);
+        held.page.setFrameOrigin(NSPoint::ZERO);
+        lined(held);
         held.panel.setFrame_display(placed(frame), true);
-        if keys {
+        if keys == Keys::Taken {
             held.panel.makeKeyAndOrderFront(None);
             held.panel
                 .makeFirstResponder(Some(first(&held.page).as_deref().unwrap_or(&held.page)));
         } else {
             held.panel.orderFrontRegardless();
         }
-        listen(!held.panel.isKeyWindow());
+        listen(matches!(keys, Keys::Taken | Keys::Left));
     });
 }
 
@@ -209,8 +321,9 @@ impl Inset for NSRect {
     }
 }
 
-/// Hears, or no more, whether the person types on or clicks in the app under a card that has not the keys. Which key it was
-/// is not looked at.
+/// Hears, or no more, the person type and click in the app under the card: as each is let go, since what they choose by it
+/// is chosen then. All the while the card is in sight, though it has the keys: begun by the press that takes them from it,
+/// the end of that very press is never told.
 fn listen(on: bool) {
     if on == HEARS.with(|hears| hears.borrow().is_some()) {
         return;
@@ -221,9 +334,9 @@ fn listen(on: bool) {
     }
     if on {
         let heard = RcBlock::new(|_: NonNull<NSEvent>| {
-            steady(|| with(|held| (held.panel.ivars())()));
+            steady(|| with(|held| (held.panel.ivars())(Told::Touched)));
         });
-        let mask = NSEventMask::KeyDown | NSEventMask::LeftMouseDown;
+        let mask = NSEventMask::KeyUp | NSEventMask::LeftMouseUp;
         HEARS.set(NSEvent::addGlobalMonitorForEventsMatchingMask_handler(
             mask, &heard,
         ));
@@ -253,14 +366,25 @@ fn look(panel: &Panel) {
 
 /// Out of sight; the keys go back to the app in front.
 pub fn hide() {
-    HIDING.set(true);
     listen(false);
-    with(|held| held.panel.orderOut(None));
+    with(out);
+}
+
+fn out(held: &Held) {
+    HIDING.set(true);
+    held.panel.orderOut(None);
     HIDING.set(false);
 }
 
 /// Gives the page back to its window, which is about to be closed.
 pub fn gone() {
+    if let Some(token) = FRONT.take() {
+        // SAFETY: it is what the center gave for the block, removed once.
+        unsafe {
+            let center = NSWorkspace::sharedWorkspace().notificationCenter();
+            center.removeObserver(token.as_ref());
+        }
+    }
     if let Some(held) = CARD.take() {
         held.from.setContentView(Some(&held.page));
         held.panel.setDelegate(None);
@@ -291,7 +415,7 @@ fn placed(frame: Frame) -> NSRect {
 }
 
 fn with(work: impl FnOnce(&Held)) {
-    // Showing or hiding it calls `left`, which may come back here: nothing is borrowed meanwhile.
+    // Showing or hiding it tells what hears, which may come back here: nothing is borrowed meanwhile.
     let held = CARD.with(|card| card.borrow().clone());
     if let Some(held) = held {
         work(&held);

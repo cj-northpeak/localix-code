@@ -281,8 +281,8 @@ moved on, the row is dragged under the finger onto a folder (the move asks first
 screen's right edge, out of the drawer and into the chat as a chip. A swipe down over the chat
 puts the keyboard away, and the composer stays above the keyboard while it is up.
 
-The launcher icons are the lab's bird, drawn by `scripts/android-icons.sh` from the brand's logo
-into `src-tauri/gen/android/app/src/main/res`, the same files as the phone app's.
+The launcher icons, in `src-tauri/gen/android/app/src/main/res`, are the app's mark, as every other
+icon of it is. They are all written by the brand kit from one drawing and never made by hand.
 
 ## This Mac (macOS)
 

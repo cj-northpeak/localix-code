@@ -5,10 +5,15 @@ use std::ffi::c_void;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use localix_steady::steady;
+use serde_json::Value;
 
+use crate::ask::answer;
 use crate::{Allowed, Desk, Frame, How, Leave, Put, Refused, Taken};
 
 type Read = Box<dyn FnOnce(Result<Taken, Refused>) + Send>;
+type Asked = Box<dyn FnOnce(Result<Value, String>) + Send>;
+/// With what Swift told, as it told it.
+type Raw = Box<dyn FnOnce(Result<Vec<u8>, String>) + Send>;
 type Shot = Box<dyn FnOnce(Option<Vec<u8>>) + Send>;
 type Done = Box<dyn FnOnce(Put) + Send>;
 
@@ -16,6 +21,8 @@ type Done = Box<dyn FnOnce(Put) + Send>;
 /// numbers of the frame, or null.
 type ReadTold =
     extern "C" fn(*mut c_void, i32, *const u8, usize, *const u8, usize, *const [f64; 4]);
+/// The question's address; whether it failed; the answer in JSON, or why there is none, in UTF-8 with its size.
+type AskTold = extern "C" fn(*mut c_void, bool, *const u8, usize);
 /// The question's address; the picture with its size, or null.
 type ShotTold = extern "C" fn(*mut c_void, *const u8, usize);
 /// The question's address; 0 or why the text was copied instead.
@@ -29,6 +36,15 @@ unsafe extern "C" {
     safe fn localix_desk_forget(desk: u64);
     safe fn localix_desk_drop(desk: u64);
     fn localix_desk_read(desk: u64, to: *mut c_void, told: ReadTold);
+    fn localix_desk_ask(
+        desk: u64,
+        name: *const u8,
+        name_size: usize,
+        args: *const u8,
+        args_size: usize,
+        to: *mut c_void,
+        told: AskTold,
+    );
     fn localix_desk_shot(desk: u64, to: *mut c_void, told: ShotTold);
     fn localix_desk_put(
         desk: u64,
@@ -78,6 +94,25 @@ impl Desk for Mac {
     fn read(&self, told: Read) {
         // SAFETY: `read` takes the box back, and Swift calls it once.
         unsafe { localix_desk_read(self.number, address(told), read) }
+    }
+
+    fn ask(&self, what: &str, args: Value, told: Asked) {
+        let (name, args) = (what.to_owned(), args.to_string());
+        let raw: Raw = Box::new(move |came| told(answer(&name, came)));
+        let (what, args) = (what.as_bytes(), args.as_bytes());
+        // SAFETY: the name and the arguments are whole for the call, which copies them; `ask` takes the box back, and Swift
+        // calls it once.
+        unsafe {
+            localix_desk_ask(
+                self.number,
+                what.as_ptr(),
+                what.len(),
+                args.as_ptr(),
+                args.len(),
+                address(raw),
+                ask,
+            );
+        }
     }
 
     fn shot(&self, told: Shot) {
@@ -160,6 +195,17 @@ extern "C" fn read(
     steady(|| told(read));
 }
 
+extern "C" fn ask(to: *mut c_void, failed: bool, bytes: *const u8, size: usize) {
+    // SAFETY: Swift hands back what `Desk::ask` gave it, once, and keeps the bytes whole until this returns.
+    let (told, bytes) = unsafe { (kept::<Raw>(to), copied(bytes, size).unwrap_or_default()) };
+    let said = if failed {
+        Err(String::from_utf8_lossy(&bytes).into_owned())
+    } else {
+        Ok(bytes)
+    };
+    steady(|| told(said));
+}
+
 extern "C" fn shot(to: *mut c_void, picture: *const u8, size: usize) {
     // SAFETY: Swift hands back what `Desk::shot` gave it, once, and keeps the picture whole until this returns.
     let (told, picture) = unsafe { (kept::<Shot>(to), copied(picture, size)) };
@@ -193,7 +239,7 @@ mod tests {
     use std::ptr::null;
     use std::sync::mpsc::channel;
 
-    use super::{Mac, Read, Shot, address, read, shot};
+    use super::{Mac, Raw, Read, Shot, address, ask, read, shot};
     use crate::{Allowed, Desk as _, Frame};
 
     /// What `read` hears as Swift tells it these.
@@ -229,6 +275,19 @@ mod tests {
         }));
         assert!(told(0, "", None).is_some_and(|taken| taken.frame.is_none()));
         assert_eq!(told(4, "", None), None);
+    }
+
+    #[test]
+    fn an_answer_and_a_refusal_are_told_apart() {
+        let (said, heard) = channel();
+        for failed in [false, true] {
+            let said = said.clone();
+            let to: Raw = Box::new(move |came| drop(said.send(came)));
+            let bytes = "ответ";
+            ask(address(to), failed, bytes.as_ptr(), bytes.len());
+        }
+        assert_eq!(heard.recv(), Ok(Ok("ответ".as_bytes().to_vec())));
+        assert_eq!(heard.recv(), Ok(Err("ответ".to_owned())));
     }
 
     #[test]

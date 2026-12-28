@@ -1,37 +1,33 @@
-//! What the pages ask of it: the card's own, and what the main page tells.
+//! What the window's page asks of the shell.
 
-use localix_desk::{Allowed, How, Leave, Put};
-use localix_write::{Now, Work};
-use serde::Serialize;
-use tauri::{AppHandle, Emitter as _, Manager as _, State};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use localix_desk::{How, Leave, Put};
+use serde_json::Value;
+use tauri::{AppHandle, Manager as _, State};
 use tokio::sync::oneshot;
 
 use super::Anywhere;
 use super::on::On;
-use crate::platform::{Current, Platform as _};
+use super::place::Size;
 
-/// The person's switch, told as a page starts too; `asked`, they pressed it just now, so the system asks them whether the
-/// app may read what they type.
-#[tauri::command]
-pub(crate) fn write_on(app: AppHandle, on: bool, asked: bool) -> Result<(), String> {
-    let state = app.state::<Anywhere>();
-    state.turn(&app, on)?;
-    if on && asked {
-        state.with(|on| {
-            if !on.desk.allowed().reads {
-                on.desk.allow(Leave::Reads);
-            }
-        });
-    }
-    Ok(())
-}
+/// The page gave the window back, or it was never looked at.
+const GONE: &str = "the window is no longer open";
 
-/// Whether this system has it, and what it may do there; none, it has not.
-#[tauri::command]
-pub(crate) fn write_there(state: State<'_, Anywhere>) -> Option<Allowed> {
-    Some((state.system.desk)()?.allowed())
-}
+/// The questions of the desk that a page may ask, and whether the app needs its keys for it.
+const ASKED: [(&str, bool); 9] = [
+    ("again", false),
+    ("icon", false),
+    ("around", false),
+    ("outline", false),
+    ("commands", false),
+    ("scroll", false),
+    ("act", true),
+    ("keys", true),
+    ("press-command", true),
+];
 
+/// Has the system ask the person for what the window needs.
 #[tauri::command]
 pub(crate) fn write_allow(state: State<'_, Anywhere>, what: Leave) {
     if let Some(desk) = (state.system.desk)() {
@@ -39,78 +35,125 @@ pub(crate) fn write_allow(state: State<'_, Anywhere>, what: Leave) {
     }
 }
 
-/// What is open in the window that tells it, which is the one in front, or was last.
+/// The window's page is there and hears: it begins with nothing, and what was open before it did is told again.
 #[tauri::command]
-pub(crate) fn write_now(state: State<'_, Anywhere>, now: Now) {
-    state.opened(now);
+pub(crate) fn anywhere_hears(state: State<'_, Anywhere>) {
+    let now = state.open_now();
+    state.with(|on| {
+        on.now(&now);
+        on.fresh();
+    });
+    state.looks_on();
 }
 
-/// The card asks. `picture`, the window the text is of goes too: refused with `sees` where the system does not let the app
-/// see it, and asks the person then, or with `unseen` where there is none to see.
+/// Whether the window is light, and whether that `follows` the system: the glass under the page is the shell's.
 #[tauri::command]
-pub(crate) async fn write_ask(
+pub(crate) fn anywhere_look(state: State<'_, Anywhere>, light: bool, follows: bool) {
+    state.system.over.look((!follows).then_some(light));
+}
+
+/// A question about the window that `desk` is of, or something done in it. With `quiet` in `args` the person is not at it:
+/// it is done without taking their keys, their pointer or what they have in front, or not at all.
+#[tauri::command]
+pub(crate) async fn anywhere_ask(
     app: AppHandle,
-    work: Work,
-    text: String,
-    picture: bool,
-) -> Result<(), String> {
+    desk: u64,
+    what: String,
+    args: Value,
+) -> Result<Value, String> {
+    let (name, keys) = ASKED
+        .into_iter()
+        .find(|(name, _)| *name == what)
+        .ok_or_else(|| format!("no question is called {what}"))?;
+    let keys = keys && args["quiet"] != true;
     let state = app.state::<Anywhere>();
-    let Some((desk, turn)) = state.with(|on| (on.desk.clone(), on.turn())) else {
-        return Ok(());
-    };
-    let mut seen = None;
-    if picture {
-        if !desk.allowed().sees {
-            desk.allow(Leave::Sees);
-            return Err("sees".to_owned());
+    let held = state.with(|on| {
+        let held = on.desk(desk)?;
+        if keys {
+            on.aside();
         }
-        let (tell, told) = oneshot::channel();
-        desk.shot(Box::new(move |shot| drop(tell.send(shot))));
-        seen = told.await.ok().flatten();
-        if seen.is_none() {
-            return Err("unseen".to_owned());
-        }
+        Some(held)
+    });
+    let held = held.flatten().ok_or(GONE)?;
+    let (tell, told) = oneshot::channel();
+    held.ask(name, args, Box::new(move |came| drop(tell.send(came))));
+    drop(held);
+    let came = told.await.map_err(|why| why.to_string())?;
+    if keys {
+        state.with(On::returns);
     }
+    came
+}
+
+/// The window of the app as it looks, a JPEG in base64: refused with `sees` where the system does not let the app see it,
+/// and asks the person then, or with `unseen` where there is none to see.
+#[tauri::command]
+pub(crate) async fn anywhere_shot(app: AppHandle, desk: u64) -> Result<String, String> {
+    let state = app.state::<Anywhere>();
+    let desk = state.with(|on| on.desk(desk)).flatten().ok_or("unseen")?;
+    if !desk.allowed().sees {
+        desk.allow(Leave::Sees);
+        return Err("sees".to_owned());
+    }
+    let (tell, told) = oneshot::channel();
+    desk.shot(Box::new(move |shot| drop(tell.send(shot))));
     drop(desk);
-    // It may be turned off by now, or the card be another text's.
+    let seen = told.await.ok().flatten().ok_or("unseen")?;
+    Ok(STANDARD.encode(seen))
+}
+
+/// The window over `desk` is left; none, there is nothing more to see of it. `stays`: the page draws its stack in that
+/// place at once.
+#[tauri::command]
+pub(crate) fn write_leave(state: State<'_, Anywhere>, desk: Option<u64>, stays: bool) {
+    state.with(|on| on.leave(desk, stays));
+}
+
+/// Nothing more is asked of that window.
+#[tauri::command]
+pub(crate) fn anywhere_release(state: State<'_, Anywhere>, desk: u64) {
+    state.with(|on| on.release(desk));
+}
+
+/// The person asks back the window that is worked in.
+#[tauri::command]
+pub(crate) fn anywhere_bring(state: State<'_, Anywhere>, desk: u64) {
+    state.with(|on| on.bring(desk));
+}
+
+/// The window as large as its page drew it; `keys`, it has them; `corner`, it is the stack alone, only
+/// to be noticed.
+#[tauri::command]
+pub(crate) fn write_size(
+    state: State<'_, Anywhere>,
+    width: f64,
+    height: f64,
+    keys: bool,
+    corner: bool,
+) {
+    let size = Size { width, height };
     state.with(|on| {
-        if on.turn() == turn {
-            on.ask(work, Some(text), String::new(), seen);
+        if corner {
+            on.corner(size);
+        } else {
+            on.show(size, keys);
         }
     });
-    Ok(())
 }
 
-/// The last answer to `work` another way.
+/// Puts `text` in: the window goes out of sight first, so that the app under it has the keys.
 #[tauri::command]
-pub(crate) fn write_change(state: State<'_, Anywhere>, work: Work, wish: String) {
-    state.with(|on| on.ask(work, None, wish, None));
-}
-
-#[tauri::command]
-pub(crate) fn write_stop(state: State<'_, Anywhere>) {
-    state.with(On::stop);
-}
-
-#[tauri::command]
-pub(crate) fn write_leave(state: State<'_, Anywhere>) {
-    state.with(On::leave);
-}
-
-/// The card as large as its page drew it; `keys`, it takes them.
-#[tauri::command]
-pub(crate) fn write_size(state: State<'_, Anywhere>, width: f64, height: f64, keys: bool) {
-    state.with(|on| on.show(width, height, keys));
-}
-
-/// Puts `text` in: the card goes out of sight first, so that the app under it has the keys.
-#[tauri::command]
-pub(crate) async fn write_put(app: AppHandle, text: String, how: How) -> Result<Put, String> {
+pub(crate) async fn write_put(
+    app: AppHandle,
+    desk: u64,
+    text: String,
+    how: How,
+) -> Result<Put, String> {
     let desk = app.state::<Anywhere>().with(|on| {
         on.yields();
-        on.desk.clone()
+        on.desk(desk)
     });
-    let desk = desk.ok_or("it is off")?;
+    let desk = desk.flatten().ok_or(GONE)?;
     let (tell, told) = oneshot::channel();
     desk.put(
         &text,
@@ -123,14 +166,8 @@ pub(crate) async fn write_put(app: AppHandle, text: String, how: How) -> Result<
     told.await.map_err(|why| why.to_string())
 }
 
-/// The text goes on in a chat: a window of the person's comes in front, and its page is told.
+/// The text goes on in a chat of Localix Code, which comes in front with it.
 #[tauri::command]
 pub(crate) fn write_chat(app: AppHandle, text: String) -> Result<(), String> {
-    #[derive(Clone, Serialize)]
-    struct Chat {
-        text: String,
-    }
-    let label = Current::in_front(&app).ok_or("Localix Code has no window")?;
-    app.emit_to(label, "write://chat", Chat { text })
-        .map_err(|why| why.to_string())
+    (app.state::<Anywhere>().system.chat)(&app, text)
 }

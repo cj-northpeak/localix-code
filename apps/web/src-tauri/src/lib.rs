@@ -20,12 +20,21 @@ use platform::{Current, Platform, capabilities_script};
 use stays::stays_in_app;
 use tauri::Manager as _;
 
-/// Starts the app: one window with the page, the opener on every system (a link the person chose
-/// goes to their own browser or app), the system's own part, the capabilities' script, and the rule
-/// that the window loads the app's own page alone (`stays`). On a phone this is the app's entry
-/// point.
+/// Starts the app, or, from the bundle of its own that stands in the app's, Localix Wing. On a phone
+/// this is the app's entry point.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(target_os = "macos")]
+    if platform::Wing::is_this() {
+        return start::<platform::Wing>();
+    }
+    start::<Current>();
+}
+
+/// One program: its window with the page, the opener on every system (a link the person chose
+/// goes to their own browser or app), the system's own part, the capabilities' script, and the rule
+/// that the window loads the app's own page alone (`stays`).
+fn start<P: Platform>() {
     let told = tauri::plugin::Builder::<tauri::Wry>::new("localix-shell")
         .setup(|app, _| {
             // Where the system keeps an app's logs: opened from the Dock, what it prints goes nowhere.
@@ -34,7 +43,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .js_init_script(capabilities_script(Current::CAPABILITIES))
+        .js_init_script(capabilities_script(P::CAPABILITIES))
         .on_navigation(|webview, url| {
             let build = &webview.config().build;
             stays_in_app(url, build.dev_url.as_ref().filter(|_| tauri::is_dev()))
@@ -43,12 +52,16 @@ pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(told);
-    let app = Current::attach(app);
-    match app.build(tauri::generate_context!()) {
+    match P::attach(app).build(P::context(built())) {
         Ok(app) => app.run(|app, event| {
-            steady(|| Current::ran(app, &event));
+            steady(|| P::ran(app, &event));
         }),
         // Nothing is shown yet when the app cannot start: the system's log is where it is read.
         Err(error) => eprintln!("Localix Code could not start: {error}"),
     }
+}
+
+/// The page and the configuration as the build wrote them, once for both programs.
+fn built() -> tauri::Context {
+    tauri::generate_context!()
 }

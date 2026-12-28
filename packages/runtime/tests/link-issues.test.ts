@@ -19,7 +19,12 @@ const GREETING = {
 test('a notification of a newer daemon is left with a line in the log', async () => {
   const { promise: warned, resolve } = Promise.withResolvers<string>()
   const log = { debug: () => {}, info: () => {}, warn: resolve, error: () => {} }
-  const link = new DaemonLink({ feed: () => {}, log, client: { name: 'test', version: '0.0.0' } })
+  const link = new DaemonLink({
+    feed: () => {},
+    log,
+    client: { name: 'test', version: '0.0.0' },
+    product: undefined,
+  })
   let listener: TransportListener | null = null
   let greeted: unknown
   void link.open({

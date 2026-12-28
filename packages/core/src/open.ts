@@ -41,6 +41,8 @@ function isPinned(tx: Tx, id: SessionId): boolean {
     if ('session' in route && route.session === id) return true
   }
   const live = tx.state.live[id]
+  // A window's own session is in no list to be opened from again: the window lets go of it.
+  if (live?.own) return true
   // What localixd has not said it has is here alone.
   const here =
     live && live.sent.length + live.outgoing.length + live.taking.length + live.asks.length > 0

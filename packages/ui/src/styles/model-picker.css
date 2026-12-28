@@ -579,11 +579,15 @@
   border-bottom: 1px solid var(--lx-line);
 }
 
+/* A provider's name may be long; an option's chip is cut at its value. */
+.lx-model-providers > .lx-model-provider {
+  max-width: 200px;
+}
+
 .lx-model-provider {
   display: flex;
   align-items: center;
   gap: var(--lx-space-2);
-  max-width: 200px;
   height: var(--lx-control-md);
   padding: 0 var(--lx-space-3);
   border: 1px solid var(--lx-line);
@@ -681,7 +685,6 @@
 
 .lx-option-chip {
   gap: var(--lx-space-1);
-  max-width: none;
   border-color: transparent;
   background: var(--lx-veil-1);
 }

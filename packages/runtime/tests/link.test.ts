@@ -25,6 +25,8 @@ const GREETING = {
 }
 
 const quiet = { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} }
+/** The client under test, of no product. */
+const WHO = { log: quiet, client: { name: 'test', version: '0.0.0' }, product: undefined }
 const turn = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 5))
 
 interface Message {
@@ -71,8 +73,7 @@ async function connected(
       events.push(event)
       core(event, link)
     },
-    log: quiet,
-    client: { name: 'test', version: '0.0.0' },
+    ...WHO,
     ...(capabilities === undefined ? {} : { capabilities }),
     ...(mcp === undefined ? {} : { mcp: (serverId: string) => (served.push(serverId), mcp) }),
   })
@@ -153,7 +154,7 @@ describe('the connection', () => {
 
 describe('a host’s request with no connection', () => {
   test('a request made with no connection waits for the next one and goes out on it', async () => {
-    const link = new DaemonLink({ feed: () => {}, log: quiet, client: { name: 't', version: '0' } })
+    const link = new DaemonLink({ feed: () => {}, ...WHO })
     const answered = link.request('_ai.localix/files/search', { root: '/w', query: 'cart' })
     const { written, stdio, at } = memory()
     void link.open(stdio)
@@ -167,7 +168,7 @@ describe('a host’s request with no connection', () => {
   })
 
   test('a request waiting for a connection fails when the daemon refuses it', async () => {
-    const link = new DaemonLink({ feed: () => {}, log: quiet, client: { name: 't', version: '0' } })
+    const link = new DaemonLink({ feed: () => {}, ...WHO })
     const answered = link.request('_ai.localix/daemon/info', {})
     const { written, stdio, at } = memory()
     void link.open(stdio)
@@ -319,8 +320,7 @@ describe('the process’s end and the transport', () => {
     const wire = watched(stdio, (reason) => ended.push(reason))
     const link = new DaemonLink({
       feed: (event) => events.push(event),
-      log: quiet,
-      client: { name: 'test', version: '0.0.0' },
+      ...WHO,
     })
     const drained = link.open(wire)
     const other = { ...GREETING, capabilities: { _meta: { 'ai.localix/protocol': 99 } } }

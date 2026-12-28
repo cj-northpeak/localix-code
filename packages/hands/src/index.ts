@@ -6,6 +6,7 @@
  * read, the tool's fields, its guide and its short words. A host gives the ports: Chrome's
  * extension, and the window's own pages on the Mac (Android next).
  */
+export type { ActOp, Control } from './controls.ts'
 export type { HandAction, HandsPorts, KeyedTab, Shot, Subject } from './acts.ts'
 export { HandActs, Reads } from './acts.ts'
 export { answered } from './answer.ts'

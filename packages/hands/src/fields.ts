@@ -137,10 +137,23 @@ const PERSONS: Fields = {
   collapsed: { type: 'boolean', description: 'group: fold the group (true) or open it.' },
 }
 
+/** What of a page's an app's window takes: it has no address, and what it shows is no page's. */
+const APPS: Fields = Object.fromEntries(
+  Object.entries(PAGE)
+    .filter(([name]) => name !== 'url' && name !== 'selector')
+    .map(([name, field]) => [
+      name,
+      name === 'topic'
+        ? { ...field, description: 'guide: the topic to read (`commands`, `controls`).' }
+        : JSON.parse(JSON.stringify(field).replaceAll('browser: ', 'app: ')),
+    ]),
+)
+
 const BY_PLACE: Readonly<Record<Where, Fields>> = {
   beside: { ...PAGE, ...CHROME, ...PERSONS },
   own: { ...PAGE, ...CHROME },
   window: PAGE,
+  app: APPS,
 }
 
 /** Each field's JSON Schema, by name, where the hands act in `where`. */

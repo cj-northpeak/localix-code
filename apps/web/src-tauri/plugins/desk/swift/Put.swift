@@ -23,7 +23,7 @@ struct Putting {
     let source: Source
     let clipboard: Paste
     /// The window still shows the conversation the text was read in.
-    let same: @MainActor () -> Bool
+    let same: @MainActor () async -> Bool
 
     /// In the place of what was read.
     func instead(_ text: String) async throws(Untaken) {
@@ -46,7 +46,7 @@ struct Putting {
             try await caret(at: end, of: field)
             try await stands(part, in: field)
             let whole = NSRange(location: part.range.location, length: part.range.length + text.utf16.count)
-            try await paste(text, in: field) { $0.holds(part.text + text, at: whole) }
+            try await paste(text, in: field) { await $0.holds(part.text + text, at: whole) }
         case let .copied(read):
             guard await clipboard.copied() == read else { throw .moved }
             await clipboard.goBehind(read)
@@ -59,74 +59,82 @@ struct Putting {
 
     /// Where the caret is, while nothing is typed there yet.
     private func insert(_ text: String, in field: (any Typed)?) async throws(Untaken) {
-        if field?.blank == false { throw .moved }
+        if await field?.blank == false { throw .moved }
         // The app may show another conversation by now, in the same field.
-        guard same() else { throw .another }
+        guard await same() else { throw .another }
         if let field {
             try await caret(in: field)
         } else if await clipboard.copied() != nil {
             // An app that tells of no field is asked for what is selected as a person would.
             throw .selected
         }
-        try await paste(text, in: field) { $0.text.plain.contains(text.plain) }
+        try await paste(text, in: field) { await $0.text.plain.contains(text.plain) }
     }
 
     private func stands(_ part: Field.Part, in field: any Typed) async throws(Untaken) {
         // The keys go to the field with the caret, whichever is looked at.
-        guard await field.focused() else { throw .elsewhere }
-        guard field.holds(part.text, at: part.range) else { throw .moved }
+        guard await field.focused else { throw .elsewhere }
+        guard await field.holds(part.text, at: part.range) else { throw .moved }
     }
 
     /// The field has the caret, now or a moment later: a page gets it back only after its window has the keys, and that is
     /// how it is with our own each time, as the card over it goes.
     private func caret(in field: any Typed) async throws(Untaken) {
-        guard await Paste.until({ await field.focused() }) else { throw .elsewhere }
+        guard await Paste.until({ await field.focused }) else { throw .elsewhere }
     }
 
     /// Brings the caret there, out of anything that is selected.
     private func caret(at end: NSRange, of field: any Typed) async throws(Untaken) {
         guard await Paste.until({
-            if field.selected != end { field.select(end) }
-            return field.selected == end
+            if await field.selected != end { await field.select(end) }
+            return await field.selected == end
         }) else { throw .selected }
         // An editor may take its own selection back a moment later.
         try? await Task.sleep(for: .milliseconds(60))
-        guard field.selected == end else { throw .selected }
+        guard await field.selected == end else { throw .selected }
     }
 
     private func swap(_ field: any Typed, _ part: Field.Part, _ text: String) async throws(Untaken) {
         // One paste is undone at one stroke, but takes the look of its first letter: where bold or a
         // link stands between two changes, each is put by itself.
         guard let whole = Change(from: part.text, to: text) else { return }
-        let even = field.even(whole.range.moved(by: part.range.location))
+        let even = await field.even(whole.range.moved(by: part.range.location))
         let changes = even ? [whole] : Change.each(from: part.text, to: text)
         try await caret(in: field)
         try await stands(part, in: field)
-        var caret = field.selected.map(NSMaxRange)
+        var caret = await field.selected.map(NSMaxRange)
         // From the last to the first: what stands before a change keeps its place.
         for change in changes.reversed() {
             let old = change.range.moved(by: part.range.location)
             // Nothing is pasted over what is not known to be selected. A field that has just got the keys back may
             // choose its own text a moment later.
             guard await Paste.until({
-                if field.selected != old { field.select(old) }
-                return field.selected == old && field.selectedText.plain == change.old.plain
+                if await field.selected != old { await field.select(old) }
+                guard await field.selected == old else { return false }
+                return await field.selectedText.plain == change.old.plain
             }) else { throw .moved }
             let new = NSRange(location: old.location, length: change.new.utf16.count)
-            try await paste(change.new, in: field) { $0.selected != old && $0.holds(change.new, at: new) }
+            try await paste(change.new, in: field) { field in
+                guard await field.selected != old else { return false }
+                return await field.holds(change.new, at: new)
+            }
             caret = caret.map { change.moved($0, in: old) }
         }
-        if let caret { field.select(NSRange(location: caret, length: 0)) }
+        if let caret { await field.select(NSRange(location: caret, length: 0)) }
     }
 
     /// Pastes a text; `stands` says that the field has it. One that the app has read is told as not put only where the field
     /// is as it was.
-    private func paste(_ text: String, in field: (any Typed)?, _ stands: @escaping @MainActor (any Typed) -> Bool) async throws(Untaken) {
-        let before = field?.text
-        switch await clipboard.put(text, landed: { field.map { $0.text != before && stands($0) } ?? false }) {
+    private func paste(_ text: String, in field: (any Typed)?, _ stands: @escaping @MainActor (any Typed) async -> Bool) async throws(Untaken) {
+        let before = await field?.text
+        let landed: @MainActor () async -> Bool = {
+            guard let field, await field.text != before else { return false }
+            return await stands(field)
+        }
+        switch await clipboard.put(text, landed: landed) {
         case .seen: return
         // An app that said nothing of its field says nothing of this either.
-        case .read: if let field, field.text == before { throw .untaken }
+        case .read: if let field, await field.text == before { throw .untaken }
         case .no: throw .untaken
         }
     }

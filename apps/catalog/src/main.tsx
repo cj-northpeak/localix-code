@@ -7,7 +7,7 @@
  * (`server-story.tsx`); `?terminal=<state>` the terminal in one state
  * (`terminal-frame.tsx`); `?page=<state>` a web page as a document (`page-frame.tsx`);
  * `?device=<state>` a device with a screen as one (`device-frame.tsx`);
- * `?card=<state>` the card over other apps and its settings (`card-frame.tsx`);
+ * `?spot=<state>` the window over other apps and its settings (`spot-frame.tsx`);
  * `?editor=<state>` the code editor or a difference in one state (`editor-frame.tsx`);
  * `?window=<state>` the window itself, its first frame and with no project (`window-frame.tsx`); `?story=<name>&width=<px>&height=<px>` one story of
  * `@localix-code/fixtures` alone, as the layout tests open it (`frame.tsx`); without any, the
@@ -23,7 +23,7 @@ import './tailwind.css'
 // oxlint-disable-next-line import/no-unassigned-import
 import './catalog.css'
 
-import { drawCard } from './card-frame.tsx'
+import { drawSpot } from './spot-frame.tsx'
 import { drawControl } from './control-frame.tsx'
 import { drawFoundation } from './foundation-frame.tsx'
 import { drawStory } from './frame.tsx'
@@ -50,7 +50,7 @@ const FRAMES: readonly (readonly [string, (root: HTMLElement, name: string) => v
   ['terminal', (at, name) => drawTerminal(at, name, query)],
   ['page', drawPage],
   ['device', drawDevice],
-  ['card', drawCard],
+  ['spot', drawSpot],
   ['editor', drawEditor],
   ['window', (at, name) => drawWindow(at, name, query)],
   ['story', (at, name) => drawStory(at, name, query)],

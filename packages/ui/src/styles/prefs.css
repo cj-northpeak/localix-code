@@ -678,7 +678,11 @@ html[data-ligatures='off'] :is(.lx-signin-term, .lx-pref-sample, pre, code) {
 
 /* The same in a row: where its control stands on the right, a quiet button's words end on the
    column's edge, where a fact's value ends (Manage… under Email). */
-.lx-settings-row[data-inline='true'] > .lx-settings-row-control > .lx-button-quiet:last-child {
+.lx-settings-row[data-inline='true'] > .lx-settings-row-control > .lx-button-quiet:last-child,
+.lx-settings-row[data-inline='true']
+  > .lx-settings-row-control
+  > .lx-menu:last-child
+  > .lx-button-quiet {
   margin-inline-end: calc(-1 * var(--lx-button-inset));
 }
 
@@ -737,8 +741,13 @@ html[data-ligatures='off'] :is(.lx-signin-term, .lx-pref-sample, pre, code) {
   text-wrap: pretty;
 }
 
-.lx-settings-rows > .lx-setting > .lx-setting-value {
+.lx-settings-rows > .lx-setting > .lx-setting-value,
+.lx-settings-row-control > .lx-setting-value {
   font-size: var(--lx-type-second, var(--lx-text-md));
+}
+/* In a control's own place, which is as wide as it, not in a row it shares with a name. */
+.lx-settings-row-control > .lx-setting-value {
+  max-width: none;
 }
 
 /* The section has no edge of its own past the row's words, so a switch ends on it as a value does. */

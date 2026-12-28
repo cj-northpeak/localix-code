@@ -83,6 +83,28 @@ public func read(
     }
 }
 
+/// One question about the app in front, by its name; `args` is JSON. Both are copied before this returns. `tell` has whether
+/// it failed, and the answer in JSON or why there is none.
+@_cdecl("localix_desk_ask")
+public func ask(
+    _ desk: UInt64, _ name: UnsafePointer<UInt8>, _ nameSize: Int, _ args: UnsafePointer<UInt8>, _ argsSize: Int,
+    _ to: UnsafeMutableRawPointer,
+    _ tell: @escaping @Sendable @convention(c) (UnsafeMutableRawPointer, Bool, UnsafePointer<UInt8>?, Int) -> Void
+) {
+    let (told, what) = (Told(to: to), String(decoding: UnsafeBufferPointer(start: name, count: nameSize), as: UTF8.self))
+    let args = Data(bytes: args, count: argsSize)
+    guard #available(macOS 13, *) else { return tell(to, true, nil, 0) }
+    onMain {
+        front(desk).ask(what, args) { came in
+            let (failed, bytes) = switch came {
+            case let .success(answer): (false, [UInt8](answer))
+            case let .failure(why): (true, Array(why.said.utf8))
+            }
+            bytes.withUnsafeBufferPointer { tell(told.to, failed, $0.baseAddress, $0.count) }
+        }
+    }
+}
+
 @_cdecl("localix_desk_shot")
 public func shot(
     _ desk: UInt64, _ to: UnsafeMutableRawPointer,

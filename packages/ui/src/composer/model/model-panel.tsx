@@ -26,6 +26,7 @@ import { PhoneOpen } from '../../machines/phone-open.tsx'
 import type { RemoteAccess } from '../../machines/remote-access.tsx'
 import { REMOTE_WORDS, useRemoteAccess } from '../../machines/remote-access.tsx'
 import { useCoarse } from '../../lib/screen.ts'
+import { useSlots } from '../../slots.tsx'
 import { AgentChips, PageChip } from '../agent-rows.tsx'
 import { OptionPage } from '../option-page.tsx'
 import type { ModelFace } from '../picker-face.ts'
@@ -187,7 +188,9 @@ function Panel(props: ModelPanelProps & { readonly openPhone: () => void }) {
   const { session, options = [], favourites, close, openPhone } = props
   const { face, fresh } = useAgentsFace(props.face)
   const picker = useModelPicker({ session, face, favourites, close, fresh })
-  const remote = useRemoteAccess()
+  const access = useRemoteAccess()
+  // A small window over another app is no place to let a phone in from.
+  const remote = useSlots().small === undefined ? access : null
   const stack = useSheetStack()
   const [page, setPage] = useState<string | null>(null)
   const toList = () => picker.setRow(picker.focus.row)

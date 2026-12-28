@@ -20,8 +20,11 @@ test('Space on Skip answers nothing: the question stays the first', async ({ pag
 
 test('a question answered by a click leaves the keys with the next one', async ({ page }) => {
   await drawn(page, '/?story=questions&width=720&height=720')
-  await page.locator('.lx-choice').nth(1).click()
-  await expect(page.locator('.lx-ask-progress')).toHaveText(/^2 of/)
+  // It hears a press once it has stood a moment (`dock/meant.tsx`).
+  await expect(async () => {
+    await page.locator('.lx-choice').nth(1).click()
+    await expect(page.locator('.lx-ask-progress')).toHaveText(/^2 of/, { timeout: 200 })
+  }).toPass()
   await expect(page.locator('.lx-ask')).toBeFocused()
 })
 

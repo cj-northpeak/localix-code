@@ -34,6 +34,7 @@ import { RowView } from './row-view.tsx'
 import { SubagentLayer } from './subagents/subagent-layer.tsx'
 import { useSubagents } from './subagents/subagents-context.tsx'
 import { useSessionScope } from './session-context.tsx'
+import { useSlots } from '../slots.tsx'
 import { TurnFooter } from './turn-footer.tsx'
 import { TurnLine } from './turn-line.tsx'
 import { TurnSummary } from './turn-summary.tsx'
@@ -197,6 +198,7 @@ export function Transcript(props: {
   readonly empty: ReactNode
 }) {
   const { session, icon, className } = props
+  const { small } = useSlots()
   const scroller = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const items = useMemo(() => mainItems(session.items), [session.items])
@@ -242,15 +244,19 @@ export function Transcript(props: {
               </Fragment>
             ))}
             {placed(changes.get(END))}
-            <TurnLine turn={session.turn} asking={session.asks.length > 0} />
-            <TurnFooter
-              state={session.turn.state}
-              since={session.turn.since}
-              icon={icon}
-              name={session.harness?.name ?? ''}
-              tokens={session.usage?.lastTurn ?? null}
-              said={all.length > 0}
-            />
+            {small ? null : (
+              <>
+                <TurnLine turn={session.turn} asking={session.asks.length > 0} />
+                <TurnFooter
+                  state={session.turn.state}
+                  since={session.turn.since}
+                  icon={icon}
+                  name={session.harness?.name ?? ''}
+                  tokens={session.usage?.lastTurn ?? null}
+                  said={all.length > 0}
+                />
+              </>
+            )}
           </div>
         </div>
         <Jump away={follow.away} jump={follow.jump} />

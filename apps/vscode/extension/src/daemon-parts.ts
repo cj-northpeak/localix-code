@@ -14,7 +14,7 @@ import {
   locateDaemon,
   ProtocolGuard,
 } from '@localix-code/local-daemon'
-import { DaemonLink, HostNotes } from '@localix-code/runtime'
+import { DaemonLink, HostNotes, LOCALIX_CODE } from '@localix-code/runtime'
 import * as vscode from 'vscode'
 
 import { installInTerminal } from './install-terminal.ts'
@@ -128,7 +128,7 @@ export function daemonParts(deps: {
   const center = daemonCenter(deps.center)
   const client = clientInfo(context)
   const notes = new HostNotes()
-  const link = new DaemonLink({ feed, log, client, notes })
+  const link = new DaemonLink({ feed, log, client, product: LOCALIX_CODE, notes })
   const installer = new DaemonInstaller({
     log,
     center,

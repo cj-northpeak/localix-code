@@ -10,14 +10,16 @@
  */
 import type { DraftPart, HarnessView, SessionView, SettingsView } from '@localix-code/contracts'
 import type { ReactNode } from 'react'
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 
+import { useOncePanelGone } from '../controls/in-page.tsx'
 import { entryId } from '../controls/option-list.tsx'
 import { useHost } from '../host.tsx'
+import { useSlots } from '../slots.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { AskLaterProvider } from './ask-later.ts'
 import type { FolderSlot } from './folder-button.tsx'
-import type { DraftSlot } from './toolbar.tsx'
+import type { DraftSlot, ToolbarProps } from './toolbar.tsx'
 import { ComposerField } from './composer-field.tsx'
 import { useComposerHandle } from './composer-handle.tsx'
 import { OfferedRow } from './offered-row.tsx'
@@ -40,8 +42,8 @@ export interface ComposerProps {
   /** Strips in the frame's top: the plan, the agents, the work in the background. */
   readonly head?: ReactNode
   /**
-   * A question waiting on the person: deferred into a calm header strip whenever the person is
-   * actively typing so incoming asks never steal focus or interrupt a draft in progress.
+   * A question waiting on the person: it takes the field's place at once, and only while a message
+   * is half written here does it wait in a strip over it.
    */
   readonly ask?: ReactNode
   readonly askCount?: number
@@ -88,13 +90,30 @@ function useAskDefer(
   return { deferred: next, setDeferred }
 }
 
-function isComposingDraft(
-  input: HTMLElement | undefined,
-  draft: { readonly text: string; readonly parts: readonly DraftPart[] },
-): boolean {
-  if (draft.text.trim().length > 0 || draft.parts.length > 0) return true
-  return typeof document !== 'undefined' && document.activeElement === input
+/** What stands in the field's place: a question, else what the chat has there; `waits`: a question
+ *  that is put off. The small window has no room for both, and gives the words back after. */
+function useStanding(
+  { ask: asked, askCount = 0, instead }: Pick<ComposerProps, 'ask' | 'askCount' | 'instead'>,
+  sent: number,
+  written: boolean,
+) {
+  const { small } = useSlots()
+  const ask = small?.ask ?? asked
+  const { deferred, setDeferred } = useAskDefer(askCount, sent, small === undefined && written)
+  const later = useCallback(() => setDeferred(true), [setDeferred])
+  const isAsked = Boolean(ask) && !deferred
+  return {
+    stands: isAsked ? ask : instead,
+    waits: Boolean(ask) && deferred && !instead,
+    later: isAsked ? later : null,
+    review: () => setDeferred(false),
+  }
 }
+
+const isWritten = (draft: {
+  readonly text: string
+  readonly parts: readonly DraftPart[]
+}): boolean => draft.text.trim() !== '' || draft.parts.length > 0
 
 /** Gives the field its caret back once what stood in its place is gone, at once where the person
  *  asked to write there; the returned call is that asking. */
@@ -133,8 +152,40 @@ function Suggestions(props: {
   )
 }
 
+/** What stands in the field's place, the strips over it staying; `later` puts a question off, where
+ *  the chat has room for a strip that says so. */
+function Instead(props: {
+  readonly head: ReactNode
+  readonly later: (() => void) | null
+  readonly children: ReactNode
+}) {
+  const { small } = useSlots()
+  return (
+    <div className="lx-composer" data-instead="">
+      {props.head}
+      <AskLaterProvider value={small === undefined ? props.later : null}>
+        {props.children}
+      </AskLaterProvider>
+    </div>
+  )
+}
+
+/** The line under the field: the composer's tools, or what a small window over another app has to
+ *  say there while nothing is written. */
+function Foot({ writes, ...tools }: ToolbarProps & { readonly writes: boolean }) {
+  const { small } = useSlots()
+  const { modelOpen, setModelOpen, restore } = tools
+  const says = small !== undefined && !modelOpen && !writes
+  // The picker opens over its chip, so the chip has to stand before it does, in the same frame.
+  const [stood, setStood] = useState(!says)
+  useLayoutEffect(() => setStood(!says), [says])
+  if (says) return small.foot(() => setModelOpen(true), restore)
+  return <Toolbar {...tools} modelOpen={modelOpen && stood} />
+}
+
 export function Composer(props: ComposerProps) {
-  const { session, settings, harnesses, draft, folder, head, ask, askCount = 0, instead } = props
+  const { session, settings, harnesses, draft, folder, head, askCount = 0, instead } = props
+  const { small } = useSlots()
   const host = useHost()
   const prefix = useId()
   const [modelOpen, setModelOpen] = useState(false)
@@ -144,17 +195,13 @@ export function Composer(props: ComposerProps) {
     implicitContext: settings.implicitContext,
     openModel: () => setModelOpen(true),
   })
-  const { deferred, setDeferred } = useAskDefer(
-    askCount,
+  const { stands, waits, later, review } = useStanding(
+    { ask: props.ask, askCount, instead },
     c.sent,
-    isComposingDraft(c.field.current?.node, c.draft),
+    isWritten(c.draft),
   )
-  const showingAsk = Boolean(ask) && !deferred
-  const activeInstead = showingAsk ? ask : instead
-  const showAskStrip = Boolean(ask) && deferred && !instead
-  const later = useCallback(() => setDeferred(true), [setDeferred])
-  const restore = useCallback(() => offerCaret(c.field.current?.node), [c.field])
-  const write = useRestoreOnClear(activeInstead !== null && activeInstead !== undefined, c.field)
+  const restore = useOncePanelGone(useCallback(() => offerCaret(c.field.current?.node), [c.field]))
+  const write = useRestoreOnClear(Boolean(stands), c.field)
   useComposerHandle({
     write,
     mention: c.mention,
@@ -165,18 +212,18 @@ export function Composer(props: ComposerProps) {
   })
   const open = c.suggest.open
   const activeId = open && open.items.length > 0 ? entryId(prefix, c.suggest.active) : undefined
-  if (activeInstead) {
+  if (stands) {
     return (
-      <div className="lx-composer" data-instead="">
-        {head}
-        <AskLaterProvider value={showingAsk ? later : null}>{activeInstead}</AskLaterProvider>
-      </div>
+      <Instead head={head} later={later}>
+        {stands}
+        {small?.foot(() => setModelOpen(true), restore)}
+      </Instead>
     )
   }
   return (
     <div className="lx-composer">
       {head}
-      {showAskStrip ? <AskWaitingStrip count={askCount} review={() => setDeferred(false)} /> : null}
+      {waits ? <AskWaitingStrip count={askCount} review={review} /> : null}
       <Suggestions c={c} idPrefix={prefix} />
       <OfferedRow implicit={c.implicit} parts={c.draft.parts} post={host.post} />
       <ComposerField
@@ -185,7 +232,8 @@ export function Composer(props: ComposerProps) {
         activeId={activeId}
         underWay={session.items.length > 0}
       />
-      <Toolbar
+      <Foot
+        writes={isWritten(c.draft)}
         session={session}
         harnesses={harnesses}
         settings={settings}

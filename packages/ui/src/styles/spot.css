@@ -1,0 +1,471 @@
+/*
+ * The window over another app (docs/ui.md "Over other apps", `spot/spot-window.tsx`): it is shown at
+ * its page's own size. The page itself is larger than it ever gets and never changes, and the
+ * shell cuts the window out of it with its round corners and its line, so neither waits for the page
+ * to be drawn. The document is the ground (`page.css`, `data-card`), as a menu's panel is: the window's
+ * tone where the window is glass, the raised ground where it is solid. In the catalogue `.lx-spot` is
+ * that ground, its corners and its line. Its measures are its own, never the page's.
+ */
+.lx-spot-room {
+  /* The height the chat scrolls in. */
+  --lx-spot-most: calc(var(--lx-well-lg) + var(--lx-well-sm));
+
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+}
+
+/* It grows upwards from its foot, which the shell holds in the corner of the screen. */
+html[data-card] .lx-spot-room {
+  position: fixed;
+  inset: auto auto 0 0;
+}
+
+.lx-spot {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--lx-radius-4);
+  background: var(--lx-popover-bg);
+  color: var(--lx-popover-fg);
+  -webkit-backdrop-filter: var(--lx-popover-backdrop, none);
+  backdrop-filter: var(--lx-popover-backdrop, none);
+}
+
+html[data-card] .lx-spot {
+  border-radius: 0;
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* The composer's line round it, over what scrolls to its edge. */
+html:not([data-card]) .lx-spot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--lx-edge, var(--lx-popover-border));
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.lx-spot-open {
+  display: flex;
+  flex-direction: column;
+  width: var(--lx-dialog-width);
+}
+
+.lx-spot-open > .lx-session {
+  flex: none;
+}
+
+/* The chat is as tall as its words, up to a height it scrolls from. */
+.lx-spot-open .lx-scroller {
+  max-height: var(--lx-spot-most);
+}
+
+.lx-spot-open .lx-log {
+  min-height: 0;
+  padding-block-end: var(--lx-space-2);
+}
+
+.lx-spot .lx-dock {
+  max-width: none;
+  padding: 0;
+}
+
+/* The window is the composer's frame. */
+.lx-spot .lx-composer {
+  border-color: transparent;
+  background: transparent;
+}
+
+/* A panel of the composer's or of the line under it, or a picture of the talk, takes the window whole (`controls/in-page.tsx`):
+   the talk stands behind it, and comes back as it shuts. */
+.lx-spot-open:has(> .lx-spot-page > *) > :is(.lx-session, .lx-spot-head) {
+  display: none;
+}
+
+.lx-in-page {
+  display: flex;
+  flex-direction: column;
+  max-height: var(--lx-well-lg);
+  overflow: hidden;
+  font-size: var(--lx-text-md);
+}
+
+/* Its words stand under the field's own. */
+.lx-in-page > .lx-option-back {
+  padding-inline: var(--lx-space-4);
+}
+
+.lx-in-page .lx-menu-scroll {
+  padding: var(--lx-space-2);
+}
+
+.lx-in-page.lx-model-drawer {
+  height: var(--lx-well-lg);
+}
+
+.lx-in-page > .lx-model-dialog {
+  height: auto;
+}
+
+/* The `/` and `@` list stands in line over the field, the side the window grows to, so the field
+   stays where it is typed in. */
+.lx-spot .lx-sw {
+  position: static;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+.lx-spot .lx-sw-list {
+  max-height: calc(8 * var(--lx-suggest-row));
+}
+
+/* The one line under the field: the composer's own foot, its place and its height. */
+.lx-spot-foot {
+  gap: var(--lx-space-2);
+  min-height: calc(var(--lx-control-md) + var(--lx-space-3));
+}
+
+/* A line's first words stand under the field's; a button's own room reaches out past them. */
+.lx-spot-foot > .lx-spinner {
+  margin-inline-start: var(--lx-space-2);
+}
+
+.lx-spot-words {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--lx-text-md);
+  line-height: var(--lx-leading-hint);
+  overflow-wrap: anywhere;
+}
+
+.lx-spot-note {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-md);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-spot-gap,
+.lx-spot-foot > .lx-spinner + .lx-spot-note {
+  flex: 1;
+}
+
+/* Why the window has nothing: one line, as wide as its words. */
+.lx-spot-refused {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-3);
+  min-height: var(--lx-row-lg);
+  padding: 0 var(--lx-space-3) 0 var(--lx-space-4);
+  font-size: var(--lx-text-md);
+  line-height: var(--lx-leading-row);
+  white-space: nowrap;
+}
+
+/* An app by its picture, and how its talk stands in the corner of that. */
+.lx-app-icon {
+  position: relative;
+  display: grid;
+  flex: none;
+  width: var(--lx-glyph-lg);
+  height: var(--lx-glyph-lg);
+  place-items: center;
+}
+
+.lx-app-icon > img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.lx-app-letter {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--lx-radius-1);
+  background: var(--lx-veil-3);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-xs);
+  font-weight: 600;
+  place-items: center;
+}
+
+.lx-app-mark {
+  position: absolute;
+  right: calc(-1 * var(--lx-space-1));
+  bottom: calc(-1 * var(--lx-space-0));
+  display: grid;
+  width: calc(var(--lx-space-3) + var(--lx-space-0));
+  height: calc(var(--lx-space-3) + var(--lx-space-0));
+  border-radius: var(--lx-radius-round);
+  background: var(--lx-popover-solid, var(--lx-raised));
+  color: var(--lx-fg);
+  place-items: center;
+}
+
+.lx-app-mark > .lx-spinner {
+  width: calc(var(--lx-space-2) + var(--lx-space-0));
+  height: calc(var(--lx-space-2) + var(--lx-space-0));
+  border-top-color: var(--lx-fg);
+}
+
+.lx-app-mark[data-mark='warn'] {
+  color: var(--lx-warning);
+}
+
+/* Clear of the mark on the corner of the picture before it. */
+.lx-spot-app {
+  flex: none;
+  margin-inline-start: var(--lx-space-0);
+  max-width: 50%;
+  overflow: hidden;
+  font-size: var(--lx-text-md);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The window's first line: its words stand in line with the field's. */
+.lx-spot-head {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  min-height: var(--lx-row-lg);
+  padding: 0 var(--lx-space-2) 0 var(--lx-space-4);
+}
+
+.lx-spot-note[data-chosen] {
+  color: var(--lx-fg);
+}
+
+/* The stack: the apps' pictures in a row, or a line for each; the button to the other form stays in
+   the corner. Its pictures and its buttons stand under those of the window's own first line. */
+.lx-spot-stack {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.lx-spot[data-rest] > .lx-spot-stack:not([data-lines]) {
+  min-height: var(--lx-row-lg);
+  padding: 0 var(--lx-space-2);
+}
+
+.lx-spot-stack[data-lines] {
+  align-items: flex-end;
+  padding: var(--lx-space-1) var(--lx-space-2);
+}
+
+.lx-spot-stack[data-lines] > .lx-icon-button {
+  margin-block-end: calc((var(--lx-row-md) - var(--lx-control-sm)) / 2);
+}
+
+.lx-spot:not([data-rest]) > :is(.lx-spot-stack, .lx-spot-ask) {
+  border-block-end: 1px solid var(--lx-line-soft);
+}
+
+.lx-spot-ask + .lx-spot-stack {
+  border-block-start: 1px solid var(--lx-line-soft);
+}
+
+.lx-spot-works {
+  flex: 1;
+  width: var(--lx-pop-width);
+  min-width: 0;
+  max-height: calc(5 * var(--lx-row-md));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.lx-spot-small {
+  display: grid;
+  width: var(--lx-row-md);
+  height: var(--lx-row-md);
+  padding: 0;
+  border: 0;
+  border-radius: var(--lx-radius-2);
+  background: none;
+  place-items: center;
+}
+
+.lx-spot-work {
+  display: flex;
+  align-items: center;
+  border-radius: var(--lx-radius-2);
+}
+
+.lx-spot-work-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--lx-space-2);
+  min-width: 0;
+  height: var(--lx-row-md);
+  padding: 0 var(--lx-space-2);
+  border: 0;
+  background: none;
+  border-radius: var(--lx-radius-2);
+  color: var(--lx-popover-fg);
+  font: inherit;
+  text-align: start;
+}
+
+@media (hover: hover) {
+  .lx-spot-small:hover,
+  .lx-spot-work-open:hover {
+    background: var(--lx-veil-2);
+  }
+}
+
+.lx-spot-small:active,
+.lx-spot-work-open:active {
+  background: var(--lx-veil-3);
+}
+
+/* A question from another app: its line, and what is asked under it. */
+.lx-spot-ask {
+  width: calc(var(--lx-pop-width) + var(--lx-well-sm) / 2);
+  padding: var(--lx-space-1) var(--lx-space-2);
+}
+
+.lx-spot:not([data-rest]) > .lx-spot-ask {
+  width: auto;
+}
+
+/* Its line has said who asks. */
+.lx-spot-ask .lx-ask {
+  max-height: var(--lx-well-lg);
+  padding: 0 var(--lx-space-2) var(--lx-space-2);
+}
+
+.lx-spot-ask .lx-ask-head {
+  display: none;
+}
+
+.lx-hands-asked {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  min-height: var(--lx-row-lg);
+  padding: var(--lx-space-2) var(--lx-space-2) var(--lx-space-2) var(--lx-space-4);
+}
+
+.lx-spot-ask .lx-hands-asked {
+  padding-block: 0 var(--lx-space-1);
+  padding-inline: var(--lx-space-2) 0;
+}
+
+/* A text for the app, as tall as it is up to a height it scrolls from. */
+.lx-spot-result {
+  max-height: var(--lx-spot-most);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.lx-spot-text {
+  margin: 0;
+  padding: var(--lx-space-4) var(--lx-space-5);
+  font-size: var(--lx-text-lg);
+  line-height: var(--lx-leading-title);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+/* What was typed, while its mistakes are still being found: it steps back in ink. */
+.lx-spot-text[data-past] {
+  color: var(--lx-fg-soft);
+}
+
+/* The window's one line while its session is still being made. */
+.lx-spot-said {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-3);
+  padding: var(--lx-space-4) var(--lx-space-5);
+  font-size: var(--lx-text-md);
+  line-height: var(--lx-leading-row);
+}
+
+.lx-spot-doing {
+  max-width: var(--lx-pop-width);
+  overflow: hidden;
+  color: var(--lx-fg-soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-spot-check {
+  color: var(--lx-fg-soft);
+}
+
+/* A corrected word: a mark behind it; given back, the typed one over a dotted line. */
+.lx-spot-word {
+  padding: var(--lx-space-hair) var(--lx-space-0);
+  margin: 0 calc(-1 * var(--lx-space-0));
+  border-radius: var(--lx-radius-1);
+  background: var(--lx-veil-3);
+  color: var(--lx-fg);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  cursor: default;
+  transition: background-color var(--lx-duration-fast) var(--lx-ease-soft);
+}
+
+/* Words left out: the mark alone, wide enough to press. */
+.lx-spot-word:empty {
+  margin-inline: var(--lx-space-1) 0;
+}
+
+.lx-spot-word:empty::before {
+  content: '\2002';
+}
+
+.lx-spot-word[data-kept] {
+  background: transparent;
+  text-decoration: underline dotted var(--lx-fg-soft);
+  text-underline-offset: var(--lx-space-1);
+}
+
+@media (hover: hover) {
+  .lx-spot-word:hover {
+    background: var(--lx-veil-4);
+  }
+}
+
+.lx-spot-word:active {
+  opacity: var(--lx-press-opacity);
+}
+
+/* The rows are a question's answers (`dock.css`), at the size of a text that is read. */
+.lx-spot-rows {
+  padding: var(--lx-space-2);
+}
+
+.lx-spot-rows .lx-choice {
+  padding: var(--lx-space-2) var(--lx-space-3);
+  font-size: var(--lx-text-md);
+  line-height: var(--lx-leading-hint);
+}
+
+/* A row's number and its Return stand by the first line of a long one; under a finger, whose row is
+   taller than a line, in its middle as every row's do. */
+@media (pointer: fine) {
+  .lx-spot-rows .lx-choice {
+    align-items: flex-start;
+  }
+
+  .lx-spot-rows .lx-choice .lx-kbd {
+    margin-block-start: var(--lx-space-hair);
+  }
+}

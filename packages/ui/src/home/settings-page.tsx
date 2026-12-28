@@ -3,7 +3,7 @@
  * search over their names and what they hold, and the chosen section's page on the right under its
  * title and one line. Account: the Localix Account, the machines, the agents of the machine in use,
  * the plans' usage. App: General (how chats behave), Appearance, Terminal, Keyboard (not under a
- * finger) and About (where the host is an app). Each thing has one section and no other place.
+ * finger), Localix Wing (where there is one) and About (where the host is an app). Each thing has one section and no other place.
  * Every way in asks for its section (`settings-at.ts`). In the window it is a layer of the side
  * (`side-stack.tsx`): the list in the side, the section in the main place; in a place of its own,
  * narrow, the list is a page and a section opens over it with Back. One `SettingsPage` is both, so
@@ -46,6 +46,8 @@ import { SectionBody, sectionWaits } from './settings-waiting.tsx'
 import { useReached } from './use-reached.ts'
 import { ChosenMark } from '../motion/chosen-mark.tsx'
 import { SearchField } from '../controls/fields.tsx'
+import { useWing } from '../wing/wing-on.ts'
+import { WingSection } from './settings-wing.tsx'
 
 /** The Localix Account: the window's own where the host signs in itself, else localixd's. */
 function AccountPlace({ state }: { readonly state: ViewState }) {
@@ -78,15 +80,21 @@ const BODIES: {
   appearance: () => <AppearanceSection />,
   terminal: () => <TerminalSection />,
   keyboard: () => <KeysSection />,
+  wing: () => <WingSection />,
   about: ({ state }) => <AboutPlace state={state} />,
 }
 
-/** The sections this host has: no keys to record under a finger, no About without an app. */
+/** The sections this host has: no keys to record under a finger, no Localix Wing where none is
+ *  beside the app, no About without an app. */
 function usePlaces(): readonly SettingsPlace[] {
   const touch = useCoarse()
   const { app } = useSlots()
+  const wing = useWing()
   return SETTINGS_PLACES.filter(
-    (place) => !(place === 'keyboard' && touch) && !(place === 'about' && app === undefined),
+    (place) =>
+      !(place === 'keyboard' && touch) &&
+      !(place === 'wing' && wing === null) &&
+      !(place === 'about' && app === undefined),
   )
 }
 

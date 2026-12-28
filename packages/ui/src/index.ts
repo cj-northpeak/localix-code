@@ -84,7 +84,12 @@ export { beginSignIn } from './home/sign-in-page.ts'
 export { AccountButton } from './home/account-foot.tsx'
 // An id made in the window, where `crypto.randomUUID` is not offered too (a page not secure).
 export { uuid } from './lib/prompt-key.ts'
-export { applyPreferences, followOtherWindows, preferences } from './lib/preferences.ts'
+export {
+  applyPreferences,
+  followOtherWindows,
+  preferences,
+  takePreferences,
+} from './lib/preferences.ts'
 export { terminalShot } from './terminals/terminal-shot.ts'
 export { followWindowTitle } from './workspace/window-title.ts'
 export { followEvents } from './workspace/follow-events.ts'
@@ -93,20 +98,30 @@ export type { NoticeAnswer, NoticePress } from './workspace/notice-answers.ts'
 export type { WorkNow } from './workspace/work-notice.ts'
 export { takeAnywhereKeys } from './workspace/anywhere.ts'
 export type { AnywhereKeyId } from './workspace/key-table.ts'
-// The text of other apps, where the host's shell has a way there: its card, and what is open.
-export { WRITE_MODES, WRITE_REFUSALS, WRITE_UNASKED } from './write/write-port.ts'
+// The text of other apps, where the host's shell has a way there: its small window, and what is open.
+export type { WingNow, WingPort, WingThere } from './wing/wing-port.ts'
+export { followOpenNow } from './wing/open-now.ts'
+export { setWing } from './wing/wing-on.ts'
+export { askHands, dropHandsAsk, handsAskNow } from './spot/hands-ask.ts'
+export type { Idea } from './spot/idea.ts'
+export { isSettings } from './spot/places.ts'
+export { CANS, PARTS } from './spot/spot.ts'
+export type { Spot } from './spot/spot.ts'
+export { mountSpot } from './spot/spot-page.tsx'
+export { SPOT_REFUSALS } from './spot/spot-port.ts'
 export type {
-  WriteCardPort,
-  WriteEvent,
-  WritePiece,
-  WritePort,
-  WritePut,
-  WriteThere,
-  WriteTold,
-} from './write/write-port.ts'
-export { WriteCard } from './write/write-card.tsx'
-export { followOpenNow } from './write/open-now.ts'
-export { setWrite } from './write/write-on.ts'
+  Around,
+  Look,
+  MenuCommand,
+  SpotHow,
+  SpotLeaves,
+  SpotNow,
+  SpotPort,
+  SpotPut,
+  SpotShot,
+  SpotTold,
+} from './spot/spot-port.ts'
+export { SpotTalk } from './spot/spot-talk.ts'
 export type { RecentChat } from './workspace/recent-chats.ts'
 export { followRecents } from './workspace/recent-chats.ts'
 export type { SharedIn } from './workspace/shared-in.ts'

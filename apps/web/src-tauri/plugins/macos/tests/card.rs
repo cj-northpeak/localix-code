@@ -27,7 +27,7 @@ fn main() -> Result<(), &'static str> {
     };
     let page = window.contentView().ok_or("a new window has a page")?;
 
-    let stands = card::stand(Retained::as_ptr(&window).addr(), Box::new(|| {}));
+    let stands = card::stand(Retained::as_ptr(&window).addr(), Box::new(|_| {}));
     assert!(stands, "the card stands on the window's page");
     let left = window
         .contentView()

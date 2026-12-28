@@ -45,6 +45,7 @@ function client(folder: string | undefined, connect: () => Promise<Transport>) {
     chance: () => 0.999,
     ...(folder === undefined ? {} : { folder }),
     client: { name: 'test', title: 'Test', version: '0' },
+    product: undefined,
     view: VIEW,
     answers: (parts) =>
       pageIntents(
@@ -137,6 +138,7 @@ test('a host with a daemon of its own starts it by that, and tells what it looks
       dispose: async () => undefined,
     }),
     client: { name: 'test', title: 'Test', version: '0' },
+    product: undefined,
     view: VIEW,
     answers: (parts) =>
       pageIntents(

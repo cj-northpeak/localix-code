@@ -29,6 +29,12 @@ test('the remote access link opens Settings › This Computer', () => {
   expect(opened('ai.localix.code://settings/remote')).toEqual([THIS_COMPUTER])
 })
 
+test("Localix Wing's Settings… opens its section", () => {
+  expect(opened('ai.localix.code://settings/wing')).toEqual([
+    ['settings', { section: 'wing', machine: null, here: false }],
+  ])
+})
+
 test("the icon's links open a new session and a chat where it is", () => {
   expect(opened('ai.localix.code://new')).toEqual([['new']])
   const chat: WindowRoute = {

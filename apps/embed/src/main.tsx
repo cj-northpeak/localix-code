@@ -144,6 +144,16 @@ function hearing(
   }
 }
 
+/** A link pressed is the app's to open, its own way, whichever keys were held. */
+function linksTo(tell: (message: FromPage) => void): void {
+  watchLinks({
+    open: async (url) => tell({ type: 'browse', url }),
+    copy: async (text) => tell({ type: 'copy', text }),
+    tabs: false,
+    log: (text) => consoleLog.warn(text),
+  })
+}
+
 function chat(port: MessagePort, start: Start): void {
   const tell = (message: FromPage): void => port.postMessage(message)
   const way = links({ postMessage: tell })
@@ -161,6 +171,7 @@ function chat(port: MessagePort, start: Start): void {
     connect: way.connect,
     folder: start.folder,
     client: start.client,
+    product: start.product,
     view: VIEW,
     answers: (parts) =>
       pageIntents(
@@ -194,13 +205,7 @@ function chat(port: MessagePort, start: Start): void {
   port.start()
 
   tellApp(store, tell)
-  watchLinks({
-    open: async (url) => tell({ type: 'browse', url }),
-    copy: async (text) => tell({ type: 'copy', text }),
-    // The app opens an address its own way, whichever keys were held.
-    tabs: false,
-    log: (text) => consoleLog.warn(text),
-  })
+  linksTo(tell)
   const root = document.getElementById('root')
   if (root !== null) {
     mount(root, store, {

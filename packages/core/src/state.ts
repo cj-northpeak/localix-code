@@ -133,6 +133,8 @@ export type Tag =
       readonly served: string
       /** The first prompt to send once it is made, and answer the page with `launch`. */
       readonly launch: Launch | null
+      /** A window's own session (`OwnStart`), no chat. */
+      readonly own: boolean
     }
   | { readonly kind: 'resume'; readonly session: SessionId }
   | { readonly kind: 'history'; readonly session: SessionId }
@@ -212,6 +214,8 @@ export interface Live extends QueueLive {
   readonly wholes: Readonly<Record<string, true>>
   /** Mode explicitly picked on this session, re-applied if a resume resets it. */
   readonly chosenMode: ChosenMode | null
+  /** A window's own session (`OwnStart`): what is chosen in it is no last choice of the person's. */
+  readonly own: boolean
 }
 
 /** Part `index` of the prompt `key` on its way in `session`, waiting for a chat's text. */
@@ -422,6 +426,7 @@ export function newLive(cwd: string): Live {
     turnUnsaid: false,
     wholes: {},
     chosenMode: null,
+    own: false,
   }
 }
 

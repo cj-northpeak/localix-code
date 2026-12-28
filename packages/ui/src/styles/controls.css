@@ -160,6 +160,16 @@
   font-size: var(--lx-glyph-xs);
 }
 
+/* A glyph drawn here and not by the editor's font (`icons/icon.tsx`), in the font's own line. */
+.lx-icon-drawn {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .lx-icon-button {
   display: inline-grid;
   place-items: center;

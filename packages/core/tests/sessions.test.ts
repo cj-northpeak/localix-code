@@ -94,6 +94,38 @@ describe('session actions', () => {
     )
   })
 
+  test('a window’s own session is no chat, and starts with what it names alone', () => {
+    const driver = new Driver().ready()
+    const options = [
+      { option: 'model', value: 'codex-acp/default' },
+      { option: 'mode', value: 'read-only' },
+    ]
+    const recent = driver.view.settings.recentModels
+    driver.intent({
+      type: 'session.new',
+      harness: must(harnessId('codex-acp')),
+      cwd: '/home/ana/shop',
+      prompt: null,
+      model: null,
+      own: { options },
+    })
+    expect(driver.last('session/new')?.params).toEqual({
+      cwd: '/home/ana/shop',
+      mcpServers: [],
+      configOptions: options.map(({ option, value }) => ({ configId: option, type: 'id', value })),
+      _meta: { 'ai.localix/harness': { id: 'codex-acp' }, 'ai.localix/kind': 'system' },
+    })
+    expect(driver.view.settings.recentModels).toEqual(recent)
+    // Made, it is put in a mode that goes on by itself, and what is chosen in it is no last choice.
+    const [model, mode] = NEW_RESULT.configOptions
+    const asking = { ...NEW_RESULT, configOptions: [model, { ...mode, currentValue: 'ask' }] }
+    driver.answer('session/new', asking)
+    const alone = { configId: 'mode', value: 'code' }
+    expect(driver.last('session/set_config_option')?.params).toMatchObject(alone)
+    driver.intent({ type: 'option', session: SID, option: 'model', value: 'claude-acp/smart' })
+    expect(driver.view.settings.recentModels).toEqual(recent)
+  })
+
   test('with no folder open, a new session is refused with a word to the person', () => {
     const driver = new Driver().ready()
     driver.intent({ type: 'session.new', harness: null, cwd: null, prompt: null, model: null })

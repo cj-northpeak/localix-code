@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "card",
-  "description": "The card over other apps (`src/anywhere`): its page hears what the shell tells it and asks the shell's own commands, nothing else.",
+  "description": "Localix Wing's window over other apps (`src/anywhere`): its page hears what the shell tells it and asks the shell's own commands (its line to localixd, the app under it), nothing else.",
   "platforms": ["macOS", "windows", "linux"],
   "windows": ["card"],
   "permissions": ["core:event:default"]

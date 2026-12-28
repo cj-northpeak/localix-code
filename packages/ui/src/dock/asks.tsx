@@ -13,6 +13,7 @@ import { useSubagents } from '../session/subagents/subagents-context.tsx'
 import type { AskPlace, AskViewProps } from './ask-frame.tsx'
 import { FormAskCard } from './form-ask.tsx'
 import { LinkAskCard } from './link-ask.tsx'
+import { Meant } from './meant.tsx'
 import { PermissionAskCard } from './permission-ask.tsx'
 
 type AskViews = { readonly [K in Ask['kind']]: FC<AskViewProps<Extract<Ask, { kind: K }>>> }
@@ -49,8 +50,10 @@ export function Asks({ session }: { readonly session: SessionView }) {
   }
   const View = ASKS[first.kind] as FC<AskViewProps>
   return (
-    <AnimatePresence mode="wait" initial={false}>
-      <View key={first.id} ask={first} session={session} place={place} />
-    </AnimatePresence>
+    <Meant of={first.id}>
+      <AnimatePresence mode="wait" initial={false}>
+        <View key={first.id} ask={first} session={session} place={place} />
+      </AnimatePresence>
+    </Meant>
   )
 }

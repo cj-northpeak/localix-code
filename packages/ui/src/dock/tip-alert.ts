@@ -14,6 +14,7 @@ import { useHost } from '../host.tsx'
 import type { Tip } from '../lib/tips.ts'
 import { pickTip, tipPool } from '../lib/tips.ts'
 import { COARSE_QUERY, matches, usePhoneWindow } from '../lib/screen.ts'
+import { useSlots } from '../slots.tsx'
 import type { Alert } from './alert.ts'
 
 interface Shown {
@@ -45,7 +46,9 @@ export function useTipAlert(session: SessionView, enterSends: boolean): Alert | 
   // A phone's composer says nothing over itself unasked: its screen is the chat's, as a phone's
   // chat apps keep theirs. What the host offers (an action of its own) still says itself.
   const phone = usePhoneWindow()
-  return offered ?? (phone ? null : own)
+  // A window of the composer alone has no line over it to say one.
+  const { small } = useSlots()
+  return small ? null : (offered ?? (phone ? null : own))
 }
 
 /** The first of the host's tips the person did not hide. */

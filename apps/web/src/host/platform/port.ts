@@ -18,7 +18,7 @@ import type {
   RecentChat,
   SharedIn,
   WebPages,
-  WritePort,
+  WingPort,
 } from '@localix-code/ui'
 import type { Carry } from '@localix-code/ui'
 
@@ -76,9 +76,9 @@ export interface Platform {
    *  its chord back with null; rejects where another app has it. Null where the page hears only its
    *  own keys. */
   readonly anywhereKey: ((id: AnywhereKeyId, keys: string | null) => Promise<unknown>) | null
-  /** The text of other apps, put right, translated, gone on with or replied to where it stands
-   *  (macOS); null where the shell has no way there. */
-  readonly write: WritePort | null
+  /** Localix Wing, the window over other apps, a program of its own beside this one (macOS); null
+   *  where the shell has none. */
+  readonly wing: WingPort | null
   /** Files dropped from the computer with their real places (macOS); null where a drop brings
    *  only the browser's files. */
   readonly computerFiles: ComputerFiles | null

@@ -11,7 +11,7 @@ private final class App: Typed {
     var all: String
     var range: NSRange
     var caret = true
-    func focused() async -> Bool { caret }
+    var focused: Bool { caret }
     var place: CGRect? { nil }
     /// Its letters all look alike.
     var plain = true

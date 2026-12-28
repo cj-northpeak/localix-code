@@ -2,13 +2,15 @@
  * Where a composer's picker is drawn: in the ui's drawer from the bottom (`drawer`: the model
  * picker, which needs room; where the chat is a pane of a bigger window, the web's, it rises over
  * the composer instead, as wide as it, unless a finger is the pointer), else in a popover over its
- * control (the agent's options). Under a finger both open in the same sheet.
+ * control (the agent's options). Under a finger both open in the same sheet, and in a small window
+ * over another app both are its page (`in-page.tsx`).
  */
 import type { ReactNode, RefObject } from 'react'
-import { useLayoutEffect, useState } from 'react'
+import { use, useLayoutEffect, useState } from 'react'
 
 import type { PanelPlace } from '../../controls/popover.tsx'
 import { Drawer } from '../../controls/drawer.tsx'
+import { PanelPage } from '../../controls/in-page.tsx'
 import { Popover } from '../../controls/popover.tsx'
 import { useCoarse } from '../../lib/screen.ts'
 import { SHEET_STOPS } from '../../lib/sheet-moves.ts'
@@ -78,7 +80,8 @@ export function PickerFrame(props: {
   const slots = useSlots()
   // Under a finger the picker is the ui's one bottom sheet, as every menu there is.
   const finger = useCoarse()
-  const over = props.drawer === true && slots.pickerOverComposer === true && !finger
+  const page = use(PanelPage) !== null
+  const over = !page && props.drawer === true && slots.pickerOverComposer === true && !finger
   const overPlace = useOverComposer(props.open, over, props.anchor)
   if (over)
     return (
@@ -94,7 +97,7 @@ export function PickerFrame(props: {
         {props.children}
       </Popover>
     )
-  if (props.drawer || finger)
+  if (!page && (props.drawer || finger))
     return (
       <Drawer
         open={props.open}
@@ -116,6 +119,7 @@ export function PickerFrame(props: {
       side="top"
       className={props.className}
       escape={false}
+      title={props.title}
     >
       {props.children}
     </Popover>

@@ -8,8 +8,14 @@ import type { CSSProperties } from 'react'
 
 import type { IconName } from '../lib/icon-names.ts'
 
+/** A glyph the editor has none for, drawn in the same line on the same grid: Localix Wing's, the
+ *  mark of its icon. One path each. */
+const DRAWN = {
+  wing: 'M14.5 6.7V4.5a2 2 0 0 0-2-2h-9a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2H6M7.7 8.6h4.8a2 2 0 0 1 2 2v2.9h-2.3a4.5 4.5 0 0 1-4.5-4.5z',
+} as const
+
 /** Ours → the codicon's name (`codicon-<name>`). */
-const CODICONS: { readonly [N in IconName]: string } = {
+const CODICONS: { readonly [N in Exclude<IconName, keyof typeof DRAWN>]: string } = {
   'arrow-down': 'arrow-down',
   'arrow-left': 'arrow-left',
   'arrow-right': 'arrow-right',
@@ -102,6 +108,13 @@ export interface IconProps {
   readonly className?: string
 }
 
+// A place may size every glyph in it at once (`--lx-glyph`, a phone's composer foot); else the
+// glyph's own size.
+function sizeOf(size: number): CSSProperties {
+  const sized = `var(--lx-glyph, ${size}px)`
+  return { fontSize: sized, width: sized, height: sized }
+}
+
 /** A codicon by its own name, for the glyphs of context (`ref-glyph.tsx`). */
 export function Codicon({
   name,
@@ -112,10 +125,7 @@ export function Codicon({
   readonly size?: number
   readonly className?: string | undefined
 }) {
-  // A place may size every glyph in it at once (`--lx-glyph`, a phone's composer foot); else the
-  // glyph's own size.
-  const sized = `var(--lx-glyph, ${size}px)`
-  const style: CSSProperties = { fontSize: sized, width: sized, height: sized }
+  const style = sizeOf(size)
   const own = className ? ` ${className}` : ''
   return (
     <span className={`lx-icon codicon codicon-${name}${own}`} style={style} aria-hidden="true" />
@@ -123,5 +133,20 @@ export function Codicon({
 }
 
 export function Icon({ name, size = 14, className }: IconProps) {
-  return <Codicon name={CODICONS[name]} size={size} className={className} />
+  if (name in DRAWN) {
+    const own = className ? ` ${className}` : ''
+    return (
+      <svg
+        className={`lx-icon lx-icon-drawn${own}`}
+        style={sizeOf(size)}
+        viewBox="0 0 16 16"
+        aria-hidden="true"
+      >
+        <path d={DRAWN[name as keyof typeof DRAWN]} />
+      </svg>
+    )
+  }
+  return (
+    <Codicon name={CODICONS[name as keyof typeof CODICONS]} size={size} className={className} />
+  )
 }
