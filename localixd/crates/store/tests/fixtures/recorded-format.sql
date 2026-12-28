@@ -144,7 +144,10 @@ begin;
 
   -- 1 for an application's own dialog (LXD-062), else 0: kept as a chat is, and in no list.
   alter table sessions add column aside integer not null default 0 check (aside in (0, 1));
-  pragma user_version = 16;
+
+  -- The key of the product that made the session (LXD-065), as it said it; null, it said none.
+  alter table sessions add column product text;
+  pragma user_version = 17;
 commit;
 insert into sessions (id, harness, harness_session, cwd, kept) values ('2ebebf9b-244e-4ce8-89d2-3a28a69a3541', 'claude-code', 'sess-one', '/home/p/app', 1);
 insert into sessions (id, harness, harness_session, cwd, kept, origin) values ('af4a1967-ae00-4173-b606-a2e68a8ccfac', 'codex', 'thr_1', '/home/p/other', 1, 'found');
@@ -161,6 +164,9 @@ insert into sessions (id, harness, harness_session, cwd, kept, origin, created_a
 insert into sessions (id, harness, harness_session, cwd, kept, origin, prompted_at, system) values ('71c2d9b4-0e5a-4f38-b6a1-9d3c7e84f205', 'codex', 'aside', '/home/p/.cache/app', 1, 'made', 1797000500000, 1);
 -- Step 16: an application's own dialog, prompted and titled as a chat is.
 insert into sessions (id, harness, harness_session, cwd, kept, origin, auto_title, prompted_at, aside) values ('a3f08e51-7c26-4d19-8be2-60d5c1f7392a', 'codex', 'dialog', '/home/p/shop', 1, 'made', 'What does it cost?', 1797000600000, 1);
+-- Step 17: a session its product named, and one whose key was damaged by hand.
+insert into sessions (id, harness, harness_session, cwd, kept, origin, auto_title, created_at, prompted_at, message_at, product) values ('b7e40c95-1d38-4f6a-92c7-5a08d3e6f41b', 'codex', 'named', '/home/p/shop', 1, 'made', 'Watch the orders', 1797000700000, 1797000710000, 1797000720000, 'shop-watch');
+insert into sessions (id, harness, harness_session, cwd, kept, origin, created_at, prompted_at, product) values ('c92f5d17-60ab-4e83-8d24-7f1e3b9a5c08', 'codex', 'misnamed', '/home/p/shop', 1, 'made', 1797000800000, 1797000810000, 'Not A Key');
 insert into harness_facts (harness, facts) values ('codex', '{"options":[{"configId":"model","name":"Model","type":"select","currentValue":"gpt-5","options":[{"value":"gpt-5","name":"GPT-5"},{"value":"gpt-5-mini","name":"GPT-5 mini","description":"Faster"}]},{"configId":"fast","name":"Fast mode","type":"boolean","currentValue":false}],"optionsAt":"0.40.0"}');
 update harness_facts set facts = '{"options":[{"configId":"model","name":"Model","type":"select","currentValue":"gpt-5","options":[{"value":"gpt-5","name":"GPT-5"},{"value":"gpt-5-mini","name":"GPT-5 mini","description":"Faster"}]},{"configId":"fast","name":"Fast mode","type":"boolean","currentValue":false}],"optionsAt":"0.40.0","authMethods":[{"type":"agent","methodId":"chatgpt","name":"Sign in with ChatGPT"}]}' where harness = 'codex';
 insert into harness_facts (harness, facts) values ('claude-code', '{"authMethods":[{"type":"terminal","methodId":"login","name":"Log in","args":["/login"]}]}');

@@ -22,6 +22,7 @@ fn location(visible: bool) -> Where {
     Where {
         folder: if visible { "/shown" } else { "/hidden" }.to_owned(),
         harness: HarnessId::try_from("alpha".to_owned()).unwrap(),
+        product: None,
     }
 }
 

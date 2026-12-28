@@ -84,6 +84,7 @@ daemon does not have does not compile, an extension method is not on `acp` and A
 | `transport`     | the way to the daemon (see [Transports](#transports))                                                                                                              |
 | `client`        | this client's name and version, as `initialize` names it                                                                                                           |
 | `capabilities`  | the ACP capabilities the client has; the extension's advertisement is added to their `_meta`                                                                       |
+| `product`       | the product it is, `{ key, unclaimed? }`: what it makes is kept under the key, and its list holds that product's sessions; left out, every product's               |
 | `handlers`      | answers to the daemon's requests; `session/request_permission` is required, the others are answered "method not found" when left out                               |
 | `notifications` | a handler per notification, ACP's and the extension's; one without a handler is let go                                                                             |
 | `ahead`         | asks plain ACP right behind `initialize`, before its answer, a round trip sooner; only what does no harm when heard twice                                          |
@@ -123,7 +124,7 @@ the `cause`.
 ### The handshake without a connection
 
 A core that owns no transport, such as a webview's state machine or its tests, can run the
-handshake itself. `initializeParams(client, capabilities)` is what `connect` sends.
+handshake itself. `initializeParams(client, capabilities, product)` is what `connect` sends.
 `checkInitialize(answer)` is how it judges the answer, as a pure function:
 
 - `{ ok: true, extension: true, daemon }`: the extension, and what the daemon said of itself;

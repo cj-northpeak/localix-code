@@ -51,6 +51,7 @@ pub(crate) use crate::sign_in_flows::{
 };
 pub(crate) use crate::system::{
     session_aside_asked_left_and_gone_on_with, session_system_asked_and_gone,
+    sessions_listed_to_their_product,
 };
 pub(crate) use crate::tail::session_open_from_tail;
 pub(crate) use crate::terminal_agents::terminals_restored_settled_cleared;

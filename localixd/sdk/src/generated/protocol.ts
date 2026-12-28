@@ -1192,17 +1192,21 @@ export interface MetaKeys {
    * On session/new params: what the session is for; the session/new and session/resume results of a system session: the kind it is of; absent on a chat, and from a daemon before kinds, which made a chat.
    */
   "ai.localix/kind": T.SessionKind | T.KindMeta;
+  /**
+   * On capabilities._meta of the initialize params (v1: clientCapabilities._meta): the product the client is, whose the sessions it makes are; each session/list entry and the session of _ai.localix/sessions/changed: the product that made the session; absent when none was said.
+   */
+  "ai.localix/product": T.ProductMeta | T.ProductKey;
 }
 
 /** The types whose own `_meta` carries keys of the protocol: each with those keys. */
 export interface MetaCarriers {
   "InitializeResponse": { "ai.localix/daemon"?: T.DaemonMeta; "ai.localix/outdated"?: T.OutdatedMeta };
   "AgentCapabilities": { "ai.localix/protocol"?: T.ProtocolMeta };
-  "ClientCapabilities": { "ai.localix/protocol"?: T.ProtocolMeta; "ai.localix/terminals"?: T.TerminalsMeta; "ai.localix/state"?: T.StateMeta };
+  "ClientCapabilities": { "ai.localix/protocol"?: T.ProtocolMeta; "ai.localix/terminals"?: T.TerminalsMeta; "ai.localix/state"?: T.StateMeta; "ai.localix/product"?: T.ProductMeta };
   "NewSessionResponse": { "ai.localix/harness"?: T.HarnessMeta; "ai.localix/kind"?: T.KindMeta };
   "ResumeSessionResponse": { "ai.localix/harness"?: T.HarnessMeta; "ai.localix/page"?: T.PageMeta; "ai.localix/queue"?: T.Queue; "ai.localix/kind"?: T.KindMeta };
-  "SessionInfo": { "ai.localix/harness"?: T.HarnessMeta; "ai.localix/turn"?: T.TurnMeta; "ai.localix/origin"?: T.OriginMeta; "ai.localix/times"?: T.TimesMeta };
-  "SessionEntry": { "ai.localix/harness"?: T.HarnessMeta; "ai.localix/turn"?: T.TurnMeta; "ai.localix/origin"?: T.OriginMeta; "ai.localix/times"?: T.TimesMeta };
+  "SessionInfo": { "ai.localix/harness"?: T.HarnessMeta; "ai.localix/turn"?: T.TurnMeta; "ai.localix/origin"?: T.OriginMeta; "ai.localix/times"?: T.TimesMeta; "ai.localix/product"?: T.ProductKey };
+  "SessionEntry": { "ai.localix/harness"?: T.HarnessMeta; "ai.localix/turn"?: T.TurnMeta; "ai.localix/origin"?: T.OriginMeta; "ai.localix/times"?: T.TimesMeta; "ai.localix/product"?: T.ProductKey };
   "SessionConfigSelectGroup": { "ai.localix/harness"?: T.HarnessMeta };
   "NewSessionRequest": { "ai.localix/harness"?: T.HarnessPick; "ai.localix/kind"?: T.SessionKind };
   "SessionOptionsRequest": { "ai.localix/harness"?: T.HarnessPick };

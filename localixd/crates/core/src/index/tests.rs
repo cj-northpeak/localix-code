@@ -3,7 +3,7 @@
 //! nor skipped, a cursor decodes to a place or is refused as invalid params; and `Listed` follows
 //! every `Created`, in the same input, whoever may hear it (the sessions answer `session/new` on
 //! it). A made session entering the list at its first turn is `first_turn.rs`, an application's own that
-//! never does `own.rs`.
+//! never does `own.rs`, each product's part of it `product.rs`.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -18,6 +18,7 @@ use serde_json::json;
 mod first_turn;
 mod order;
 mod own;
+mod product;
 mod replay;
 
 use super::listing::{Key, decode, encode, page_of};
@@ -39,6 +40,7 @@ fn row(id: u16, moment: u8) -> Row {
         order_at: moment,
         created_at: None,
         origin: localixd_contracts::meta::SessionOrigin::Made,
+        product: None,
     }
 }
 
@@ -159,7 +161,7 @@ proptest! {
             let event = if delete {
                 sessions::Event::Deleted { session: session.clone(), harness, harness_session: "h".to_owned(), cwd }
             } else {
-                sessions::Event::Created { session: session.clone(), harness, harness_session: format!("h-{}", session.as_str()), cwd, making }
+                sessions::Event::Created { session: session.clone(), harness, harness_session: format!("h-{}", session.as_str()), cwd, making, product: None }
             };
             world.events.clear();
             index.own_event(&mut world, &event);
@@ -193,6 +195,7 @@ fn a_list_kept_by_the_store_is_seeded_in_its_order() {
         created_at: Some(created),
         prompted_at: prompted,
         message_at: prompted.map(|at| at + 5),
+        product: None,
     };
     let index = Index::default().seeded(&[
         record("made-late", at(3_000, None)),

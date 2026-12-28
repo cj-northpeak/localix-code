@@ -1107,6 +1107,22 @@
         },
         "in": ["NewSessionResponse", "ResumeSessionResponse"]
       }
+    ],
+    "ai.localix/product": [
+      {
+        "on": "capabilities._meta of the initialize params (v1: clientCapabilities._meta): the product the client is, whose the sessions it makes are",
+        "schema": {
+          "$ref": "#/$defs/ProductMeta"
+        },
+        "in": ["ClientCapabilities"]
+      },
+      {
+        "on": "each session/list entry and the session of _ai.localix/sessions/changed: the product that made the session; absent when none was said",
+        "schema": {
+          "$ref": "#/$defs/ProductKey"
+        },
+        "in": ["SessionInfo", "SessionEntry"]
+      }
     ]
   },
   "x-errors": {
@@ -5689,6 +5705,26 @@
           "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
         }
       ]
+    },
+    "ProductMeta": {
+      "description": "The product a client is. Its list holds the sessions its key made; a client that says none is shown every product's. It is a view and no right: a session is opened by its id as the device's grant allows, whoever made it.",
+      "type": "object",
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/ProductKey"
+        },
+        "unclaimed": {
+          "description": "It is shown the sessions of no product too: those made before products had keys, or by a client that says none.",
+          "type": "boolean",
+          "const": true
+        }
+      },
+      "required": ["key"]
+    },
+    "ProductKey": {
+      "description": "A product's key, its own word: the daemon keeps and compares it, and knows none.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
     },
     "OriginMeta": {
       "description": "Where a session came from: made (a client made it through this daemon, session/new), found (the daemon found it in its harness's own list: started elsewhere, in a terminal, another editor or tool) or unknown (the daemon knew it before it kept this). It never changes for a session: one found and resumed here stays found. A value a client does not know is read as unknown.",

@@ -4,9 +4,10 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use crate::protocol::meta::{AiLocalixDaemon, AiLocalixProtocol, Key as _};
+use crate::protocol::meta::{AiLocalixDaemon, AiLocalixProduct, AiLocalixProtocol, Key as _};
 use crate::protocol::types::{
     ClientCapabilities, DaemonMeta, Implementation, InitializeRequest, InitializeResponse, Integer,
+    ProductMeta,
 };
 
 /// The version of ACP this SDK speaks (D3: the daemon's core speaks v2).
@@ -29,6 +30,23 @@ pub fn hello(client: Implementation, mut can: ClientCapabilities) -> InitializeR
     let mut hello = InitializeRequest::new(ACP_VERSION.into(), client);
     hello.capabilities = Some(can);
     hello
+}
+
+/// What a client can do, said as a client of the product `key`: what it makes is kept under that key,
+/// and its list holds that product's sessions (`docs/protocol.md`, "Whose a session is"). localixd
+/// refuses the greeting of a key it cannot read.
+///
+/// # Errors
+///
+/// When what was said could not be written.
+pub fn of_product(
+    mut can: ClientCapabilities,
+    product: &ProductMeta,
+) -> Result<ClientCapabilities, serde_json::Error> {
+    let mut meta = can.meta.flatten().unwrap_or_default();
+    AiLocalixProduct::set(&mut meta, product)?;
+    can.meta = Some(Some(meta));
+    Ok(can)
 }
 
 /// Who answered.
@@ -117,5 +135,27 @@ fn unfit(key: &'static str, why: &dyn fmt::Display) -> Unfit {
     Unfit::Meta {
         key,
         why: why.to_string(),
+    }
+}
+
+#[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    reason = "messages made for a test: a broken one fails it"
+)]
+mod tests {
+    use super::{hello, of_product};
+    use crate::protocol::types::{ClientCapabilities, Implementation, ProductMeta};
+
+    #[test]
+    fn a_client_says_its_product_beside_the_extension() {
+        let shop = ProductMeta::new("shop-watch".to_owned());
+        let can = of_product(ClientCapabilities::new(), &shop).unwrap();
+        let hello = hello(Implementation::new("t".to_owned(), "0".to_owned()), can);
+        let said = serde_json::to_value(hello).unwrap();
+        let meta = &said["capabilities"]["_meta"];
+        assert_eq!(meta["ai.localix/product"]["key"], "shop-watch");
+        assert_eq!(meta["ai.localix/protocol"], super::LOCALIX_PROTOCOL);
     }
 }

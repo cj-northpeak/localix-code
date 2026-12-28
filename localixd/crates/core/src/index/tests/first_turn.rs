@@ -100,6 +100,7 @@ pub(super) fn event(step: &Step, id: &SessionId, world: &World, at: &str) -> ses
             harness_session: format!("{on}-{}", id.as_str()),
             cwd: "/work".to_owned(),
             making: sessions::Making::New,
+            product: None,
         },
         Step::Turned(state) => sessions::Event::Turned {
             session,

@@ -62,7 +62,7 @@ text!(
 
 /// `[a-z0-9]` and then up to 63 of `[a-z0-9_-]`: a key of `access.toml` (a device, a profile as an
 /// invite names it).
-fn key_name(text: &str) -> Option<&str> {
+pub(crate) fn key_name(text: &str) -> Option<&str> {
     let (first, rest) = text.as_bytes().split_first()?;
     let lower_digit = |byte: &u8| byte.is_ascii_lowercase() || byte.is_ascii_digit();
     (lower_digit(first)

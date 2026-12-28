@@ -6,7 +6,7 @@
 //! ended before it was forgotten leaves to be deleted in its harness, or a dialog (`aside`, step 16).
 
 use localixd_contracts::ids::{HarnessId, SessionId};
-use localixd_contracts::meta::SessionOrigin;
+use localixd_contracts::meta::{ProductKey, SessionOrigin};
 use localixd_contracts::store::{AUTO_TITLE_CHARS, Listed, Mark, SessionRecord};
 use rusqlite::{Row, params};
 
@@ -22,7 +22,7 @@ const LISTED_MOST: i64 = 20_000;
 // whose first prompt waits in its queue (step 14) is kept by no harness yet, and is listed: the
 // prompt goes by the person's word, which they give in the chat.
 const LISTED: &str = "select id, harness, harness_session, cwd, title, auto_title, created_at, \
-     prompted_at, message_at, kept from sessions where origin = 'made' and system = 0 and aside = 0 \
+     prompted_at, message_at, product, kept from sessions where origin = 'made' and system = 0 and aside = 0 \
      and ((kept = 1 and (prompted_at is not null or auto_title is not null or title is not null)) \
      or id in (select session from queue)) \
      order by coalesce(prompted_at, created_at) desc limit ?1";
@@ -30,6 +30,7 @@ const MADE: &str = "update sessions set created_at = ?1 where id = ?2 and create
 const TITLED: &str = "update sessions set auto_title = ?1 where id = ?2";
 const PROMPTED: &str = "update sessions set prompted_at = max(coalesce(prompted_at, 0), ?1), \
      message_at = max(coalesce(message_at, 0), ?1) where id = ?2";
+const OF: &str = "update sessions set product = ?1 where id = ?2 and product is null";
 const SYSTEM: &str = "update sessions set system = 1 where id = ?1";
 const ASIDE: &str = "update sessions set aside = 1 where id = ?1";
 const ASIDES: &str = "select id from sessions where aside = 1 limit ?1";
@@ -55,7 +56,7 @@ impl SqliteStore {
                 harness_session: row.get(2)?,
                 cwd: row.get(3)?,
                 title: row.get(4)?,
-                kept: row.get(9)?,
+                kept: row.get(10)?,
                 origin: SessionOrigin::Made,
                 listed: listed_at(row, 5)?,
             }))
@@ -113,6 +114,11 @@ impl SqliteStore {
             Mark::Titled(title) => (TITLED, "title a session", one_line(title).into()),
             Mark::Prompted(at) => (PROMPTED, "keep when the person wrote", stored(*at).into()),
             Mark::Messaged(at) => (MESSAGED, "keep when a message came", stored(*at).into()),
+            Mark::Of(product) => (
+                OF,
+                "keep whose a session is",
+                product.as_str().to_owned().into(),
+            ),
             Mark::System => return exec(&self.conn, SYSTEM, [id], "keep a system session apart"),
             Mark::Aside => return exec(&self.conn, ASIDE, [id], "keep a dialog apart"),
         };
@@ -120,8 +126,8 @@ impl SqliteStore {
     }
 }
 
-/// The four list fields from `start` on; a moment that is not one (negative, damaged by hand)
-/// reads as unknown (S4).
+/// The five list fields from `start` on; a moment that is not one (negative) or a product's key that
+/// is none, damaged by hand, reads as unknown (S4).
 pub(crate) fn listed_at(row: &Row<'_>, start: usize) -> rusqlite::Result<Listed> {
     let moment = |at: usize| -> rusqlite::Result<Option<u64>> {
         Ok(row.get::<_, Option<i64>>(at)?.and_then(whole))
@@ -131,6 +137,8 @@ pub(crate) fn listed_at(row: &Row<'_>, start: usize) -> rusqlite::Result<Listed>
         created_at: moment(start + 1)?,
         prompted_at: moment(start + 2)?,
         message_at: moment(start + 3)?,
+        product: (row.get::<_, Option<String>>(start + 4)?)
+            .and_then(|key| ProductKey::try_from(key).ok()),
     })
 }
 
@@ -147,6 +155,7 @@ pub(crate) fn one_line(title: &str) -> String {
 #[cfg(test)]
 mod tests {
     use localixd_contracts::ids::HarnessId;
+    use localixd_contracts::meta::ProductKey;
     use localixd_contracts::store::{ASIDES_MOST, Mark};
 
     use crate::SqliteStore;
@@ -183,6 +192,25 @@ mod tests {
         }
         assert_eq!(store.asides().unwrap().len(), ASIDES_MOST + 1);
         assert_eq!(store.listed().unwrap(), []);
+    }
+
+    /// Whose a session is is said once: another product's word later changes nothing, and it is told
+    /// with the list.
+    #[test]
+    fn a_session_stays_its_first_products() {
+        let mut store = SqliteStore::open_in_memory().unwrap();
+        let harness = HarnessId::try_from("codex".to_owned()).unwrap();
+        let id = store.id_for(&harness, "theirs", "/p").unwrap();
+        let key = |key: &str| ProductKey::try_from(key.to_owned()).unwrap();
+        for product in ["shop-watch", "another"] {
+            store.mark(&id, &Mark::Of(key(product))).unwrap();
+        }
+        store.keep(&id).unwrap();
+        store.mark(&id, &Mark::Made(1)).unwrap();
+        store.mark(&id, &Mark::Prompted(2)).unwrap();
+        let listed = store.listed().unwrap();
+        assert_eq!(listed[0].listed.product, Some(key("shop-watch")));
+        assert_eq!(store.get(&id).unwrap().unwrap(), listed[0]);
     }
 
     /// A session made and kept is listed only once the person wrote in it or it has a title: an

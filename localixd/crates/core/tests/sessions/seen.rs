@@ -4,7 +4,7 @@
 use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::frame::{Inbound, ReqId, ToClient};
 use localixd_contracts::ids::{HarnessId, SessionId};
-use localixd_contracts::store::{QueueWrite, SessionRecord, SpentKey};
+use localixd_contracts::store::{Mark, QueueWrite, SessionRecord, SpentKey};
 use localixd_core::{ClientEvent, ConnId, Input, StoreAnswer, StoreCall};
 use serde_json::{Value, json};
 
@@ -120,8 +120,14 @@ impl Rig {
             StoreCall::SetFavorites(_)
             | StoreCall::SetPref { .. }
             | StoreCall::SetProjects(_)
-            | StoreCall::SaveWork(_)
-            | StoreCall::Mark { .. } => StoreAnswer::Done,
+            | StoreCall::SaveWork(_) => StoreAnswer::Done,
+            StoreCall::Mark { id, mark } => {
+                if let (Some(record), Mark::Of(product)) = (self.records.get_mut(id.as_str()), mark)
+                {
+                    record.listed.product.get_or_insert(product);
+                }
+                StoreAnswer::Done
+            }
             StoreCall::Keep(id) => {
                 if let Some(record) = self.records.get_mut(id.as_str()) {
                     record.kept = true;

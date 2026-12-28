@@ -80,7 +80,7 @@ proptest! {
                 if making == Making::Aside {
                     world.asides.insert(session.clone());
                 }
-                Event::Created { session, harness, harness_session, cwd, making }
+                Event::Created { session, harness, harness_session, cwd, making, product: None }
             };
             access.event(&mut world, &machine::Event::Sessions(event));
             for (session, making) in &model {

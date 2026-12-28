@@ -271,6 +271,7 @@ pub(super) fn rebound(
         harness_session: theirs.to_owned(),
         cwd,
         making: super::Making::Again,
+        product: None,
     }));
 }
 

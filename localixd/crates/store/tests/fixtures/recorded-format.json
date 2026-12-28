@@ -63,6 +63,29 @@
       "origin": "made",
       "autoTitle": "What does it cost?",
       "promptedAt": 1797000600000
+    },
+    {
+      "id": "b7e40c95-1d38-4f6a-92c7-5a08d3e6f41b",
+      "harness": "codex",
+      "harnessSession": "named",
+      "cwd": "/home/p/shop",
+      "kept": true,
+      "origin": "made",
+      "autoTitle": "Watch the orders",
+      "createdAt": 1797000700000,
+      "promptedAt": 1797000710000,
+      "messageAt": 1797000720000,
+      "product": "shop-watch"
+    },
+    {
+      "id": "c92f5d17-60ab-4e83-8d24-7f1e3b9a5c08",
+      "harness": "codex",
+      "harnessSession": "misnamed",
+      "cwd": "/home/p/shop",
+      "kept": true,
+      "origin": "made",
+      "createdAt": 1797000800000,
+      "promptedAt": 1797000810000
     }
   ],
   "removed": "c6b7d407-4368-4d36-af1c-43a0c239362d",
@@ -295,7 +318,9 @@
     }
   ],
   "listed": [
-    "5d0c7a2e-6f1b-4c4e-9a7d-2b9e8f1c3a10"
+    "5d0c7a2e-6f1b-4c4e-9a7d-2b9e8f1c3a10",
+    "b7e40c95-1d38-4f6a-92c7-5a08d3e6f41b",
+    "c92f5d17-60ab-4e83-8d24-7f1e3b9a5c08"
   ],
   "leftover": [
     "71c2d9b4-0e5a-4f38-b6a1-9d3c7e84f205"

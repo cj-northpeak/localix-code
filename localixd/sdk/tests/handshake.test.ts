@@ -44,6 +44,12 @@ describe('initializeParams', () => {
       capabilities: { _meta: { 'trace.id': 'x', 'ai.localix/protocol': LOCALIX_PROTOCOL } },
     })
   })
+
+  test('says the product the client is, when it is one', () => {
+    const product = { key: 'shop-watch', unclaimed: true } as const
+    const params = initializeParams(client, {}, product)
+    expect(params.capabilities?._meta?.['ai.localix/product']).toEqual(product)
+  })
 })
 
 describe('checkInitialize', () => {

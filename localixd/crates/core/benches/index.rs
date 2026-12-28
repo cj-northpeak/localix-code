@@ -98,6 +98,7 @@ fn listed(count: usize) -> Vec<SessionRecord> {
                     created_at: Some(at),
                     prompted_at: Some(at + 500),
                     message_at: Some(at + 900),
+                    product: None,
                 },
             }
         })

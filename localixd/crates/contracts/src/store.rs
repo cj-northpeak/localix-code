@@ -23,7 +23,7 @@ use crate::ext::models::ModelValue;
 use crate::ext::prefs::{PrefKey, Prefs};
 use crate::ext::usage::UsageWindow;
 use crate::ids::{HarnessId, SessionId};
-use crate::meta::SessionOrigin;
+use crate::meta::{ProductKey, SessionOrigin};
 
 /// A project the person opened, as the store keeps it (`_ai.localix/projects/*`).
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -75,6 +75,8 @@ pub struct Listed {
     pub prompted_at: Option<u64>,
     /// When its last message came, the person's or the agent's: the time the list shows.
     pub message_at: Option<u64>,
+    /// The product that made it (LXD-065), by the key it said; none said none.
+    pub product: Option<ProductKey>,
 }
 
 /// The most characters a session's own title keeps.
@@ -95,6 +97,8 @@ pub enum Mark {
     Prompted(u64),
     /// A message of the agent's came at this moment.
     Messaged(u64),
+    /// It was made by this product (LXD-065): kept once, never changed.
+    Of(ProductKey),
     /// It is a system session (LXD-062): never in the list, and gone by [`Store::leftover`].
     System,
     /// It is an application's own dialog (LXD-062): never in the list, told by [`Store::asides`].

@@ -26,6 +26,7 @@ import {
   decodeTimesMeta,
   decodeOutdatedMeta,
   decodePlaceMeta,
+  decodeProductKey,
   decodePromptMeta,
   decodeProtocolMeta,
   decodeQueue,
@@ -59,6 +60,14 @@ const userUpdate = { ...update, 'ai.localix/prompt': decodePromptMeta }
 const harness = { 'ai.localix/harness': decodeHarnessMeta }
 /** A session made or opened: also what it is for, when it is no chat. */
 const session = { ...harness, 'ai.localix/kind': decodeKindMeta }
+/** A session of the list, read or told of: also its turn, whose it is and when it moved. */
+const listed = {
+  ...harness,
+  'ai.localix/turn': decodeTurnMeta,
+  'ai.localix/origin': decodeOriginMeta,
+  'ai.localix/times': decodeTimesMeta,
+  'ai.localix/product': decodeProductKey,
+}
 
 const carriers: CarrierDecoders = {
   InitializeResponse: {
@@ -72,12 +81,7 @@ const carriers: CarrierDecoders = {
     'ai.localix/page': decodePageMeta,
     'ai.localix/queue': decodeQueue,
   },
-  SessionInfo: {
-    ...harness,
-    'ai.localix/turn': decodeTurnMeta,
-    'ai.localix/origin': decodeOriginMeta,
-    'ai.localix/times': decodeTimesMeta,
-  },
+  SessionInfo: listed,
   SessionConfigSelectGroup: harness,
   AuthStatusUpdateNotification: { 'ai.localix/harness': decodeHarnessPick },
   ContentChunk: userUpdate,
@@ -110,12 +114,7 @@ const carriers: CarrierDecoders = {
     'ai.localix/at': decodeAt,
     'ai.localix/history': decodeHistoryMeta,
   },
-  SessionEntry: {
-    ...harness,
-    'ai.localix/turn': decodeTurnMeta,
-    'ai.localix/origin': decodeOriginMeta,
-    'ai.localix/times': decodeTimesMeta,
-  },
+  SessionEntry: listed,
   ListSessionsResponse: { 'ai.localix/list': decodeListMeta },
   ConfigOptionUpdate: { 'ai.localix/place': decodePlaceMeta },
   SessionConfigSelectOption: {

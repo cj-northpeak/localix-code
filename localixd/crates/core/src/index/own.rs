@@ -11,7 +11,7 @@
 
 use localixd_contracts::ext::sessions::SessionOp;
 use localixd_contracts::ids::{HarnessId, SessionId};
-use localixd_contracts::meta::{SessionOrigin, TurnState};
+use localixd_contracts::meta::{ProductKey, SessionOrigin, TurnState};
 
 use localixd_contracts::store::Mark;
 
@@ -33,9 +33,10 @@ impl Index {
                 harness,
                 cwd,
                 making,
+                product,
                 ..
             } => {
-                self.made(world, session, (harness, cwd), *making);
+                self.made(world, session, (harness, cwd), (*making, product.as_ref()));
                 world.emit(machine::Event::Index(Event::Listed(session.clone())));
             }
             sessions::Event::Turned { session, shown, .. } => {
@@ -134,7 +135,7 @@ impl Index {
         world: &mut World,
         session: &SessionId,
         (harness, cwd): (&HarnessId, &str),
-        making: sessions::event::Making,
+        (making, product): (sessions::event::Making, Option<&ProductKey>),
     ) {
         let listed = self.rows.get(session).is_some();
         let before = self
@@ -174,6 +175,8 @@ impl Index {
                 .as_ref()
                 .map_or_else(|| Some(now.clone()), |before| before.created_at.clone()),
             origin,
+            // Whose it is is said once, as the store keeps it.
+            product: (before.and_then(|before| before.product)).or_else(|| product.cloned()),
         };
         if !listed {
             self.unturned.insert(session.clone(), row);
@@ -247,13 +250,14 @@ impl Index {
     fn deleted(&mut self, world: &mut World, session: &SessionId, harness: &HarnessId, cwd: &str) {
         let unheard = self.unturned.remove(session).is_some();
         self.turns.remove(session);
-        self.rows.remove(session);
+        let product = (self.rows.remove(session)).and_then(|row| row.product);
         if unheard {
             return;
         }
         let at = Where {
             folder: cwd.to_owned(),
             harness: harness.clone(),
+            product,
         };
         self.tell(world, at, SessionOp::Deleted, session.clone(), None);
     }

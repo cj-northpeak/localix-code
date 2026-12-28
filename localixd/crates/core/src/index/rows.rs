@@ -6,9 +6,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Bound;
 
 use localixd_contracts::ids::{HarnessId, SessionId};
-use localixd_contracts::meta::SessionOrigin;
+use localixd_contracts::meta::{ProductKey, SessionOrigin};
 use localixd_contracts::time::Timestamp;
 
+use super::changes::Where;
 use super::listing::Key;
 
 /// One session as the index holds it.
@@ -34,11 +35,22 @@ pub(crate) struct Row {
     pub(crate) created_at: Option<Timestamp>,
     /// Where it came from, as the store keeps it (`ai.localix/origin`).
     pub(crate) origin: SessionOrigin,
+    /// The product that made it (`ai.localix/product`, LXD-065).
+    pub(crate) product: Option<ProductKey>,
 }
 
 impl Row {
     pub(crate) fn key(&self) -> Key {
         Key::new(self.order_at.clone().into(), self.id.clone())
+    }
+
+    /// Where it is and whose, as a client may be told of it.
+    pub(crate) fn place(&self) -> Where {
+        Where {
+            folder: self.cwd.clone(),
+            harness: self.harness.clone(),
+            product: self.product.clone(),
+        }
     }
 
     /// A session the store keeps (`Boot::listed`), as the list holds it: ordered by when the
@@ -62,6 +74,7 @@ impl Row {
             order_at,
             created_at,
             origin: record.origin,
+            product: listed.product.clone(),
         }
     }
 }

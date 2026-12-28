@@ -52,6 +52,13 @@ async fn ask(folder: &str) -> Result<(), Box<dyn std::error::Error>> {
 - Nothing has a time limit. Set your own around a wait; a wait on `heard`, `quiet` or `outcome` may
   be dropped and called again.
 
+An application with conversations of its own says the product it is: they are kept under its key, and
+`session/list` gives it those alone, not another product's.
+
+```rust,ignore
+let can = handshake::of_product(ClientCapabilities::new(), &ProductMeta::new("my-app".to_owned()))?;
+```
+
 ## One question
 
 With the feature `ask`, a question of the application's own (a text put right, a commit's message) is

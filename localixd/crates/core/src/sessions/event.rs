@@ -3,7 +3,7 @@
 
 use localixd_contracts::acp::Error;
 use localixd_contracts::ids::{HarnessId, SessionId};
-use localixd_contracts::meta::TurnStop;
+use localixd_contracts::meta::{ProductKey, TurnStop};
 use localixd_contracts::time::Now;
 
 /// What an event carries, for who hears it.
@@ -45,6 +45,8 @@ pub enum Event {
         cwd: String,
         /// A client's `session/new`, or the same session raised again.
         making: Making,
+        /// The product of the client that made it; none for one raised again, which stays whose it was.
+        product: Option<ProductKey>,
     },
     /// The turn as a list shows it changed: an edge, never a repeat.
     Turned {

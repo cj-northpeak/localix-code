@@ -499,6 +499,35 @@ lasted (`session.system_ended`), never what was said.
 A daemon from before kinds makes a chat of it and answers no `ai.localix/kind`: a client that finds
 none deletes the session instead of asking in it. A kind the daemon does not know is `-32602`.
 
+### Whose a session is
+
+One daemon serves many products: an editor, a trading window, a script. Each says its own key once, in
+its `initialize`, and what it makes is kept under it:
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":2,"info":{"name":"shop-watch-app","version":"1.0.0"},"capabilities":{"_meta":{"ai.localix/protocol":7,"ai.localix/product":{"key":"shop-watch"}}}}}
+```
+
+| The client says | `session/list`, `_ai.localix/sessions/changed` and `sessions/since` hold |
+| --- | --- |
+| a `key` | the sessions made under that key |
+| a `key` and `"unclaimed": true` | those, and the sessions of no product: made before products had keys, or by a client that says none |
+| nothing | every session |
+
+- The key is the product's own word: 1 to 64 of `a-z`, `0-9`, `_` and `-`, from a letter or a digit. The
+  daemon keeps it and compares it, and knows none. Anything else under the key is refused, `-32602`.
+- A product is not a client. Its app, its page and its editor extension say one key and share their
+  sessions, each naming itself in `info`.
+- A session is its maker's for good: opened by another product, moved to another harness, or found again
+  after the daemon was started anew, it stays whose it was. Each list entry says it, in `_meta`
+  `ai.localix/product`.
+- It is what a list shows, and no right. A session is opened by its id as the device's grant allows,
+  whoever made it; what a device may reach its grant alone says ([Devices and grants](#devices-and-grants)).
+- It is apart from what a session is for (`ai.localix/kind`): an application's own question or dialog is in
+  no list, its product's neither.
+
+A daemon from before products pays no heed to the key and lists every session.
+
 ### The model select, and moving a session
 
 The model select (`configId` `model`) groups the models by harness, each value
@@ -662,7 +691,8 @@ neither method, `-32601`. Each needs `sessions.cancel`.
 `session/list` is the sessions the daemon made for its clients (LXD-051): a session an agent has
 of its own (begun in a terminal, another editor or tool) is never listed, and no harness's own
 list is read, so the answer is whole at once, from the daemon's memory, for every session the
-device may list; `cwd` filters by folder prefix. A session made here is in it from its first turn
+device may list; `cwd` filters by folder prefix, and a client that says its product is given that
+product's ([Whose a session is](#whose-a-session-is)). A session made here is in it from its first turn
 (see "Starting one"), and the daemon keeps it across restarts with what the list shows: its own
 title (its harness's, else its first prompt's first line), when it was made, when the person last
 wrote in it and when its last message came.
@@ -670,7 +700,8 @@ wrote in it and when its last message came.
 The list is ordered by when the person last wrote in a session, newest first: a session moves to
 the top when a prompt is sent in it, and never on an answer, a turn's end, a title or an opening.
 Each entry's `updatedAt` is when its last message came, the time to show; its `_meta` names its
-harness, its turn's state, `ai.localix/origin` (`made`) and `ai.localix/times`: `promptedAt` (the
+harness, its turn's state, `ai.localix/origin` (`made`), the product that made it
+(`ai.localix/product`, where one said its key) and `ai.localix/times`: `promptedAt` (the
 list's order) and `createdAt` (none for a session made before the daemon kept it). The answer's
 `_meta` `ai.localix/list` carries the list's cursor:
 
@@ -2757,9 +2788,11 @@ The one request the daemon sends a client of its own is `_ai.localix/access/ask`
 ## `_meta` keys
 
 Only the daemon writes `ai.localix/*` keys, after it has cut them from whatever a client or a
-harness sent (D4); between a client and a harness only trace keys cross. A client writes two:
-`ai.localix/protocol` in its `initialize`, and `ai.localix/harness` on `session/new` and
-`session/options`.
+harness sent (D4); between a client and a harness only trace keys cross. A client writes these:
+`ai.localix/protocol` and `ai.localix/product` in its `initialize` (a v1 client also
+`ai.localix/terminals` and `ai.localix/state`), `ai.localix/harness` on `session/new` and
+`session/options`, `ai.localix/kind` on `session/new`, and `ai.localix/everyChat` on a server it
+names.
 
 | Key                    | Where                                                                                                                                                        |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -2769,6 +2802,7 @@ harness sent (D4); between a client and a harness only trace keys cross. A clien
 | `ai.localix/turn`      | each list entry, and the session of `_ai.localix/sessions/changed`                                                                                           |
 | `ai.localix/origin`    | each list entry, and the session of `_ai.localix/sessions/changed`: where the session came from                                                              |
 | `ai.localix/kind`      | `session/new` params: what the session is for; the `session/new` and `session/resume` results of one that is no chat                                          |
+| `ai.localix/product`   | `capabilities._meta` of a client's `initialize`: the product it is; each list entry, and the session of `_ai.localix/sessions/changed`: whose it is           |
 | `ai.localix/list`      | the `session/list` result                                                                                                                                    |
 | `ai.localix/cursor`    | the params of every `session/update` the daemon sends a watcher, and of `replay_complete`                                                                    |
 | `ai.localix/at`        | the params of every numbered `session/update`                                                                                                                |
@@ -2843,6 +2877,18 @@ said of a session that is no chat:
 
 ```json localix ai.localix/kind
 "system"
+```
+
+`ai.localix/product` is the product a client is, as it says it in `initialize`, and on a list entry the key
+of the one that made the session ([Whose a session is](#whose-a-session-is)); an entry nobody claimed has
+none:
+
+```json localix ProductMeta
+{ "key": "shop-watch", "unclaimed": true }
+```
+
+```json localix ProductKey
+"shop-watch"
 ```
 
 `ai.localix/list` is where the list stood when it was read, and the harnesses still being read:

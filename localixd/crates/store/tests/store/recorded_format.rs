@@ -1,5 +1,5 @@
 //! A `daemon.db` in the store's current format (`tests/fixtures/recorded-format.db`:
-//! `STORE_VERSION` 16, the tables `sessions`, `harness_facts`, `favorites`, `prefs`, `projects`,
+//! `STORE_VERSION` 17, the tables `sessions`, `harness_facts`, `favorites`, `prefs`, `projects`,
 //! `project_ids`, `work`, `work_receipts`, `work_resources`, `work_steps`, `queue` and
 //! `queue_spent`, WAL) opens here with
 //! every id, record and fact as `tests/fixtures/recorded-format.json` says it reads back: a
@@ -7,9 +7,10 @@
 //! validity rule agrees with the typed reading here, damaged rows included (a row that is not
 //! JSON, a row of the wrong shape).
 //!
-//! The file holds a system session left by an ended daemon (step 15), an application's own dialog (step 16), three sessions (one titled, one rebound to another harness's session and so not
-//! kept by it, two kept), one
-//! removed, facts for two harnesses (options learned at a version, sign-in methods, saved in two
+//! The file holds a system session left by an ended daemon (step 15), an application's own dialog
+//! (step 16), a session a product named and one whose product's key was damaged by hand (step 17),
+//! three sessions (one titled, one rebound to another harness's session and so not kept by it, two
+//! kept), one removed, facts for two harnesses (options learned at a version, sign-in methods, saved in two
 //! steps), the models starred (one taken away again, one row damaged by hand), the settings kept
 //! (one set twice, one removed, a row whose key is no key and one whose value is no JSON), the
 //! projects opened (one pinned later and opened again, one forgotten, three rows damaged by hand:
@@ -37,7 +38,8 @@ use std::fs;
 use std::path::Path;
 
 use localixd_contracts::ids::SessionId;
-use localixd_contracts::store::Store;
+use localixd_contracts::meta::ProductKey;
+use localixd_contracts::store::{Listed, Store};
 use localixd_store::SqliteStore;
 use serde_json::{Value, json};
 
@@ -82,15 +84,7 @@ pub(super) fn sessions_read_as_recorded(store: &mut SqliteStore, expected: &Valu
         // Where it came from: as recorded, and `unknown` for a recording before step 12.
         let origin = recorded["origin"].as_str().unwrap_or("unknown");
         assert_eq!(serde_json::to_value(record.origin).unwrap(), origin);
-        // What the list shows (step 13): as recorded, and nothing known before it.
-        let moment = |key: &str| recorded[key].as_u64();
-        assert_eq!(
-            record.listed.auto_title.as_deref(),
-            recorded["autoTitle"].as_str()
-        );
-        assert_eq!(record.listed.created_at, moment("createdAt"));
-        assert_eq!(record.listed.prompted_at, moment("promptedAt"));
-        assert_eq!(record.listed.message_at, moment("messageAt"));
+        shown_as_recorded(&record.listed, recorded);
         // The id stays the harness session's: seen again, it is not made anew.
         let again = store
             .id_for(&record.harness, &record.harness_session, "/elsewhere")
@@ -115,6 +109,18 @@ pub(super) fn sessions_read_as_recorded(store: &mut SqliteStore, expected: &Valu
     leftover_read_as_recorded(store, expected);
     let removed = SessionId::new(text(expected, "removed").to_owned());
     assert_eq!(store.get(&removed).unwrap(), None);
+}
+
+/// What the list shows of a session (step 13) and whose it is (step 17): as recorded, nothing known
+/// before those steps, and nobody's where the key kept is none.
+fn shown_as_recorded(listed: &Listed, recorded: &Value) {
+    let moment = |key: &str| recorded[key].as_u64();
+    assert_eq!(listed.auto_title.as_deref(), recorded["autoTitle"].as_str());
+    assert_eq!(listed.created_at, moment("createdAt"));
+    assert_eq!(listed.prompted_at, moment("promptedAt"));
+    assert_eq!(listed.message_at, moment("messageAt"));
+    let product = listed.product.as_ref().map(ProductKey::as_str);
+    assert_eq!(product, recorded["product"].as_str());
 }
 
 /// The system sessions (step 15) and the applications' dialogs (step 16) are told of apart; a

@@ -39,8 +39,8 @@ use crate::ext::work::{
 use crate::meta::{
     ApprovalsMeta, AtMeta, CallerMeta, ChatMeta, DaemonMeta, EveryChatMeta, HarnessMeta,
     HarnessPick, KindMeta, LeftMeta, ListMeta, MetaKey, OriginMeta, OutdatedMeta, PlaceMeta,
-    PromptMeta, ProtocolMeta, ProviderMeta, SessionKind, SessionMeta, StateMeta, SubagentMeta,
-    TerminalsMeta, TimesMeta, TurnEnded, TurnMeta,
+    ProductKey, ProductMeta, PromptMeta, ProtocolMeta, ProviderMeta, SessionKind, SessionMeta,
+    StateMeta, SubagentMeta, TerminalsMeta, TimesMeta, TurnEnded, TurnMeta,
 };
 use crate::stream::{Cursor, HistoryMeta, PageMeta};
 use crate::wire::{Open, OpenKind};
@@ -174,4 +174,6 @@ fn each_meta(visit: &mut impl Visit) {
     visit.meta::<Queue>(MetaKey::Queue, "Queue");
     visit.meta::<SessionKind>(MetaKey::Kind, "SessionKind");
     visit.meta::<KindMeta>(MetaKey::Kind, "KindMeta");
+    visit.meta::<ProductMeta>(MetaKey::Product, "ProductMeta");
+    visit.meta::<ProductKey>(MetaKey::Product, "ProductKey");
 }

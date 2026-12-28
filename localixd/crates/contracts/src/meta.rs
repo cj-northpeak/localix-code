@@ -3,9 +3,11 @@
 //! (D4). The one key both sides write is [`PROTOCOL`], the extension's advertisement in each
 //! side's `initialize` capabilities.
 
+mod key;
 mod kind;
 mod origin;
 mod outdated;
+mod product;
 mod times;
 mod turn;
 
@@ -17,9 +19,11 @@ use crate::ids::{HarnessId, SessionId};
 use crate::stream::Cursor;
 use crate::wire::{Count, False, Meta, True, Whole, present};
 
+pub use key::MetaKey;
 pub use kind::{KindMeta, SessionKind};
 pub use origin::{OriginMeta, SessionOrigin};
 pub use outdated::{OutdatedIdle, OutdatedMeta};
+pub use product::{ProductKey, ProductMeta, product_of};
 pub use times::TimesMeta;
 pub use turn::{TurnConfidence, TurnEnded, TurnMeta, TurnSource, TurnState, TurnStop, WaitingFor};
 
@@ -65,129 +69,6 @@ pub const HARNESS: &str = "ai.localix/harness";
 pub const CURSOR: &str = "ai.localix/cursor";
 /// When the daemon first saw an update, in milliseconds since the Unix epoch.
 pub const AT: &str = "ai.localix/at";
-
-/// Every key of ours in `_meta`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum MetaKey {
-    /// [`DaemonMeta`] on the `initialize` result.
-    Daemon,
-    /// [`ProtocolMeta`] under `capabilities._meta` of `initialize`, both ways ([`PROTOCOL`]).
-    Protocol,
-    /// [`HarnessMeta`] on a session, [`HarnessPick`] on `session/new` and `session/options`, on
-    /// a sign-in call passed through to a harness and on the `auth/status_update` it says.
-    Harness,
-    /// [`SubagentMeta`] on an update made by or launching a subagent.
-    Subagent,
-    /// A [`Cursor`] on every update sent to a watcher, and `replay_complete`.
-    Cursor,
-    /// [`AtMeta`] on every numbered update.
-    At,
-    /// `false` ([`False`]) on a mode value under which the agent acts without asking.
-    Approvals,
-    /// [`ProviderMeta`] on a model of a harness that groups its own models by provider.
-    Provider,
-    /// [`TurnMeta`] on each `session/list` entry.
-    Turn,
-    /// [`PromptMeta`] on a `user_message` echoed live.
-    Prompt,
-    /// [`crate::stream::HistoryMeta`] on the `replay_complete` of a tail.
-    History,
-    /// [`crate::stream::PageMeta`] on the answer to a `session/resume` that asked for a page.
-    Page,
-    /// [`PlaceMeta`] in every session update the daemon sends.
-    Place,
-    /// [`ListMeta`] on a `session/list` result.
-    List,
-    /// [`TerminalsMeta`] under a v1 client's `clientCapabilities._meta`.
-    Terminals,
-    /// [`StateMeta`] under a v1 client's `clientCapabilities._meta`.
-    State,
-    /// [`OutdatedMeta`] on the `initialize` result an `acp` carries from an older `serve` it kept.
-    Outdated,
-    /// [`OriginMeta`] on each `session/list` entry.
-    Origin,
-    /// [`SessionKind`] on `session/new`, [`KindMeta`] on the answer of one that is no chat.
-    Kind,
-    /// [`CallerMeta`] on an `mcp/message` relayed for `_ai.localix/browser/call`.
-    Caller,
-    /// [`EveryChatMeta`] on an `acp` server a client declares.
-    EveryChat,
-    /// [`LeftMeta`] on a step's update whose heavy parts stay with the daemon.
-    Left,
-    /// [`TimesMeta`] on each `session/list` entry.
-    Times,
-    /// [`ChatMeta`] on a question a subagent asks in a session of its own.
-    Chat,
-    /// [`SessionMeta`] on an update of older history that is a subagent's.
-    Session,
-    /// [`crate::ext::queue::Queue`] on the answer to a `session/resume`, when prompts wait.
-    Queue,
-}
-
-impl MetaKey {
-    /// Every key, in the contract's order (`META`).
-    pub const ALL: [Self; 26] = [
-        Self::Harness,
-        Self::Daemon,
-        Self::Protocol,
-        Self::Subagent,
-        Self::Cursor,
-        Self::At,
-        Self::Approvals,
-        Self::Provider,
-        Self::Turn,
-        Self::Prompt,
-        Self::History,
-        Self::Page,
-        Self::Place,
-        Self::List,
-        Self::Terminals,
-        Self::State,
-        Self::Outdated,
-        Self::Origin,
-        Self::Caller,
-        Self::EveryChat,
-        Self::Left,
-        Self::Times,
-        Self::Chat,
-        Self::Session,
-        Self::Queue,
-        Self::Kind,
-    ];
-
-    /// The key as `_meta` holds it.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Daemon => DAEMON,
-            Self::Protocol => PROTOCOL,
-            Self::Harness => HARNESS,
-            Self::Subagent => "ai.localix/subagent",
-            Self::Cursor => CURSOR,
-            Self::At => AT,
-            Self::Approvals => "ai.localix/approvals",
-            Self::Provider => "ai.localix/provider",
-            Self::Turn => "ai.localix/turn",
-            Self::Prompt => "ai.localix/prompt",
-            Self::History => "ai.localix/history",
-            Self::Page => "ai.localix/page",
-            Self::Place => "ai.localix/place",
-            Self::List => "ai.localix/list",
-            Self::Terminals => "ai.localix/terminals",
-            Self::State => "ai.localix/state",
-            Self::Outdated => "ai.localix/outdated",
-            Self::Origin => "ai.localix/origin",
-            Self::Caller => "ai.localix/caller",
-            Self::EveryChat => "ai.localix/everyChat",
-            Self::Left => "ai.localix/left",
-            Self::Times => "ai.localix/times",
-            Self::Chat => "ai.localix/chat",
-            Self::Session => "ai.localix/session",
-            Self::Queue => "ai.localix/queue",
-            Self::Kind => "ai.localix/kind",
-        }
-    }
-}
 
 /// `ai.localix/daemon`'s `protocol`: a whole number from 1.
 pub type ProtocolNumber = Whole<1, { crate::wire::MAX_SAFE }>;
@@ -469,6 +350,7 @@ crate::wire::objects!(
     ListMeta,
     PromptMeta,
     PlaceMeta,
+    ProductMeta,
     SubagentLaunch,
     SubagentMeta,
 );

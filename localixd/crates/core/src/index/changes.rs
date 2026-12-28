@@ -10,16 +10,38 @@ use std::collections::{BTreeSet, VecDeque};
 
 use localixd_contracts::ext::sessions::{SessionEntry, SessionOp, SessionsChanged};
 use localixd_contracts::ids::{HarnessId, SessionId};
-use localixd_contracts::meta::TurnEnded;
+use localixd_contracts::meta::{ProductKey, TurnEnded};
 use localixd_contracts::stream::{Cursor, Epoch};
 
+use crate::access::may_list;
 use crate::numbered::{CHANGES_KEPT, Numbered};
+use crate::peers::Peer;
 
-/// Where a session is, as a device's grant decides whether it may list it.
+/// Where a session is, as a device's grant decides whether it may list it, and whose, as the client's
+/// product decides whether it does.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Where {
     pub(crate) folder: String,
     pub(crate) harness: HarnessId,
+    pub(crate) product: Option<ProductKey>,
+}
+
+impl Where {
+    /// Whether `peer`'s list holds a session there.
+    pub(crate) fn listed_to(&self, peer: &Peer) -> bool {
+        listed_to(peer, &self.folder, &self.harness, self.product.as_ref())
+    }
+}
+
+/// Whether `peer`'s list holds a session of this folder, harness and product: its device may list it,
+/// and its product is shown it. The list, what is told of it and what is caught up all ask this.
+pub(super) fn listed_to(
+    peer: &Peer,
+    folder: &str,
+    harness: &HarnessId,
+    product: Option<&ProductKey>,
+) -> bool {
+    peer.shows(product) && may_list(peer.grant(), Some(folder), harness)
 }
 
 /// What `_ai.localix/sessions/since` is answered from: the changes the asker may see, its cursor,

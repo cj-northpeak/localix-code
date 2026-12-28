@@ -429,6 +429,8 @@ export type {
   TimesMeta,
   SessionKind,
   KindMeta,
+  ProductMeta,
+  ProductKey,
   OriginMeta,
   OutdatedMeta,
   SubagentMeta,

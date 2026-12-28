@@ -1,11 +1,11 @@
 //! What the list tells, and to whom: every change to each connected client whose device may list
-//! the session, decided exactly as `session/list` decides (`sessions.read`, the device's folders
-//! and harnesses); a harness's first read ending, whole or failed, as
+//! the session and whose product is shown it, decided exactly as `session/list` decides
+//! (`sessions.read`, the device's folders and harnesses, `ai.localix/product`); a harness's first read ending, whole or failed, as
 //! `_ai.localix/sessions/pending`, to each device that may list it.
 
 use localixd_contracts::ext::notifications::{Notify, SessionsChangedNote};
 use localixd_contracts::ext::sessions::{SessionEntry, SessionOp};
-use localixd_contracts::ids::{HarnessId, SessionId};
+use localixd_contracts::ids::SessionId;
 use localixd_contracts::meta::{
     HARNESS, HarnessMeta, MetaKey, TimesMeta, TurnConfidence, TurnEnded, TurnMeta, TurnSource,
     TurnState,
@@ -16,14 +16,12 @@ use localixd_contracts::wire::Meta;
 use super::Index;
 use super::changes::Where;
 use super::rows::Row;
-use crate::access::may_list;
 use crate::{ConnId, World};
 
 /// Select recipients before serializing. Both list notifications require the extension.
 /// Only connection IDs survive the borrow, even for devices with large grants.
-fn listeners(world: &World, folder: Option<&str>, harness: &HarnessId) -> Vec<ConnId> {
-    (world.peers())
-        .matching(|peer| peer.speaks_extension() && may_list(peer.grant(), folder, harness))
+fn listeners(world: &World, at: &Where) -> Vec<ConnId> {
+    (world.peers()).matching(|peer| peer.speaks_extension() && at.listed_to(peer))
 }
 
 impl Index {
@@ -72,10 +70,7 @@ impl Index {
         else {
             return;
         };
-        let place = Where {
-            folder: row.cwd.clone(),
-            harness: row.harness.clone(),
-        };
+        let place = row.place();
         let ended = TurnEnded {
             session_id: session.clone(),
             turn_id,
@@ -107,6 +102,10 @@ impl Index {
         if let Ok(origin) = serde_json::to_value(row.origin) {
             meta.insert(MetaKey::Origin.as_str().to_owned(), origin);
         }
+        if let Some(product) = &row.product {
+            let product = product.as_str().into();
+            meta.insert(MetaKey::Product.as_str().to_owned(), product);
+        }
         let times = TimesMeta {
             created_at: row.created_at.clone(),
             prompted_at: row.order_at.clone(),
@@ -128,10 +127,7 @@ impl Index {
         let Some(row) = self.rows.get(id) else {
             return;
         };
-        let at = Where {
-            folder: row.cwd.clone(),
-            harness: row.harness.clone(),
-        };
+        let at = row.place();
         let entry = self.entry(world, row);
         self.tell(world, at, op, id.clone(), Some(entry));
     }
@@ -145,7 +141,7 @@ impl Index {
         id: SessionId,
         entry: Option<SessionEntry>,
     ) {
-        let hearing = listeners(world, Some(&at.folder), &at.harness);
+        let hearing = listeners(world, &at);
         let changed = self.changes(world).add(at, op, id, entry);
         world.tell(hearing, SessionsChangedNote::NAME, &changed);
     }

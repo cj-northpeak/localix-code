@@ -23,7 +23,7 @@ use std::collections::BTreeMap;
 use localixd_contracts::access::RefusalReason;
 use localixd_contracts::acp::Error;
 use localixd_contracts::ids::{DeviceId, HarnessId, SessionId};
-use localixd_contracts::meta::{MetaKey, SessionKind};
+use localixd_contracts::meta::{MetaKey, ProductKey, SessionKind};
 use localixd_contracts::store::{ASIDES_MOST, Mark, SessionRecord};
 use localixd_contracts::time::Now;
 use localixd_contracts::wire::Meta;
@@ -124,6 +124,17 @@ pub(super) fn aside(world: &mut World, made: (ConnId, &HarnessId), id: &SessionI
         mark: Mark::Aside,
     };
     world.store(call, written());
+}
+
+/// The product of `conn`, which made the session of whatever kind: the store keeps whose it is.
+pub(super) fn of_product(world: &mut World, conn: ConnId, id: &SessionId) -> Option<ProductKey> {
+    let product = (world.peers().get(conn)).and_then(|peer| peer.product().cloned())?;
+    let call = StoreCall::Mark {
+        id: id.clone(),
+        mark: Mark::Of(product.clone()),
+    };
+    world.store(call, written());
+    Some(product)
 }
 
 /// Nothing waits on what the store is told.

@@ -11,6 +11,7 @@ import type {
   Implementation,
   InitializeRequest,
   InitializeResponse,
+  ProductMeta,
 } from './generated/types.js'
 import { readMeta } from './meta.js'
 
@@ -52,17 +53,23 @@ export type InitializeVerdict =
   | { readonly ok: true; readonly extension: false; readonly daemon: DaemonMeta | null }
   | { readonly ok: false; readonly failure: AnswerFailure }
 
-/** The `initialize` params: this client, its capabilities, and the extension advertised. */
+/** The `initialize` params: this client, its capabilities, the extension advertised, and the product
+ * it is, when it says one. */
 export function initializeParams(
   client: Implementation,
   capabilities: ClientCapabilities = {},
+  product?: ProductMeta,
 ): InitializeRequest {
   return {
     protocolVersion: ACP_VERSION,
     info: client,
     capabilities: {
       ...capabilities,
-      _meta: { ...capabilities._meta, [PROTOCOL_KEY]: LOCALIX_PROTOCOL },
+      _meta: {
+        ...capabilities._meta,
+        [PROTOCOL_KEY]: LOCALIX_PROTOCOL,
+        ...(product === undefined ? {} : { 'ai.localix/product': product }),
+      },
     },
   }
 }

@@ -236,6 +236,7 @@ impl Sessions {
                 Making::Aside
             }
         };
+        let product = system::of_product(world, from.conn, id);
         self.learn(world, &harness, answer.get("configOptions"));
         self.learn_commands(world, (&harness, &cwd), answer.get("availableCommands"));
         self.live.add(id.clone(), live);
@@ -266,6 +267,7 @@ impl Sessions {
             harness_session,
             cwd,
             making,
+            product,
         }));
         if for_nobody {
             self.left(world, id, None);

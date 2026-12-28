@@ -196,6 +196,7 @@ cases!(
     session_renamed_told,
     session_system_asked_and_gone,
     session_aside_asked_left_and_gone_on_with,
+    sessions_listed_to_their_product,
     session_open_from_tail,
     session_open_as_page,
     session_page_after_cursor,

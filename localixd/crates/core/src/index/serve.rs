@@ -8,9 +8,8 @@ use localixd_contracts::wire::{Meta, True};
 use serde::Serialize;
 
 use super::listing::{LIST_PAGE, decode, page_of};
-use super::{Index, changes::Where};
+use super::{Index, changes::listed_to};
 use crate::World;
-use crate::access::may_list;
 use crate::folder::under_folder;
 use crate::machine::Caller;
 
@@ -26,14 +25,10 @@ struct Listed {
 }
 
 impl Index {
-    /// One page of `session/list`, from memory: the sessions the device may list, in the folder
-    /// asked for.
+    /// One page of `session/list`, from memory: the sessions the device may list and the client's
+    /// product is shown, in the folder asked for.
     pub(crate) fn list(&mut self, world: &mut World, from: Caller, asked: &ListSessionsRequest) {
-        let Some(grant) = world
-            .peers()
-            .get(from.conn)
-            .map(|peer| peer.grant().clone())
-        else {
+        let Some(peer) = world.peers().get(from.conn).cloned() else {
             return;
         };
         let after = match asked.cursor.as_ref().map(|cursor| decode(&cursor.0)) {
@@ -48,7 +43,7 @@ impl Index {
         let rows = self.rows.after(after.as_ref()).filter(|(_, row)| {
             cwd.as_deref()
                 .is_none_or(|cwd| under_folder(&row.cwd, cwd, world.paths))
-                && may_list(&grant, Some(&row.cwd), &row.harness)
+                && listed_to(&peer, &row.cwd, &row.harness, row.product.as_ref())
         });
         let (page, next_cursor) = page_of(rows, LIST_PAGE);
         let sessions = page.into_iter().map(|row| self.entry(world, row)).collect();
@@ -68,17 +63,12 @@ impl Index {
         }
     }
 
-    /// `_ai.localix/sessions/since`: what this device missed after its cursor.
+    /// `_ai.localix/sessions/since`: what this client missed after its cursor.
     pub(crate) fn since(&mut self, world: &mut World, from: Caller, asked: &SessionsSinceParams) {
-        let Some(grant) = world
-            .peers()
-            .get(from.conn)
-            .map(|peer| peer.grant().clone())
-        else {
+        let Some(peer) = world.peers().get(from.conn).cloned() else {
             return;
         };
-        let may = |at: &Where| may_list(&grant, Some(&at.folder), &at.harness);
-        let since = self.changes(world).since(&asked.cursor, may);
+        let since = (self.changes(world)).since(&asked.cursor, |at| at.listed_to(&peer));
         let result = SessionsSinceResult {
             changes: since.changes,
             cursor: since.cursor,

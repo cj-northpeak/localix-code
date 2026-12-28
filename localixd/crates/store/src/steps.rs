@@ -265,6 +265,14 @@ pub(crate) const STEPS: &[Step] = &[
   alter table sessions add column aside integer not null default 0 check (aside in (0, 1));
 ",
     },
+    Step {
+        version: 17,
+        kind: Kind::Plain,
+        sql: "
+  -- The key of the product that made the session (LXD-065), as it said it; null, it said none.
+  alter table sessions add column product text;
+",
+    },
 ];
 
 /// The version the last step produces: the format this daemon writes.

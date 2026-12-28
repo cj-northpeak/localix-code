@@ -15,7 +15,8 @@ use localixd_contracts::acp::{
     SessionDeleteCapabilities, SessionOptionsCapabilities,
 };
 use localixd_contracts::meta::{
-    DAEMON, DaemonDevices, DaemonMeta, ProtocolNumber, advertised, advertisement_of, spoken,
+    DAEMON, DaemonDevices, DaemonMeta, MetaKey, ProductMeta, ProtocolNumber, advertised,
+    advertisement_of, product_of, spoken,
 };
 use localixd_contracts::wire::True;
 use serde_json::Value;
@@ -68,6 +69,10 @@ impl Machine for Protocol {
     fn call(&mut self, world: &mut World, from: Caller, call: Call) {
         match call {
             Call::Initialize(request) => {
+                let product = match product(&request) {
+                    Ok(product) => product,
+                    Err(error) => return world.answer(from.conn, from.req, Err(error)),
+                };
                 // The connection speaks the client's number while the daemon serves it, so a
                 // newer daemon answers an older client in its own terms (`meta::spoken`).
                 let protocol = spoken(advertised(request.capabilities.meta.as_ref()));
@@ -75,6 +80,7 @@ impl Machine for Protocol {
                 world.peers.introduced(from.conn, &request.info);
                 world.peers.speaking(from.conn, protocol);
                 world.peers.taking(from.conn, takes(&request));
+                world.peers.of_product(from.conn, product);
                 let answer = initialize_response(world, from.conn, protocol, self.machine.clone())
                     .and_then(|response| world.serialized(&response))
                     .map(with_auth_methods);
@@ -193,6 +199,18 @@ fn speaks(request: &InitializeRequest) -> Speaks {
         Some(_protocol) => Speaks::Extension,
         None => Speaks::Plain,
     }
+}
+
+/// The product a client's `initialize` says it is (LXD-065). One that cannot be read is refused: the
+/// client would else be shown every product's sessions, and make its own for none.
+fn product(
+    request: &InitializeRequest,
+) -> Result<Option<ProductMeta>, localixd_contracts::acp::Error> {
+    product_of(request.capabilities.meta.as_ref()).map_err(|why| {
+        let reason = format!("{}: {why}", MetaKey::Product.as_str());
+        localixd_contracts::acp::Error::invalid_params()
+            .data(serde_json::json!({ "reason": reason }))
+    })
 }
 
 /// What a client's `initialize` said it takes of a harness's questions beyond permissions

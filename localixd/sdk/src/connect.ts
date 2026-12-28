@@ -22,6 +22,7 @@ import type {
   DaemonMeta,
   Implementation,
   InitializeResponse,
+  ProductMeta,
 } from './generated/types.js'
 import { ACP_VERSION, checkInitialize, initializeParams, LOCALIX_PROTOCOL } from './handshake.js'
 import type { TooLong } from './sent.js'
@@ -35,6 +36,12 @@ export interface ConnectOptions {
   readonly client: Implementation
   /** ACP capabilities this client has; the extension's advertisement is added to their `_meta`. */
   readonly capabilities?: ClientCapabilities
+  /**
+   * The product this client is (`ai.localix/product`): what it makes is kept under its key, and its
+   * list holds that product's sessions. Left out, it is shown every product's. A daemon before
+   * products shows every one's too.
+   */
+  readonly product?: ProductMeta | undefined
   /** Answers to the daemon's requests: a permission question at least. */
   readonly handlers: ClientHandlers
   /** What to do with each notification; ones without a handler are let go. */
@@ -182,7 +189,7 @@ async function initialize(peer: ClientPeer, options: ConnectOptions): Promise<In
   try {
     return await peer.request(
       'initialize',
-      initializeParams(options.client, options.capabilities),
+      initializeParams(options.client, options.capabilities, options.product),
       {
         ...(options.signal === undefined ? {} : { signal: options.signal }),
         ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),

@@ -23,9 +23,16 @@ Every change a person who runs localixd would notice. The format is
   the agent in its calmest mode before every question of a dialog, whatever it did since the last. How
   long the agent thinks can be chosen, of what its model offers (`Talk::levels`, `Question::thinks`).
 
+- Sessions are kept by product. An application says its own key as it connects (`ai.localix/product` in
+  `initialize`): what it makes is its, and its list, what it is told of it and what it catches up on hold
+  its own sessions, not another product's. It may ask to see the sessions nobody claimed too, those made
+  before this version for one. An application that says no key sees every session, as before. localixd
+  knows no product by name, and a key gives no right: a device reaches what its grant allows. `product` of
+  the TypeScript SDK's `connect` says it, and `handshake::of_product` of the Rust one.
+
 ### Changed
 
-- `daemon.db` is migrated to format 16 the first time this version opens it, with a copy of the old file
+- `daemon.db` is migrated to format 17 the first time this version opens it, with a copy of the old file
   beside it, as before each such change. An older localixd does not read the new format.
 
 ### Fixed

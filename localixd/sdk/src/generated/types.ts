@@ -9238,6 +9238,22 @@ export type SessionKind = "chat" | "system" | "aside";
 export type KindMeta = "chat" | "system" | "aside" | string;
 
 /**
+ * The product a client is. Its list holds the sessions its key made; a client that says none is shown every product's. It is a view and no right: a session is opened by its id as the device's grant allows, whoever made it.
+ */
+export type ProductMeta = {
+  key: ProductKey;
+  /** It is shown the sessions of no product too: those made before products had keys, or by a client that says none. */
+  unclaimed?: true;
+  [key: string]: unknown;
+};
+
+/**
+ * A product's key, its own word: the daemon keeps and compares it, and knows none.
+ * Not checked by this type: pattern.
+ */
+export type ProductKey = string;
+
+/**
  * Where a session came from: made (a client made it through this daemon, session/new), found (the daemon found it in its harness's own list: started elsewhere, in a terminal, another editor or tool) or unknown (the daemon knew it before it kept this). It never changes for a session: one found and resumed here stays found. A value a client does not know is read as unknown.
  */
 export type OriginMeta = "made" | "found" | "unknown" | string;

@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 
 use localixd_contracts::access::{Capability, Decision};
 use localixd_contracts::acp::Implementation;
+use localixd_contracts::meta::{ProductKey, ProductMeta};
 
 use crate::{ConnId, DeviceGrant};
 
@@ -45,6 +46,7 @@ pub struct Peer {
     grant: DeviceGrant,
     hello: Hello,
     called: Option<String>,
+    product: Option<ProductMeta>,
     protocol: u32,
     takes: Takes,
     follows: bool,
@@ -90,6 +92,19 @@ impl Peer {
     #[must_use]
     pub fn called(&self) -> Option<&str> {
         self.called.as_deref()
+    }
+
+    /// The product it said it is (`ai.localix/product`, LXD-065): whose the sessions it makes are.
+    #[must_use]
+    pub fn product(&self) -> Option<&ProductKey> {
+        self.product.as_ref().map(|product| &product.key)
+    }
+
+    /// Whether its list holds the sessions of `product`: a client that said no product is shown
+    /// every one's. It is what a list shows and no right: a session is opened by its id all the same.
+    #[must_use]
+    pub fn shows(&self, product: Option<&ProductKey>) -> bool {
+        (self.product.as_ref()).is_none_or(|own| own.shows(product))
     }
 
     /// Whether it said `initialize` advertising the extension, so the daemon may send it
@@ -166,6 +181,7 @@ impl Peers {
                 grant,
                 hello: Hello::Waiting,
                 called: None,
+                product: None,
                 protocol: localixd_contracts::meta::LOCALIX_PROTOCOL,
                 takes: Takes::default(),
                 follows: false,
@@ -183,6 +199,13 @@ impl Peers {
     pub(crate) fn introduced(&mut self, conn: ConnId, info: &Implementation) {
         if let Some(peer) = self.open.get_mut(&conn) {
             peer.called = called(info);
+        }
+    }
+
+    /// Keeps the product a connection's `initialize` said it is.
+    pub(crate) fn of_product(&mut self, conn: ConnId, product: Option<ProductMeta>) {
+        if let Some(peer) = self.open.get_mut(&conn) {
+            peer.product = product;
         }
     }
 

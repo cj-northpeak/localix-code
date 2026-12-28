@@ -15,7 +15,7 @@ use crate::{Error, SqliteStore, id};
 
 const BY_PAIR: &str = "select id from sessions where harness = ?1 and harness_session = ?2";
 const BY_ID: &str = "select harness, harness_session, cwd, title, kept, origin, auto_title, \
-     created_at, prompted_at, message_at from sessions where id = ?1";
+     created_at, prompted_at, message_at, product from sessions where id = ?1";
 const INSERT: &str = "insert into sessions (id, harness, harness_session, cwd, kept, origin) \
      values (?1, ?2, ?3, ?4, 0, 'made')";
 const RANDOM: &str = "select randomblob(16)";

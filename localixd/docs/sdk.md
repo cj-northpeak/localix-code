@@ -58,6 +58,10 @@ nothing, `connect` rejects with a `ConnectError` whose `failure.kind` says which
 `protocol`, `refused`, `peer`, `meta`) with what is known: for `protocol`, both numbers and the
 daemon's version, so a client can say which side to update.
 
+A client with sessions of its own says the product it is: `product: { key: 'my-client' }`. What it makes is
+kept under that key and its list holds those sessions, not another product's
+([Whose a session is](protocol.md#whose-a-session-is)).
+
 ## One question
 
 `ask` puts one question of the application's own to an agent and gives its answer, with no chat made of
