@@ -7,7 +7,7 @@
  * as it starts and holds them in memory as a store the session reads at once; each change goes to the shell in the order it was made, and a forgotten name (Sign Out)
  * leaves the file.
  */
-import type { TabStore } from '../session.ts'
+import type { TabStore } from '../session-grant.ts'
 
 /** The shell's side: what is kept, and keeping or forgetting one name. */
 export interface KeptShell {

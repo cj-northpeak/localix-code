@@ -8,7 +8,9 @@
  */
 import type { Computer } from '@localix-code/contracts'
 import { readComputers } from '@localix-code/contracts'
+import type { Held } from '@localix-code/transport-relay'
 import {
+  askHeld,
   combineSignal,
   HTTP_TIMEOUT_MS,
   seenOf,
@@ -29,18 +31,19 @@ export class ComputersError extends Error {
 
 const at = (relay: string, path: string): string => `${relay.replace(/\/+$/, '')}${path}`
 
-/** The account's computers, asked of `relay` with `token`. */
+/** The account's computers, asked of `relay` with the token `held`. */
 export async function accountComputers(
   relay: string,
-  token: string,
+  held: Held,
   fetcher: Fetch = (url, init) => fetch(url, init),
 ): Promise<readonly Computer[]> {
   const signal = timeoutSignal()
-  const answer = await fetcher(at(relay, '/v1/computers'), {
-    headers: { authorization: `Bearer ${token}` },
-    cache: 'no-store',
-    ...(signal === undefined ? {} : { signal }),
-  })
+  const answer = await askHeld(
+    held,
+    at(relay, '/v1/computers'),
+    { cache: 'no-store', ...(signal === undefined ? {} : { signal }) },
+    fetcher,
+  )
   const computers = answer.ok ? readComputers(await answer.text()) : null
   if (computers === null) throw new ComputersError(answer.status)
   return computers
@@ -50,18 +53,19 @@ export async function accountComputers(
  *  until they change from `wait`; a refusal throws. */
 export async function seenComputers(
   relay: string,
-  token: string,
+  held: Held,
   ask: { readonly wait: string | null; readonly signal: AbortSignal },
   fetcher: Fetch = (url, init) => fetch(url, init),
 ): Promise<Watched> {
   const { wait, signal } = ask
   const bound = combineSignal(signal, wait === null ? HTTP_TIMEOUT_MS : WATCH_TIMEOUT_MS)
   try {
-    const answer = await fetcher(at(relay, `/v1/computers${watchQuery(wait)}`), {
-      headers: { authorization: `Bearer ${token}` },
-      cache: 'no-store',
-      signal: bound.signal,
-    })
+    const answer = await askHeld(
+      held,
+      at(relay, `/v1/computers${watchQuery(wait)}`),
+      { cache: 'no-store', signal: bound.signal },
+      fetcher,
+    )
     const seen = await seenOf(answer, wait)
     if (seen.text === null) return { computers: null, revision: seen.revision }
     const computers = readComputers(seen.text)
@@ -75,16 +79,17 @@ export async function seenComputers(
 /** Takes `device` off the account's list: `removed`, or `linked` while it holds its link. */
 export async function forgetComputer(
   relay: string,
-  token: string,
+  held: Held,
   device: string,
   fetcher: Fetch = (url, init) => fetch(url, init),
 ): Promise<'removed' | 'linked'> {
   const signal = timeoutSignal()
-  const answer = await fetcher(at(relay, `/v1/computers/${device}`), {
-    method: 'DELETE',
-    headers: { authorization: `Bearer ${token}` },
-    ...(signal === undefined ? {} : { signal }),
-  })
+  const answer = await askHeld(
+    held,
+    at(relay, `/v1/computers/${device}`),
+    { method: 'DELETE', ...(signal === undefined ? {} : { signal }) },
+    fetcher,
+  )
   if (answer.status === 409) return 'linked'
   if (!answer.ok) throw new ComputersError(answer.status)
   return 'removed'

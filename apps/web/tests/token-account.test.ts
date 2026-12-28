@@ -112,7 +112,7 @@ test('an open socket’s deadline is moved with a fresh token a minute before it
   const renewed: string[] = []
   const s = await signedIn({
     ...computers,
-    renew: (_relay, token) => (renewed.push(token), Promise.resolve(20_000)),
+    renew: (_relay, held) => (renewed.push(held.token ?? ''), Promise.resolve(20_000)),
   })
   const opened = s.session.reach()
   const token = 'token' in opened ? opened.token : ''

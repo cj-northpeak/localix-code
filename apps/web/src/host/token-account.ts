@@ -1,12 +1,12 @@
 /**
  * The account of a page that holds its own tokens (the app on the Mac and the phone, which sign
  * in as a program by their own scheme): `session.ts`'s session behind the gate's port
- * (`account-port.ts`). The relay is asked with the bearer the page holds; a token the relay
+ * (`account-port.ts`). The relay is asked with the token the session holds, by its key; a token the relay
  * refuses is asked anew once, and the session is over only when the issuer says the grant is
  * gone.
  */
 import type { Computer } from '@localix-code/contracts'
-import type { Scope } from '@localix-code/transport-relay'
+import type { Held, Scope } from '@localix-code/transport-relay'
 import { RelayError } from '@localix-code/transport-relay'
 
 import type { AccountWay, SignedIn, Watched } from './account-port.ts'
@@ -22,28 +22,28 @@ import type { SessionDeps } from './session.ts'
 import { AccountSession, forgetSession, keptProfile, signIn, signInUnderWay } from './session.ts'
 import { claimsOf } from './tokens.ts'
 
-/** What a page that holds its token asks the relay of the account's computers, with a bearer. */
+/** What a page that holds its token asks the relay of the account's computers, with it. */
 export interface ComputersOf {
-  readonly list: (relay: string, token: string) => Promise<readonly Computer[]>
+  readonly list: (relay: string, held: Held) => Promise<readonly Computer[]>
   /** The list read now or held until it changes (`account-computers.ts`, `seenComputers`). */
   readonly watch: (
     relay: string,
-    token: string,
+    held: Held,
     wait: string | null,
     signal: AbortSignal,
   ) => Promise<Watched>
-  readonly forget: (relay: string, token: string, device: string) => Promise<'removed' | 'linked'>
-  /** Moves the deadline of this device's sockets in `scope` to `token`'s end (`relay-renew.ts`);
+  readonly forget: (relay: string, held: Held, device: string) => Promise<'removed' | 'linked'>
+  /** Moves the deadline of this device's sockets in `scope` to that token's end (`relay-renew.ts`);
    *  the new one, in unix seconds. */
-  readonly renew: (relay: string, token: string, scope: Scope) => Promise<number>
+  readonly renew: (relay: string, held: Held, scope: Scope) => Promise<number>
 }
 
 /** The asks of the relay itself. */
 export const RELAY_COMPUTERS: ComputersOf = {
-  list: (relay, token) => accountComputers(relay, token),
-  watch: (relay, token, wait, signal) => seenComputers(relay, token, { wait, signal }),
-  forget: (relay, token, device) => forgetComputer(relay, token, device),
-  renew: async (relay, token, scope) => renewSockets(relay, token, await ownDevice(scope)),
+  list: (relay, held) => accountComputers(relay, held),
+  watch: (relay, held, wait, signal) => seenComputers(relay, held, { wait, signal }),
+  forget: (relay, held, device) => forgetComputer(relay, held, device),
+  renew: async (relay, held, scope) => renewSockets(relay, held, await ownDevice(scope)),
 }
 
 /** Whether the relay refused the token itself, rather than being out of reach: the list read says
@@ -55,13 +55,13 @@ const refusedToken = (error: unknown): boolean =>
 /** The signed-in port over a session that holds its token. */
 function signedOf(session: AccountSession, deps: SessionDeps, of: ComputersOf): SignedIn {
   const { relay } = deps.config
-  const ask = () => of.list(relay, session.token())
+  const ask = () => of.list(relay, session.held())
   const keeper = new Keeper({
     now: deps.now,
     at: deps.at,
     keep: async () => {
       await session.refreshIfStale()
-      return of.renew(relay, session.token(), session.scope)
+      return of.renew(relay, session.held(), session.scope)
     },
     // A socket that ended at its deadline, or was closed for its token: a fresh one, once.
     lapsed: () => void session.refresh(),
@@ -69,16 +69,16 @@ function signedOf(session: AccountSession, deps: SessionDeps, of: ComputersOf): 
   return {
     scope: session.scope,
     relay,
-    reach: () => ({ relay, token: session.token() }),
-    forget: (device) => of.forget(relay, session.token(), device),
+    reach: () => ({ relay, ...session.held() }),
+    forget: (device) => of.forget(relay, session.held(), device),
     watch: async (wait, signal) => {
       try {
-        return await of.watch(relay, session.token(), wait, signal)
+        return await of.watch(relay, session.held(), wait, signal)
       } catch (error) {
         if (!refusedToken(error) || signal.aborted) throw error
         await session.refresh()
         if (session.token() === '') return 'ended'
-        return of.watch(relay, session.token(), wait, signal)
+        return of.watch(relay, session.held(), wait, signal)
       }
     },
     computers: async () => {

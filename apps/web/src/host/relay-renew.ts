@@ -1,13 +1,19 @@
 /**
- * `POST /v1/renew` with the bearer the app holds (the server's `docs/RELAY.md`, "A page's
+ * `POST /v1/renew` with the token the app holds (the server's `docs/RELAY.md`, "A page's
  * deadline"): every socket this device opened by a ticket ends at the `exp` of the token its ticket
  * was asked with, so the app asks the relay to move them to the fresh token's `exp` before then.
  * Without it a stream to a computer would close `4401 expired` in the middle of its use, each time
  * a token came to its end. The device is this app's own in the account (`scope`), by its signing
  * key, as its tickets name it.
  */
-import type { Scope } from '@localix-code/transport-relay'
-import { deviceId, deviceKeys, timeoutSignal, webCrypto } from '@localix-code/transport-relay'
+import type { Held, Scope } from '@localix-code/transport-relay'
+import {
+  askHeld,
+  deviceId,
+  deviceKeys,
+  timeoutSignal,
+  webCrypto,
+} from '@localix-code/transport-relay'
 
 import type { Fetch } from './account-config.ts'
 
@@ -22,20 +28,25 @@ class RenewError extends Error {
 export const ownDevice = (scope: Scope): Promise<string> =>
   deviceKeys(webCrypto, scope).then((keys) => deviceId(webCrypto, keys.signing.public))
 
-/** Moves the deadline of `device`'s sockets to `token`'s end; the new one, in unix seconds. */
+/** Moves the deadline of `device`'s sockets to the end of the token `held`; the new one, in unix seconds. */
 export async function renewSockets(
   relay: string,
-  token: string,
+  held: Held,
   device: string,
   fetcher: Fetch = (url, init) => fetch(url, init),
 ): Promise<number> {
   const signal = timeoutSignal()
-  const answer = await fetcher(`${relay.replace(/\/+$/, '')}/v1/renew`, {
-    method: 'POST',
-    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ device }),
-    ...(signal === undefined ? {} : { signal }),
-  })
+  const answer = await askHeld(
+    held,
+    `${relay.replace(/\/+$/, '')}/v1/renew`,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ device }),
+      ...(signal === undefined ? {} : { signal }),
+    },
+    fetcher,
+  )
   if (!answer.ok) throw new RenewError(answer.status)
   const read: unknown = await answer.json().catch(() => null)
   const exp = typeof read === 'object' && read !== null ? (read as { exp?: unknown }).exp : null

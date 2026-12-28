@@ -1,6 +1,6 @@
 /**
  * The Web's sign-in by the authorization code flow with PKCE (RFC 7636, `S256`), as the page
- * client `localix-web`: the request's `state`, `nonce` and verifier made, the address to send the
+ * client or as the installed app: the request's `state`, `nonce` and verifier made, the address to send the
  * person to, and the answer read back at the page's own origin, its `state` checked. The token
  * requests themselves are `session.ts`'s. Pure: randomness and the digest come in.
  */
@@ -10,7 +10,7 @@ import type { AccountConfig, Way } from './account-config.ts'
 export interface Pending {
   readonly state: string
   readonly verifier: string
-  /** Where the issuer sends the person back: the page's own origin, `/`. */
+  /** Where the issuer sends the person back. */
   readonly redirect: string
 }
 
@@ -27,8 +27,30 @@ function base64url(bytes: Uint8Array): string {
   return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
 }
 
-/** The redirect URI of a page at `origin`: its root, as the client registers it. */
-const redirectOf = (origin: string): string => `${origin}/`
+/** Who asks to be signed in: its client, where the answer comes back, and what it asks for. */
+export interface SignInAs {
+  readonly client: string
+  readonly redirect: string
+  readonly scope: string
+}
+
+/** Who signed in (the name, the email, the picture) for the side, asked of UserInfo once. */
+const WHO = 'openid email profile'
+
+/** A page at `origin` as `client`: back at its root, as the client registers it. */
+export const asPage = (client: string, origin: string): SignInAs => ({
+  client,
+  redirect: `${origin}/`,
+  scope: WHO,
+})
+
+/** The app of the private-use `scheme` as `client`: back by it, and signed in on its own, however
+ *  long the browser that approved it stays signed in (`offline_access`). */
+export const asApp = (client: string, scheme: string): SignInAs => ({
+  client,
+  redirect: `${scheme}/signin`,
+  scope: `${WHO} offline_access`,
+})
 
 /**
  * Where a page in a browser is served from, the issuer's answer coming back to it: its origin and
@@ -47,21 +69,19 @@ export const pageAddress = (href: string): string => new URL('.', href).href.rep
  */
 export async function startSignIn(
   config: AccountConfig,
-  origin: string,
+  as: SignInAs,
   entropy: Entropy,
   how: { readonly way?: Way | undefined; readonly quiet?: boolean } = {},
 ): Promise<{ readonly pending: Pending; readonly address: string }> {
   const verifier = base64url(entropy.random(32))
   const state = base64url(entropy.random(16))
   const challenge = base64url(await entropy.sha256(new TextEncoder().encode(verifier)))
-  const redirect = redirectOf(origin)
   const url = new URL(`${config.issuer}/oauth/authorize`)
   const params = {
     response_type: 'code',
-    client_id: config.clientId,
-    redirect_uri: redirect,
-    // Who signed in (the name, the email, the picture) for the side, asked of UserInfo once.
-    scope: 'openid email profile',
+    client_id: as.client,
+    redirect_uri: as.redirect,
+    scope: as.scope,
     state,
     nonce: base64url(entropy.random(16)),
     code_challenge: challenge,
@@ -70,7 +90,7 @@ export async function startSignIn(
   for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value)
   if (how.way !== undefined) url.searchParams.set('provider', how.way)
   if (how.quiet === true) url.searchParams.set('prompt', 'none')
-  return { pending: { state, verifier, redirect }, address: url.toString() }
+  return { pending: { state, verifier, redirect: as.redirect }, address: url.toString() }
 }
 
 /** Whether an address carries the issuer's answer: a code or an error in its query. */

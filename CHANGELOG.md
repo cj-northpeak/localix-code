@@ -33,6 +33,9 @@
   one it could not download, and did not connect. An older copy the app cannot speak to is replaced, and a
   damaged one is brought anew.
 - With the account's server out of reach, the Mac app opens your own computer all the same.
+- A sign-in made in the Mac or the Android app stays: a lost connection or a computer that fell asleep at the
+  wrong moment no longer signs you out. The app proves itself with a key of its own, which cannot be read out
+  of it. If you are signed in already, you stay so; this begins with your next sign-in.
 - What you attach stands in your words, where the caret is: a picture, a file, anything picked with @.
   The agent reads the words and the attachments in that same order, so it knows which picture "this
   one" is. A file still on its way holds its place while you type on. The sent message and the queue

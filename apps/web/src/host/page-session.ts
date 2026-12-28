@@ -1,7 +1,7 @@
 /**
  * The session's platform in a page: the browser's randomness and SHA-256, the tab's
  * `sessionStorage` (or the store a host gives: the Mac app's own storage, or the phone app's,
- * kept by its shell, `phone/kept.ts`),
+ * kept by its shell, `phone/kept.ts`), the app's own key,
  * `fetch`, the clock and one `setTimeout` for the next refresh's moment (a single due moment,
  * never a period).
  */
@@ -18,11 +18,13 @@ export function pageSessionDeps(
   config: AccountConfig,
   hooks: Pick<SessionDeps, 'refreshed' | 'signedOut'>,
   store: SessionDeps['store'] = sessionStorage,
+  key?: SessionDeps['key'],
 ): SessionDeps {
   return {
     config,
     fetch: (url, init) => fetch(url, init),
     store,
+    key,
     now: () => Date.now(),
     at,
     random: (bytes) => crypto.getRandomValues(new Uint8Array(bytes)),

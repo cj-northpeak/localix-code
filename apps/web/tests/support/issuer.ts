@@ -3,7 +3,8 @@
  * tab's store, and a clock whose one timer the test fires. Access tokens are JWTs whose payload
  * the page reads; their signature is never checked by the page.
  */
-import type { SessionDeps, TabStore } from '../../src/host/session.ts'
+import type { TabStore } from '../../src/host/session-grant.ts'
+import type { SessionDeps } from '../../src/host/session.ts'
 
 export const jwt = (claims: object): string =>
   `e30.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.sig`
@@ -20,8 +21,12 @@ export interface Issuer {
   issued: number
   /** What UserInfo answers; null, a 401. */
   profile: object | null
-  /** The bearer tokens UserInfo was asked with. */
+  /** The tokens UserInfo was asked with. */
   readonly userinfo: string[]
+  /** Each request's proof of the app's key, as `<path> <htm> <htu> <ath>`; empty without one. */
+  readonly proofs: string[]
+  /** Refuses a proof made this many ms away from the issuer's clock; null, none. */
+  clockMs: (() => number) | null
 }
 
 export function fakeIssuer(): Issuer {
@@ -40,6 +45,8 @@ export function fakeIssuer(): Issuer {
       picture: 'https://pictures.example/ana.png',
     },
     userinfo: [],
+    proofs: [],
+    clockMs: null,
   }
 }
 
@@ -63,6 +70,21 @@ function answerOf(issuer: Issuer): Response {
   return Response.json({ access_token: access, refresh_token: `r${n}`, expires_in: 600 })
 }
 
+/** The refusal of a request whose proof is missing or dated wrong, with the issuer's time. */
+async function unproven(issuer: Issuer, url: string, init?: RequestInit): Promise<Response | null> {
+  const headers = new Headers(init?.headers)
+  const proof = headers.get('dpop')
+  const claims = JSON.parse(
+    Buffer.from(proof?.split('.')[1] ?? 'bnVsbA', 'base64url').toString(),
+  ) as { htm: string; htu: string; iat: number; ath?: string } | null
+  const said = claims ? `${claims.htm} ${claims.htu} ${claims.ath ?? ''}` : ''
+  issuer.proofs.push(`${new URL(url).pathname} ${said}`.trim())
+  const now = issuer.clockMs?.()
+  if (now === undefined || (claims && Math.abs(claims.iat * 1000 - now) <= 60_000)) return null
+  const date = new Date(now).toUTCString()
+  return Response.json({ error: 'invalid_dpop_proof' }, { status: 400, headers: { date } })
+}
+
 /** The session's deps over `issuer`, with the clock at `clock.now` and its timer in `clock.due`. */
 export function issuerDeps(
   issuer: Issuer,
@@ -70,25 +92,25 @@ export function issuerDeps(
   clock: { now: number; due: { at: number; run: () => void } | null },
   heard: string[],
 ): SessionDeps {
-  const fetcher = (url: string, init?: RequestInit): Promise<Response> => {
-    if (!issuer.reachable) return Promise.reject(new TypeError('network'))
+  const fetcher = async (url: string, init?: RequestInit): Promise<Response> => {
+    if (!issuer.reachable) throw new TypeError('network')
+    const refused = url.endsWith('/oauth/revoke') ? null : await unproven(issuer, url, init)
+    if (refused) return refused
     const body = init?.body instanceof URLSearchParams ? init.body : new URLSearchParams()
     const form = Object.fromEntries(body)
     if (url.endsWith('/oauth/userinfo')) {
       const bearer = new Headers(init?.headers).get('authorization') ?? ''
-      issuer.userinfo.push(bearer.replace(/^Bearer /, ''))
-      return Promise.resolve(
-        issuer.profile === null
-          ? new Response('{}', { status: 401 })
-          : Response.json(issuer.profile),
-      )
+      issuer.userinfo.push(bearer.replace(/^(Bearer|DPoP) /, ''))
+      return issuer.profile === null
+        ? new Response('{}', { status: 401 })
+        : Response.json(issuer.profile)
     }
     if (url.endsWith('/oauth/revoke')) {
       issuer.revoked.push(form['token'] ?? '')
-      return Promise.resolve(Response.json({}))
+      return Response.json({})
     }
     issuer.asked.push(form)
-    return Promise.resolve(answerOf(issuer))
+    return answerOf(issuer)
   }
   return {
     config: {

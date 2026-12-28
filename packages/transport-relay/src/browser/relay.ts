@@ -1,8 +1,8 @@
 /**
  * The page's side of the relay's HTTP and sockets (localixd `docs/link.md`, "A browser"): the
  * log's pages and a ticket, and a socket's frames as they come (its admission is `admit.ts`'s).
- * What needs the account is asked in one of two ways (`Reach`): with a bearer the host holds
- * itself (the app), or through the account's asks of a host that holds none (a page whose
+ * What needs the account is asked in one of two ways (`Reach`): with a token the host holds
+ * itself (the app; `held.ts`), or through the account's asks of a host that holds none (a page whose
  * session service keeps the token, `session-asks.ts`). Answers are bounded before they are read.
  * A token is held only by the caller, never kept.
  */
@@ -12,6 +12,8 @@ import { readTicket, relayAddress } from '../protocol/admission.ts'
 import { utf8 } from '../protocol/bytes.ts'
 import { objectOf, parsed } from '../protocol/json.ts'
 import { timeoutSignal } from './deadline.ts'
+import type { TokenKey } from './held.ts'
+import { askHeld } from './held.ts'
 
 /** The most an answer of the relay may hold: 256 entries of 1 KiB, in base64url, and more. */
 const MAX_ANSWER_BYTES = 512 * 1024
@@ -44,10 +46,10 @@ export interface AccountAsks {
   readonly ticket: (purpose: Purpose) => Promise<Given>
 }
 
-/** Where the page reaches its relay, and how it asks what needs the account: with the bearer
- *  it holds, or through its account's asks. */
+/** Where the page reaches its relay, and how it asks what needs the account: with the token
+ *  it holds, by its key when it is bound to one, or through its account's asks. */
 export type Reach =
-  | { readonly relay: string; readonly token: string }
+  | { readonly relay: string; readonly token: string; readonly key?: TokenKey | undefined }
   | { readonly relay: string; readonly account: AccountAsks }
 
 /** An answer's text, refused past the bound; for every answer a page reads. */
@@ -89,19 +91,16 @@ export async function answered(answer: Response): Promise<string> {
   return text
 }
 
-/** The relay asked with the bearer the host holds. */
+/** The relay asked with the token the host holds. */
 async function asked(
-  reach: { readonly relay: string; readonly token: string },
+  reach: Exclude<Reach, { readonly account: AccountAsks }>,
   path: string,
   init: RequestInit = {},
 ): Promise<string> {
-  const headers = new Headers(init.headers)
-  headers.set('authorization', `Bearer ${reach.token}`)
   const signal = init.signal ?? timeoutSignal()
   return answered(
-    await fetch(`${relayAddress(reach.relay)}${path}`, {
+    await askHeld(reach, `${relayAddress(reach.relay)}${path}`, {
       ...init,
-      headers,
       ...(signal === undefined ? {} : { signal }),
     }),
   )

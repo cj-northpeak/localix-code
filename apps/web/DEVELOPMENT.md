@@ -171,10 +171,17 @@ The app's machines are the computers of the person's Localix Account, as a brows
 runs no machine of its own; agents on a phone are localixd's in Termux (its `docs/running.md`), a
 computer of the account like any other.
 
-- **Localix Account.** The Web's way in (`account-gate.ts`, PKCE as the page client
-  `localix-web`), with the phone's own two edges, as an app signs in (RFC 8252): the request
-  opens in the phone's browser, and the answer comes back to the app by its own scheme,
-  `ai.localix.code:/` (the deep-link plugin, `tauri.android.conf.json`). The refresh token and
+- **Localix Account.** The Web's way in (`account-gate.ts`, PKCE), with the phone's own two edges, as an app signs in (RFC 8252): the
+  request opens in the phone's browser as the app's client `code-app`, and the answer comes back to
+  the app by its own scheme, `ai.localix.code:/signin` (the deep-link plugin,
+  `tauri.android.conf.json`). The app on a Mac signs in the same way. Its tokens are bound to a
+  P-256 key of the app's own (RFC 9449), made at the first sign-in and kept in the web view's store
+  (`packages/transport-relay/src/browser/token-key.ts`), where no script can read it out: every
+  request that shows a token carries that key's proof of the request (`held.ts` there), and a token
+  copied without the key opens nothing. The refresh token of such a sign-in stays the same however
+  often it is used, so an answer lost on the way, or the app closed in the middle of one, signs
+  nobody out. An app signed in by a release before this one goes on as the page client
+  `localix-web` until that sign-in ends (`src/host/session-grant.ts`). The refresh token and
   a sign-in under way are kept by the shell in the app's private files (`files/kept.json`, 0600,
   the phone plugin's `kept_*`), never the page's storage, so a session outlives the app's process
   and Sign Out takes it out of the file. The file holds them sealed (`{"version":2,"sealed":…}`)
@@ -205,10 +212,11 @@ Which account a build signs in to is chosen when the page is built (`LOCALIX_ACC
 `src/host/account-place.ts`): `local` is the platform run on this computer
 (localix-platform `scripts/local up`, the phone reaching its `localhost:8787` by `adb reverse`),
 built with `--config src-tauri/tauri.local-account.conf.json`, which lets the page reach it. With
-none (a release) every host signs in to id.localix.ai. The platform's page client takes
-`ai.localix.code:/` as a return address and answers the app's own page: `https://tauri.localhost`
-on Android and `tauri://localhost` on macOS, where a web view has no `https` origin; the account
-service and the relay each serve that origin by name.
+none (a release) every host signs in to id.localix.ai. The platform's client `code-app` takes
+`ai.localix.code:/signin` as a return address, and names the app's own page as one that may ask for
+its tokens (`page_origins`): `https://tauri.localhost` on Android and `tauri://localhost` on macOS,
+where a web view has no `https` origin; the account service and the relay each serve that origin by
+name.
 
 ## The app's updates and Settings
 

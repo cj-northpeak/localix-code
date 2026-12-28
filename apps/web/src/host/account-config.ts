@@ -1,9 +1,9 @@
 /**
  * Where the account lives, in one place: the account service that signs the person in (the
- * issuer), the relay that reaches the account's machines, and the app's own client there
- * (`localix-web`, a page client: public, PKCE, answered cross-origin from its redirect URIs'
- * origins; localix-platform `docs/CONTRACT.md` sections 1 and 11), for the app, which holds its
- * own tokens: the relay is the access token's audience (`resource`), so a token it holds is the
+ * issuer), the relay that reaches the account's machines, and who signs in there: the installed app
+ * as a program (`code-app`: public, PKCE, a key of its own; localix-platform `docs/CONTRACT.md`
+ * sections 1 and 5), a page that holds its own tokens as the page client `localix-web`, both
+ * answered cross-origin (section 11): the relay is the access token's audience (`resource`), so a token it holds is the
  * relay's alone. The Web in a browser holds none: it asks Localix Code's session service, under
  * its own origin (`serviceBase`; the server's `docs/SESSION.md`).
  */
@@ -17,7 +17,8 @@ export interface AccountConfig {
   readonly issuer: string
   /** The relay's address: the tokens' `aud`, the prefix of its endpoints. */
   readonly relay: string
-  /** The Web's client id at the issuer. */
+  /** The page client's id at the issuer. It also names this device's keys in the account
+   *  (`Scope`), the app's too: a device stays the one its account knows however it signs in. */
   readonly clientId: string
   /** The ways the issuer offers to sign in, each one click (`provider`). */
   readonly ways: readonly Way[]
@@ -25,6 +26,9 @@ export interface AccountConfig {
    *  computers from another device (Open on Your Phone…'s address and QR code). */
   readonly page: string
 }
+
+/** The installed app's own client at every issuer: a program with a key of its own. */
+export const APP_CLIENT = 'code-app'
 
 /** The Web's client id, the same at every issuer. */
 const WEB_CLIENT = 'localix-web'

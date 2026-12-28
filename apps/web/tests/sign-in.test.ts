@@ -9,6 +9,7 @@ import { expect, test } from 'bun:test'
 import { LOCAL_STACK } from '../src/host/account-config.ts'
 import type { Entropy } from '../src/host/sign-in.ts'
 import {
+  asPage,
   pageAddress,
   carriesAnswer,
   FORGED,
@@ -23,8 +24,10 @@ const entropy: Entropy = {
   sha256: (data) => Promise.resolve(new Uint8Array(createHash('sha256').update(data).digest())),
 }
 
+const PAGE = asPage('localix-web', 'http://127.0.0.1:5312')
+
 test('a sign-in asks a code with PKCE S256 back at the page origin', async () => {
-  const { pending, address } = await startSignIn(LOCAL_STACK, 'http://127.0.0.1:5312', entropy)
+  const { pending, address } = await startSignIn(LOCAL_STACK, PAGE, entropy)
   const url = new URL(address)
   expect(url.origin + url.pathname).toBe('http://localhost:8787/oauth/authorize')
   const p = Object.fromEntries(url.searchParams)
@@ -48,7 +51,7 @@ test('a page served under a path is answered back at its own folder, as on the p
   )
   expect(pageAddress('http://127.0.0.1:5310/?machine=m1')).toBe('http://127.0.0.1:5310')
   const served = pageAddress('http://localhost:8787/code/?machine=m1')
-  const { address } = await startSignIn(LOCAL_STACK, served, entropy)
+  const { address } = await startSignIn(LOCAL_STACK, asPage('localix-web', served), entropy)
   expect(new URL(address).searchParams.get('redirect_uri')).toBe('http://localhost:8787/code/')
 })
 
@@ -67,10 +70,10 @@ test('the answer is a code only for the state sent', () => {
 })
 
 test('a way names the upstream; none leaves the choice to the issuer', async () => {
-  const plain = new URL((await startSignIn(LOCAL_STACK, 'http://127.0.0.1:5312', entropy)).address)
+  const plain = new URL((await startSignIn(LOCAL_STACK, PAGE, entropy)).address)
   expect(plain.searchParams.has('provider')).toBe(false)
   for (const way of LOCAL_STACK.ways) {
-    const { address } = await startSignIn(LOCAL_STACK, 'http://127.0.0.1:5312', entropy, { way })
+    const { address } = await startSignIn(LOCAL_STACK, PAGE, entropy, { way })
     expect(new URL(address).searchParams.get('provider')).toBe(way)
   }
   expect(LOCAL_STACK.ways).toEqual(['github', 'google'])

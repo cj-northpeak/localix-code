@@ -3,21 +3,23 @@
  * the page's own account (`page-account.ts`) with an app's two edges, as an app on the person's
  * device signs in (RFC 8252): the authorization request leaves for the person's own browser (the
  * opener), never a view inside the app, and the answer comes back to the app by its own
- * private-use scheme (`ai.localix.code:/`, the app's identifier reversed as RFC 8252 7.1
+ * private-use scheme (`ai.localix.code:/signin`, the app's identifier reversed as RFC 8252 7.1
  * asks), heard as the address the app was opened by. The refresh token is kept where the host
  * keeps the app's secrets (the phone shell's private files, `phone/kept.ts`; the Mac app's own
- * storage), so a session outlives the app's process.
+ * storage), so a session outlives the app's process, and it is of no use without the key the
+ * engine keeps for the app and shows to nobody.
  */
 import type { DevicePlatform } from '@localix-code/transport-relay'
+import { tokenKey } from '@localix-code/transport-relay'
 import type { AccountConfig } from './account-config.ts'
 import type { PageAccount } from './page-account.ts'
 import { pageAccount } from './page-account.ts'
 import { pageSessionDeps } from './page-session.ts'
-import type { TabStore } from './session.ts'
+import type { TabStore } from './session-grant.ts'
 import { carriesAnswer } from './sign-in.ts'
 import { RELAY_COMPUTERS, tokenWay } from './token-account.ts'
 
-/** The app's own scheme: where the issuer sends the person back, `ai.localix.code:/`. */
+/** The app's own scheme, by which the issuer sends the person back. */
 export const APP_SCHEME = 'ai.localix.code:'
 
 /**
@@ -60,7 +62,11 @@ export function appAccount(deps: AppAccountDeps): PageAccount {
     config: deps.config,
     // The app holds its own tokens: the session of `session.ts`, kept in the host's store.
     way: (hooks) =>
-      tokenWay(pageSessionDeps(deps.config, hooks, deps.store), APP_SCHEME, RELAY_COMPUTERS),
+      tokenWay(
+        pageSessionDeps(deps.config, hooks, deps.store, tokenKey),
+        APP_SCHEME,
+        RELAY_COMPUTERS,
+      ),
     go: (address) =>
       void deps.browse(address).catch((error: unknown) => {
         deps.warn(`opening the sign-in: ${String(error)}`)

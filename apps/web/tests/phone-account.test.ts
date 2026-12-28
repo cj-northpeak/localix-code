@@ -7,10 +7,10 @@ import { createHash } from 'node:crypto'
 
 import { expect, test } from 'bun:test'
 
-import { LOCAL_STACK } from '../src/host/account-config.ts'
+import { APP_CLIENT, LOCAL_STACK } from '../src/host/account-config.ts'
 import { APP_SCHEME, isReturn } from '../src/host/app-account.ts'
 import type { Entropy } from '../src/host/sign-in.ts'
-import { FORGED, readReturn, startSignIn } from '../src/host/sign-in.ts'
+import { asApp, FORGED, readReturn, startSignIn } from '../src/host/sign-in.ts'
 
 let next = 0
 const entropy: Entropy = {
@@ -19,26 +19,33 @@ const entropy: Entropy = {
 }
 
 test('the sign-in asks to come back to the app’s own scheme', async () => {
-  const { pending, address } = await startSignIn(LOCAL_STACK, APP_SCHEME, entropy)
-  expect(pending.redirect).toBe('ai.localix.code:/')
-  expect(new URL(address).searchParams.get('redirect_uri')).toBe('ai.localix.code:/')
+  const { pending, address } = await startSignIn(
+    LOCAL_STACK,
+    asApp(APP_CLIENT, APP_SCHEME),
+    entropy,
+  )
+  expect(pending.redirect).toBe('ai.localix.code:/signin')
+  const asked = new URL(address).searchParams
+  expect(asked.get('client_id')).toBe('code-app')
+  expect(asked.get('scope')).toBe('openid email profile offline_access')
+  expect(asked.get('redirect_uri')).toBe('ai.localix.code:/signin')
 })
 
 test('only the scheme’s address with a code or an error is an answer', () => {
-  expect(isReturn('ai.localix.code:/?code=abc&state=s')).toBe(true)
-  expect(isReturn('ai.localix.code:/?error=access_denied&state=s')).toBe(true)
+  expect(isReturn('ai.localix.code:/signin?code=abc&state=s')).toBe(true)
+  expect(isReturn('ai.localix.code:/signin?error=access_denied&state=s')).toBe(true)
   expect(isReturn('ai.localix.code:/')).toBe(false)
-  expect(isReturn('ai.localix.code:/?state=s')).toBe(false)
+  expect(isReturn('ai.localix.code:/signin?state=s')).toBe(false)
   expect(isReturn('https://example.com/?code=abc')).toBe(false)
   expect(isReturn('ai.localix.codex:/?code=abc')).toBe(false)
 })
 
 test('an answer is read with its state checked, as on the Web', async () => {
-  const { pending } = await startSignIn(LOCAL_STACK, APP_SCHEME, entropy)
-  expect(readReturn(`ai.localix.code:/?code=c1&state=${pending.state}`, pending)).toEqual({
+  const { pending } = await startSignIn(LOCAL_STACK, asApp(APP_CLIENT, APP_SCHEME), entropy)
+  expect(readReturn(`ai.localix.code:/signin?code=c1&state=${pending.state}`, pending)).toEqual({
     code: 'c1',
   })
-  expect(readReturn('ai.localix.code:/?code=c1&state=other', pending)).toEqual({
+  expect(readReturn('ai.localix.code:/signin?code=c1&state=other', pending)).toEqual({
     refused: FORGED,
   })
 })

@@ -6,7 +6,8 @@
  * the tab beside the session, so the side names the person at once on a reload. Nothing here is a
  * secret.
  */
-import { timeoutSignal } from '@localix-code/transport-relay'
+import type { Held } from '@localix-code/transport-relay'
+import { askHeld, timeoutSignal } from '@localix-code/transport-relay'
 
 import type { Fetch } from './account-config.ts'
 
@@ -64,18 +65,16 @@ export function keptOf(text: string | null): Profile | null {
   }
 }
 
-/** Asks `issuer`'s UserInfo with `access`; null when it refuses or cannot be reached. */
+/** Asks `issuer`'s UserInfo with the token `held`; null when it refuses or cannot be reached. */
 export async function askProfile(
   fetcher: Fetch,
   issuer: string,
-  access: string,
+  held: Held,
 ): Promise<Profile | null> {
   try {
     const signal = timeoutSignal()
-    const answer = await fetcher(`${issuer}/oauth/userinfo`, {
-      headers: { authorization: `Bearer ${access}` },
-      ...(signal === undefined ? {} : { signal }),
-    })
+    const init = signal === undefined ? {} : { signal }
+    const answer = await askHeld(held, `${issuer}/oauth/userinfo`, init, fetcher)
     return answer.ok ? readProfile(await answer.text()) : null
   } catch {
     return null

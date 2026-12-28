@@ -8,40 +8,37 @@
  * Where the tokens live, and why:
  * - The access token (the relay's, short-lived) is held in memory only: it is what every request
  *   and ticket carries, and nothing outlives the page with it.
- * - The refresh token is kept in the store the host gives (`SessionDeps.store`): the Mac app's own
- *   `localStorage`, which no site shares, and the phone app's private files (`phone/kept.ts`), so
- *   the session outlives the app's process. A page in a tab (the account preview) keeps it in
- *   `sessionStorage`: a reload stays signed in, a closed tab forgets it, and no two tabs share a
- *   token whose rotation (a spent one comes back revoked) they would race for.
+ * - The grant (`session-grant.ts`: the refresh token) is kept in the store the host gives
+ *   (`SessionDeps.store`): the Mac app's own `localStorage`, which no site shares, and the phone
+ *   app's private files (`phone/kept.ts`), so the session outlives the app's process. The key an
+ *   app's grant is bound to is the engine's (`SessionDeps.key`) and is never read. A page in a tab
+ *   (the account preview) keeps its grant in `sessionStorage`: a reload stays signed in, a closed
+ *   tab forgets it, and no two tabs share a token that is replaced at each use.
  * - The sign-in under way (`state` and the PKCE verifier) is in the same store from the
  *   redirect out until its own answer comes back, then forgotten; an answer that is not for it
  *   (another `state`) is refused and leaves it waiting.
  * What ends the session is the issuer saying the grant is gone (`invalid_grant`), and nothing
  * else: an issuer out of reach, busy (429, 503) or answering an error of its own leaves the token
  * as it is, and the refresh is tried again later, each wait longer than the last, or when the
- * page calls `refresh` (the network back, the page shown again). One refresh runs at a time: the
- * issuer rotates the refresh token, and a second request with the spent one would revoke the
- * whole grant.
+ * page calls `refresh` (the network back, the page shown again). One refresh runs at a time, for
+ * the grant that is not bound: its token is replaced at each use, and a second request with the
+ * spent one would revoke it.
  */
-import type { Scope } from '@localix-code/transport-relay'
+import type { Held, Scope, TokenKey } from '@localix-code/transport-relay'
 
-import type { AccountConfig, Fetch, Way } from './account-config.ts'
+import type { Way } from './account-config.ts'
+import { APP_CLIENT } from './account-config.ts'
 import { SignInError } from './account-port.ts'
 import type { Profile } from './profile.ts'
 import { askProfile, keptOf } from './profile.ts'
+import type { Asker, Grant, TabStore } from './session-grant.ts'
+import { askToken, endGrant, forgetGrant, keepGrant, keptGrant, keyFor } from './session-grant.ts'
 import type { Entropy, Pending } from './sign-in.ts'
-import { FORGED, readReturn, startSignIn } from './sign-in.ts'
+import { asApp, asPage, FORGED, readReturn, startSignIn } from './sign-in.ts'
 import type { TokenAnswer } from './tokens.ts'
-import { claimsOf, readTokenAnswer, refreshAt } from './tokens.ts'
+import { claimsOf, refreshAt } from './tokens.ts'
 
-/** Where a session is kept: `sessionStorage` in a tab, the Mac app's own storage; in the phone app,
- *  the app's private files kept by its shell, since the system ends its process when it likes
- *  (`phone/kept.ts`). */
-export type TabStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
-
-export interface SessionDeps extends Entropy {
-  readonly config: AccountConfig
-  readonly fetch: Fetch
+export interface SessionDeps extends Entropy, Asker {
   readonly store: TabStore
   readonly now: () => number
   /** Runs `run` once at `at` (ms on `now`'s clock); returns how to call it off. */
@@ -70,14 +67,8 @@ export class OutOfReach extends Error {
 /** The first wait before a refresh that did not go is tried again, and the longest. */
 const RETRY_FIRST_MS = 5000
 const RETRY_MOST_MS = 5 * 60_000
-const HTTP_TIMEOUT_MS = 10_000
 
-const timeoutSignal = (): AbortSignal | undefined =>
-  typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
-    ? AbortSignal.timeout(HTTP_TIMEOUT_MS)
-    : undefined
-
-/** Bumped whenever a tab signs out so an in-flight refresh can never resurrect REFRESH. */
+/** Bumped whenever a tab signs out so an in-flight refresh can never resurrect its grant. */
 const epochs = new WeakMap<TabStore, number>()
 const epochOf = (store: TabStore): number => epochs.get(store) ?? 0
 const bumpEpoch = (store: TabStore): void => {
@@ -85,7 +76,6 @@ const bumpEpoch = (store: TabStore): void => {
 }
 
 const PENDING = 'localix.web.signin'
-const REFRESH = 'localix.web.refresh'
 const PROFILE = 'localix.web.profile'
 
 function keptPending(store: TabStore): Pending | null {
@@ -100,14 +90,15 @@ function keptPending(store: TabStore): Pending | null {
 
 /**
  * Where to send the person to sign in, by `way` when given: what comes back is
- * `AccountSession.returned`'s.
+ * `AccountSession.returned`'s. `origin` is a page's own address, or the app's scheme.
  */
 export async function signIn(
   deps: SessionDeps,
   origin: string,
   how: { readonly way?: Way | undefined; readonly quiet?: boolean } = {},
 ): Promise<string> {
-  const { pending, address } = await startSignIn(deps.config, origin, deps, how)
+  const as = deps.key ? asApp(APP_CLIENT, origin) : asPage(deps.config.clientId, origin)
+  const { pending, address } = await startSignIn(deps.config, as, deps, how)
   deps.store.setItem(PENDING, JSON.stringify(pending))
   return address
 }
@@ -121,14 +112,14 @@ export const signInUnderWay = (deps: SessionDeps): boolean => keptPending(deps.s
 /** Forgets what this tab kept of a session it no longer holds (a sign-out before one resumed). */
 export function forgetSession(deps: SessionDeps): void {
   bumpEpoch(deps.store)
-  deps.store.removeItem(REFRESH)
+  forgetGrant(deps.store)
   deps.store.removeItem(PENDING)
   deps.store.removeItem(PROFILE)
 }
 
 /** Who this tab's session is for, as UserInfo said at its sign-in; null when nothing is kept. */
 export const keptProfile = (deps: SessionDeps): Profile | null =>
-  deps.store.getItem(REFRESH) === null ? null : keptOf(deps.store.getItem(PROFILE))
+  keptGrant(deps.store) === null ? null : keptOf(deps.store.getItem(PROFILE))
 
 export class AccountSession {
   private access = ''
@@ -143,6 +134,7 @@ export class AccountSession {
   private constructor(
     private readonly deps: SessionDeps,
     readonly scope: Scope,
+    private readonly key: TokenKey | undefined,
   ) {}
 
   /**
@@ -159,21 +151,22 @@ export class AccountSession {
     if ('refused' in back) throw new SignInError(back.refused)
     // `readReturn` gives a code only for the pending sign-in.
     const { redirect, verifier } = pending as Pending
-    const exchanged = await post(deps, {
+    const bound = deps.key !== undefined
+    const exchanged = await askToken(deps, bound, {
       grant_type: 'authorization_code',
       code: back.code,
       redirect_uri: redirect,
-      client_id: deps.config.clientId,
       code_verifier: verifier,
     })
     const refresh = exchanged && 'tokens' in exchanged ? exchanged.tokens.refresh : null
     if (refresh === null)
       throw new SignInError(exchanged && 'refused' in exchanged ? exchanged.refused : 'unreadable')
-    deps.store.setItem(REFRESH, refresh)
+    keepGrant(deps.store, { refresh, bound })
     // The exchanged token is the issuer's own: the one UserInfo takes. Not answered, the session
     // stands without a name.
     const access = exchanged && 'tokens' in exchanged ? exchanged.tokens.access : ''
-    const profile = await askProfile(deps.fetch, deps.config.issuer, access)
+    const held = { token: access, key: await keyFor(deps, bound) }
+    const profile = await askProfile(deps.fetch, deps.config.issuer, held)
     if (profile === null) deps.store.removeItem(PROFILE)
     else deps.store.setItem(PROFILE, JSON.stringify(profile))
     const session = await AccountSession.resumed(deps)
@@ -188,14 +181,15 @@ export class AccountSession {
     await namedAgain(deps)
     const answer = await relayToken(deps)
     if (gone(answer)) {
-      deps.store.removeItem(REFRESH)
+      forgetGrant(deps.store)
       return null
     }
     if (answer === null || 'refused' in answer) throw new OutOfReach()
     const claims = claimsOf(answer.tokens.access)
     if (claims === null) throw new OutOfReach()
     const { issuer, relay, clientId } = deps.config
-    const session = new AccountSession(deps, [issuer, claims.sub, relay, clientId])
+    const key = await keyFor(deps, keptGrant(deps.store)?.bound === true)
+    const session = new AccountSession(deps, [issuer, claims.sub, relay, clientId], key)
     session.took(answer.tokens.access, answer.tokens.expiresIn)
     return session
   }
@@ -203,6 +197,11 @@ export class AccountSession {
   /** The relay's access token as it is now. */
   token(): string {
     return this.access
+  }
+
+  /** That token as it is presented: by the key it is bound to, when it is. */
+  held(): Held & { readonly token: string } {
+    return { token: this.access, key: this.key }
   }
 
   /** Asks a new token now; the session ends only when the issuer says the grant is gone.
@@ -241,19 +240,9 @@ export class AccountSession {
 
   /** Signs out of this tab: the refresh token revoked at the issuer, both tokens forgotten. */
   async signOut(): Promise<void> {
-    const kept = this.deps.store.getItem(REFRESH)
+    const kept = keptGrant(this.deps.store)
     this.ended(false)
-    if (kept === null) return
-    const body = new URLSearchParams({ token: kept, client_id: this.deps.config.clientId })
-    const signal = timeoutSignal()
-    // A revocation that fails leaves a token no page holds any more; nothing more to do.
-    await this.deps
-      .fetch(`${this.deps.config.issuer}/oauth/revoke`, {
-        method: 'POST',
-        body,
-        ...(signal === undefined ? {} : { signal }),
-      })
-      .catch(() => undefined)
+    if (kept !== null) await endGrant(this.deps, kept)
   }
 
   private took(access: string, expiresIn: number): void {
@@ -278,7 +267,7 @@ export class AccountSession {
     bumpEpoch(this.deps.store)
     this.cancel()
     this.access = ''
-    this.deps.store.removeItem(REFRESH)
+    forgetGrant(this.deps.store)
     this.deps.store.removeItem(PROFILE)
     this.deps.signedOut(refused)
   }
@@ -292,22 +281,17 @@ const naming = new WeakMap<TabStore, Promise<void>>()
 async function namedAgain(deps: SessionDeps): Promise<void> {
   const existing = naming.get(deps.store)
   if (existing) return existing
-  const kept = deps.store.getItem(REFRESH)
-  if (kept === null || keptOf(deps.store.getItem(PROFILE)) !== null) return
+  if (keptGrant(deps.store) === null || keptOf(deps.store.getItem(PROFILE)) !== null) return
   const task = (async () => {
     const under = flights.get(deps.store)
     if (under) await under.catch(() => undefined)
     const epoch = epochOf(deps.store)
-    const current = deps.store.getItem(REFRESH)
+    const current = keptGrant(deps.store)
     if (current === null || keptOf(deps.store.getItem(PROFILE)) !== null) return
-    const answer = await post(deps, {
-      grant_type: 'refresh_token',
-      refresh_token: current,
-      client_id: deps.config.clientId,
-    }).catch((): TokenAnswer => null)
+    const answer = await refreshed(deps, current).catch((): TokenAnswer => null)
     if (answer === null || 'refused' in answer || epoch !== epochOf(deps.store)) return
-    if (answer.tokens.refresh !== null) deps.store.setItem(REFRESH, answer.tokens.refresh)
-    const profile = await askProfile(deps.fetch, deps.config.issuer, answer.tokens.access)
+    const held = { token: answer.tokens.access, key: await keyFor(deps, current.bound) }
+    const profile = await askProfile(deps.fetch, deps.config.issuer, held)
     if (profile !== null && epoch === epochOf(deps.store)) {
       deps.store.setItem(PROFILE, JSON.stringify(profile))
     }
@@ -329,27 +313,22 @@ function relayToken(deps: SessionDeps): Promise<TokenAnswer> {
 async function rotated(deps: SessionDeps): Promise<TokenAnswer> {
   const waitName = naming.get(deps.store)
   if (waitName) await waitName.catch(() => undefined)
-  const epoch = epochOf(deps.store)
-  const kept = deps.store.getItem(REFRESH)
+  const kept = keptGrant(deps.store)
   if (kept === null) return { refused: 'signed_out' }
-  const answer = await post(deps, {
-    grant_type: 'refresh_token',
-    refresh_token: kept,
-    client_id: deps.config.clientId,
-    resource: deps.config.relay,
-  })
-  // The issuer rotates the refresh token: the new one replaces the spent one unless signed out.
-  const next = answer && 'tokens' in answer ? answer.tokens.refresh : null
-  if (next !== null && epoch === epochOf(deps.store)) deps.store.setItem(REFRESH, next)
-  return answer
+  return refreshed(deps, kept, deps.config.relay)
 }
 
-async function post(deps: SessionDeps, form: Record<string, string>): Promise<TokenAnswer> {
-  const signal = timeoutSignal()
-  const answer = await deps.fetch(`${deps.config.issuer}/oauth/token`, {
-    method: 'POST',
-    body: new URLSearchParams(form),
-    ...(signal === undefined ? {} : { signal }),
+/** `grant` refreshed, for `resource` or the issuer itself, and what the issuer gives for the next
+ *  time kept: the same token for a bound one, another for one that is not, unless signed out. */
+async function refreshed(deps: SessionDeps, grant: Grant, resource?: string): Promise<TokenAnswer> {
+  const epoch = epochOf(deps.store)
+  const answer = await askToken(deps, grant.bound, {
+    grant_type: 'refresh_token',
+    refresh_token: grant.refresh,
+    ...(resource === undefined ? {} : { resource }),
   })
-  return readTokenAnswer(answer.status, await answer.text())
+  const next = answer && 'tokens' in answer ? answer.tokens.refresh : null
+  if (next !== null && epoch === epochOf(deps.store))
+    keepGrant(deps.store, { refresh: next, bound: grant.bound })
+  return answer
 }
