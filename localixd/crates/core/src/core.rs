@@ -264,9 +264,8 @@ impl Core {
                     Account::back(&mut self.world, waiting, answer);
                 }
             }
-            Input::ScreensComing(received, size) => {
-                self.screens.coming(&mut self.world, received, size);
-            }
+            Input::ScreensComing(received, size) => self.screens_coming(received, size),
+            Input::ScreensSetup(setup) => self.screens.setting_up(&mut self.world, *setup),
             Input::Screens(ask, answer) => self.screens_back(ask, answer),
             Input::AccountChanged(snapshot) => Account::changed(&mut self.world, &snapshot),
             Input::TrustChanged(state) => Account::trust_changed(&mut self.world, &state),

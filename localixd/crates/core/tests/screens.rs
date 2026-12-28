@@ -20,6 +20,9 @@ use localixd_contracts::time::Now;
 use localixd_core::{Boot, ClientEvent, ConnId, Core, Effect, Input, ScreensAnswer, ScreensAsk};
 use serde_json::{Value, json};
 
+#[path = "screens/setups.rs"]
+mod setups;
+
 const CHANGED: &str = "_ai.localix/screens/changed";
 
 struct Rig {
@@ -162,9 +165,15 @@ fn a_list_is_the_keepers_word() {
 fn a_device_that_may_not_open_a_shell_reaches_none_of_it() {
     let mut rig = Rig::new();
     let conn = rig.client(1, another(), Decision::Deny);
-    for what in ["list", "start", "stop", "install", "create", "open"] {
+    for what in [
+        "list", "start", "stop", "install", "create", "setup", "mend", "open",
+    ] {
         let method = format!("_ai.localix/screens/{what}");
-        let req = rig.call(conn, &method, json!({ "id": "phone", "os": "ios" }));
+        let req = rig.call(
+            conn,
+            &method,
+            json!({ "id": "phone", "os": "ios", "problem": "p" }),
+        );
         assert_eq!(
             rig.answers[&req].as_ref().unwrap_err().0,
             ACCESS_REFUSED,
@@ -320,33 +329,4 @@ fn a_name_that_is_no_plain_word_is_invalid_params() {
     let req = rig.screens(conn, "stop", "--force");
     assert_eq!(rig.answers[&req].as_ref().unwrap_err().0, -32602);
     assert_eq!(rig.asked, []);
-}
-
-/// "localixd fetches twin by itself when a person first asks": one download however many ask, its
-/// bytes told to all who may use the devices, and the devices once it is there.
-#[test]
-fn the_program_is_downloaded_once_and_its_bytes_are_told() {
-    let mut rig = Rig::new();
-    let (one, two) = (rig.here(), rig.client(2, another(), Decision::Allow));
-    rig.call(one, "_ai.localix/screens/list", json!({}));
-    let missing = json!({ "devices": [], "twin": "missing", "size": 900 });
-    rig.keeper(ScreensAnswer::Listed(Box::new(
-        serde_json::from_value(missing).unwrap(),
-    )));
-    let asked = [one, two].map(|conn| rig.call(conn, "_ai.localix/screens/install", json!({})));
-    assert_eq!(rig.asked.len(), 1);
-    rig.told.clear();
-    rig.feed(Input::ScreensComing(300, Some(900)));
-    let coming = json!({ "devices": [], "twin": "coming", "received": 300, "size": 900 });
-    assert_eq!(rig.told, [(one, coming.clone()), (two, coming)]);
-    assert_eq!(rig.keeper(devices("stopped")), ScreensAsk::Install);
-    for req in asked {
-        assert_eq!(rig.answers[&req], Ok(json!({})));
-    }
-    assert_eq!(rig.told.last().unwrap().1, listed("stopped"));
-
-    // Bytes told late, after the download ended, are nobody's news.
-    rig.told.clear();
-    rig.feed(Input::ScreensComing(900, Some(900)));
-    assert_eq!(rig.told, []);
 }

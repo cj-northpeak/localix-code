@@ -6,13 +6,15 @@
 //! waits for the first (an emulator boots for a minute); and which systems a device is being made
 //! of, for the same. A device just made is started as any other. The devices are told
 //! (`screens/changed`) as a start begins and as a start, a stop or a delete ends, whoever asked and whatever
-//! came of it, to the clients whose device may use them. Nothing asks the program on a period
+//! came of it, to the clients whose device may use them. What a system needs before a device of it
+//! can be made is brought once however many ask, its steps told the same way ([`setting`]). Nothing asks the program on a period
 //! (E5): a device started by hand is seen at the next list.
 //!
 //! [`Effect::Screens`]: crate::Effect::Screens
 //! [`Input::Screens`]: crate::Input::Screens
 
 mod call;
+mod setting;
 
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
@@ -25,6 +27,9 @@ use localixd_contracts::ext::screens::{
     ScreenId, ScreenOs, ScreenParams, ScreenState, Screens as Listed, ScreensCreateParams,
     ScreensCreateResult, ScreensOpenResult, TwinState,
 };
+use localixd_contracts::ext::setups::{
+    ScreenFix, ScreenProblem, ScreenSetup, ScreensMendParams, ScreensSetupParams,
+};
 use localixd_contracts::wire::{Count, Open};
 use serde_json::json;
 
@@ -35,6 +40,7 @@ use crate::world::Dest;
 use crate::{ConnId, Effect, HarnessConn, Peer, World};
 
 pub use call::Call;
+use setting::Settings;
 
 /// What waits for the keeper's answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -43,12 +49,14 @@ pub enum Waiting {
     List(Caller),
     /// The start of a device; who asked is in [`Screens`].
     Start(ScreenId),
-    /// A stop or a device deleted, for whom.
+    /// A stop, a device deleted or a problem mended, for whom.
     Ended(Caller),
     /// The program's download; who asked is in [`Screens`].
     Install,
     /// A new device of a system; who asked is in [`Screens`].
     Create(ScreenOs),
+    /// What a system needs; who asked is in [`Screens`].
+    Setup(ScreenOs),
     /// An address of a screen, for whom.
     Open(Caller),
 }
@@ -62,6 +70,8 @@ pub struct Screens {
     starting: BTreeMap<ScreenId, Vec<Caller>>,
     /// The systems a device is being made of, each with who waits for it.
     making: BTreeMap<ScreenOs, Vec<Caller>>,
+    /// The systems being set up, each with who waits for it.
+    settings: Settings,
     /// Who waits for the program itself; none asked, none.
     installing: Vec<Caller>,
     /// How much of it came, and its size, while it is on its way.
@@ -84,6 +94,7 @@ impl Screens {
     pub(crate) fn back(&mut self, world: &mut World, waiting: Waiting, answer: ScreensAnswer) {
         let answered = match answer {
             ScreensAnswer::Listed(devices) => {
+                self.settings.looked(&devices);
                 self.known = Some(*devices);
                 Ok(Got::Devices)
             }
@@ -125,24 +136,14 @@ impl Screens {
                     done(world, from, answered.clone());
                 }
             }
-            Waiting::Create(os) => {
-                let asked = self.making.remove(&os).unwrap_or_default();
-                let made = match answered {
-                    Ok(Got::Made(id)) => {
-                        // Told `starting` first: the answer's device is on its way already.
-                        self.start(world, id.clone(), None);
-                        Ok(ScreensCreateResult { id, meta: None })
-                    }
-                    Ok(Got::Devices | Got::Address(_)) => Err(Error::internal_error()),
-                    Err(error) => Err(error),
-                };
+            Waiting::Setup(os) => {
+                let asked = self.settings.ended(os, answered.is_ok());
+                self.tell(world);
                 for from in asked {
-                    match &made {
-                        Ok(made) => world.answer_with(from.conn, from.req, made),
-                        Err(error) => world.answer(from.conn, from.req, Err(error.clone())),
-                    }
+                    done(world, from, answered.clone());
                 }
             }
+            Waiting::Create(os) => self.made(world, os, answered),
             Waiting::Ended(from) => {
                 self.tell(world);
                 done(world, from, answered);
@@ -160,13 +161,33 @@ impl Screens {
         }
     }
 
-    /// Starts `id` for whoever waits: once however many ask, told as it begins.
-    fn start(&mut self, world: &mut World, id: ScreenId, from: Option<Caller>) {
+    /// A device of `os` was made, or not: who waits is told its name, its start under way.
+    fn made(&mut self, world: &mut World, os: ScreenOs, answered: Result<Got, Error>) {
+        let asked = self.making.remove(&os).unwrap_or_default();
+        let made = match answered {
+            Ok(Got::Made(id)) => {
+                // Told `starting` first: the answer's device is on its way already.
+                self.start(world, id.clone(), None, ScreensAsk::Start(id.clone()));
+                Ok(ScreensCreateResult { id, meta: None })
+            }
+            Ok(Got::Devices | Got::Address(_)) => Err(Error::internal_error()),
+            Err(error) => Err(error),
+        };
+        for from in asked {
+            match &made {
+                Ok(made) => world.answer_with(from.conn, from.req, made),
+                Err(error) => world.answer(from.conn, from.req, Err(error.clone())),
+            }
+        }
+    }
+
+    /// Starts `id` for whoever waits, by `how`: once however many ask, told as it begins.
+    fn start(&mut self, world: &mut World, id: ScreenId, from: Option<Caller>, how: ScreensAsk) {
         match self.starting.entry(id.clone()) {
             Entry::Occupied(mut under_way) => under_way.get_mut().extend(from),
             Entry::Vacant(none) => {
                 none.insert(from.into_iter().collect());
-                ask(world, Waiting::Start(id.clone()), ScreensAsk::Start(id));
+                ask(world, Waiting::Start(id), how);
                 self.tell(world);
             }
         }
@@ -180,6 +201,33 @@ impl Screens {
         }
     }
 
+    /// The steps of a system being set up, told to whoever may use the devices.
+    pub(crate) fn setting_up(&mut self, world: &mut World, setup: ScreenSetup) {
+        if self.settings.said(setup) {
+            self.tell(world);
+        }
+    }
+
+    /// The problem the program named so at its last look: nothing else is handed to it.
+    fn problem(&self, id: &str) -> Option<&ScreenProblem> {
+        let known = self.known.iter().flat_map(|devices| &devices.problems);
+        known.flatten().find(|problem| problem.id == id)
+    }
+
+    /// Mends `problem`: a device that restarts for it starts, as every client sees.
+    fn mend(&mut self, world: &mut World, problem: String, from: Caller) {
+        let Some(named) = self.problem(&problem) else {
+            let gone = Error::new(-32600, "Invalid request: there is no such problem");
+            let gone = gone.data(json!({ "reason": "there is no such problem" }));
+            return world.answer(from.conn, from.req, Err(gone));
+        };
+        let restarts = named.fix == Some(Open::Known(ScreenFix::Restart));
+        match named.device.clone().filter(|_| restarts) {
+            Some(id) => self.start(world, id, Some(from), ScreensAsk::Mend(problem)),
+            None => ask(world, Waiting::Ended(from), ScreensAsk::Mend(problem)),
+        }
+    }
+
     /// The devices as last heard, those being started and the program on its way said so.
     fn now(&self) -> Option<Listed> {
         let mut devices = self.known.clone()?;
@@ -188,6 +236,14 @@ impl Screens {
                 device.state = Open::Known(ScreenState::Starting);
             }
         }
+        // One that starts is past what was wrong with it, or says so as it ends.
+        if let Some(problems) = &mut devices.problems {
+            let starts = |of: &ScreenProblem| {
+                (of.device.as_ref()).is_some_and(|id| self.starting.contains_key(id))
+            };
+            problems.retain(|problem| !starts(problem));
+        }
+        self.settings.over(&mut devices);
         if !self.installing.is_empty() {
             let (received, size) = self.came;
             devices.twin = Open::Known(TwinState::Coming);
@@ -224,7 +280,9 @@ impl Machine for Screens {
     fn call(&mut self, world: &mut World, from: Caller, call: Call) {
         match call {
             Call::List(_) => ask(world, Waiting::List(from), ScreensAsk::List),
-            Call::Start(ScreenParams { id, .. }) => self.start(world, id, Some(from)),
+            Call::Start(ScreenParams { id, .. }) => {
+                self.start(world, id.clone(), Some(from), ScreensAsk::Start(id));
+            }
             // Two of one system at once would be given one name, and a press made twice is one.
             Call::Create(ScreensCreateParams { os, .. }) => {
                 let waits = self.making.entry(os).or_default();
@@ -247,6 +305,21 @@ impl Machine for Screens {
                     self.tell(world);
                 }
             }
+            Call::Setup(ScreensSetupParams {
+                os,
+                accept_licenses: accepted,
+                ..
+            }) => {
+                if self.settings.ask(os, from) {
+                    ask(
+                        world,
+                        Waiting::Setup(os),
+                        ScreensAsk::Setup { os, accepted },
+                    );
+                    self.tell(world);
+                }
+            }
+            Call::Mend(ScreensMendParams { problem, .. }) => self.mend(world, problem, from),
             // The address is this machine's loopback: another device has the `screen` channel.
             Call::Open(_) if !world.at_this_machine(from.conn) => {
                 let refused = refusal(RefusalReason::NotHere, Some(Capability::TerminalsShell));

@@ -3,6 +3,7 @@
 
 use localixd_contracts::ext::Bare;
 use localixd_contracts::ext::screens::{ScreenParams, ScreensCreateParams};
+use localixd_contracts::ext::setups::{ScreensMendParams, ScreensSetupParams};
 use serde_json::Value;
 
 use crate::access::touches::{Touched, Touches};
@@ -23,6 +24,10 @@ pub enum Call {
     Install(Bare),
     /// `_ai.localix/screens/create`.
     Create(ScreensCreateParams),
+    /// `_ai.localix/screens/setup`.
+    Setup(ScreensSetupParams),
+    /// `_ai.localix/screens/mend`.
+    Mend(ScreensMendParams),
     /// `_ai.localix/screens/open`.
     Open(ScreenParams),
 }
@@ -36,6 +41,8 @@ impl Family for Call {
             "_ai.localix/screens/remove" => params(asked).map(Self::Remove),
             "_ai.localix/screens/install" => params(given(asked)).map(Self::Install),
             "_ai.localix/screens/create" => params(asked).map(Self::Create),
+            "_ai.localix/screens/setup" => params(asked).map(Self::Setup),
+            "_ai.localix/screens/mend" => params(asked).map(Self::Mend),
             "_ai.localix/screens/open" => params(asked).map(Self::Open),
             _ => return Parsed::Other(asked),
         })
@@ -49,6 +56,8 @@ impl Family for Call {
             Self::Remove(_) => "_ai.localix/screens/remove",
             Self::Install(_) => "_ai.localix/screens/install",
             Self::Create(_) => "_ai.localix/screens/create",
+            Self::Setup(_) => "_ai.localix/screens/setup",
+            Self::Mend(_) => "_ai.localix/screens/mend",
             Self::Open(_) => "_ai.localix/screens/open",
         }
     }
@@ -63,6 +72,8 @@ impl Touches for Call {
             | Self::Remove(_)
             | Self::Install(_)
             | Self::Create(_)
+            | Self::Setup(_)
+            | Self::Mend(_)
             | Self::Open(_) => Touched::NOTHING,
         }
     }

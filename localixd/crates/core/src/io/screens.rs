@@ -19,6 +19,17 @@ pub enum ScreensAsk {
     Install,
     /// Makes one of a system, under a name of the keeper's; answered `Created`.
     Create(ScreenOs),
+    /// Brings what a system's devices need, its steps told by
+    /// [`Input::ScreensSetup`](crate::Input::ScreensSetup); answered with the devices once it is
+    /// all here.
+    Setup {
+        /// The system.
+        os: ScreenOs,
+        /// Whether the person accepted its terms.
+        accepted: bool,
+    },
+    /// Mends the problem of this name; answered with the devices once it is mended.
+    Mend(String),
     /// The live screen of one, at an address of this machine's loopback.
     Open(ScreenId),
 }

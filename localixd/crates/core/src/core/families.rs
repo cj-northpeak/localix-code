@@ -84,6 +84,11 @@ impl Core {
         }
     }
 
+    /// The bytes of the devices' program as they come.
+    pub(super) fn screens_coming(&mut self, received: u64, size: Option<u64>) {
+        self.screens.coming(&mut self.world, received, size);
+    }
+
     /// The devices' keeper's answer, which only a call of theirs waits for.
     pub(super) fn screens_back(&mut self, ask: AskId, answer: crate::io::ScreensAnswer) {
         if let Some(asked) = self.world.asks.remove(&ask)

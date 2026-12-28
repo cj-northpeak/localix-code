@@ -53,6 +53,9 @@ pub enum Input {
     /// How far the devices' program is downloaded (an [`Effect::Screens`](crate::Effect::Screens)
     /// asked for it): its bytes so far, and their size once it is known.
     ScreensComing(u64, Option<u64>),
+    /// The steps of a system being set up for devices, whole at each change of one (an
+    /// [`Effect::Screens`](crate::Effect::Screens) asked for it).
+    ScreensSetup(Box<localixd_contracts::ext::setups::ScreenSetup>),
     /// Where the Localix Account sign-in stands now, whole: the keeper's report of a change,
     /// and its first at start. Told to every client as `_ai.localix/auth/changed`.
     AccountChanged(Box<localixd_contracts::ext::account::AuthSnapshot>),

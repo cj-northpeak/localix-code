@@ -57,6 +57,7 @@ use crate::ext::sessions::{
     SessionHistoryParams, SessionHistoryResult, SessionRenameParams, SessionStepParams,
     SessionStepResult, SessionsSinceParams, SessionsSinceResult,
 };
+use crate::ext::setups::{ScreensMendParams, ScreensSetupParams};
 use crate::ext::terminal_input::TerminalsInputParams;
 use crate::ext::terminal_read::{
     TerminalsSnapshotResult, TerminalsTextParams, TerminalsTextResult, TerminalsWaitParams,
@@ -454,6 +455,10 @@ methods! {
     ScreensInstall = "_ai.localix/screens/install": Bare => Bare;
     /// Makes a device of a system, named here, and starts it.
     ScreensCreate = "_ai.localix/screens/create": ScreensCreateParams => ScreensCreateResult;
+    /// Brings what a system's devices need, its steps told as they go; answers once it is all here.
+    ScreensSetup = "_ai.localix/screens/setup": ScreensSetupParams => Bare;
+    /// Mends one of the devices' problems; answers once it is mended.
+    ScreensMend = "_ai.localix/screens/mend": ScreensMendParams => Bare;
     /// The live screen of one for a client on this machine: an address for one connection.
     ScreensOpen = "_ai.localix/screens/open": ScreenParams => ScreensOpenResult;
 }

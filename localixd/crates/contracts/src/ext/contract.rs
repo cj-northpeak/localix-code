@@ -18,6 +18,7 @@ use crate::ext::projects::Project;
 use crate::ext::queue::{Queue, QueueError, QueueHeld, QueuedPrompt, QueuedState};
 use crate::ext::screens::ScreenDevice;
 use crate::ext::sessions::SessionEntry;
+use crate::ext::setups::{ScreenProblem, ScreenSetup, SetupAct, SetupLicense, SetupStep};
 use crate::ext::sign_in::HarnessAuthMethod;
 use crate::ext::terminal_events::{TerminalForeground, TerminalStatus};
 use crate::ext::terminal_frame::{
@@ -123,6 +124,11 @@ pub fn visit(visit: &mut impl Visit) {
     visit.shape::<AuthEnded>("AuthEnded");
     visit.shape::<AccountMachine>("AccountMachine");
     visit.shape::<ScreenDevice>("ScreenDevice");
+    visit.shape::<SetupAct>("SetupAct");
+    visit.shape::<SetupStep>("SetupStep");
+    visit.shape::<SetupLicense>("SetupLicense");
+    visit.shape::<ScreenSetup>("ScreenSetup");
+    visit.shape::<ScreenProblem>("ScreenProblem");
     visit.shape::<TrustDevice>("TrustDevice");
     visit.shape::<TrustEnrollKey>("TrustEnrollKey");
     visit.shape::<TrustJoining>("TrustJoining");

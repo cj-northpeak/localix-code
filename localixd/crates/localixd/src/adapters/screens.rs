@@ -6,9 +6,11 @@
 //! (`crate::link`), both the bytes of the same `twin view`, unread.
 
 use localixd_contracts::access::{Capability, DeviceGrant};
+use localixd_contracts::ext::screens::ScreenOs;
 use localixd_contracts::frame::AskId;
 use localixd_contracts::ids::DeviceId;
 use localixd_core::{Input, Level, Log, ScreensAnswer, ScreensAsk};
+use tokio::sync::mpsc;
 use tokio::task::{AbortHandle, JoinSet};
 
 use super::Mailbox;
@@ -62,6 +64,8 @@ impl ScreensLink {
                 ScreensAsk::Remove(id) => twin.remove(&id).await,
                 ScreensAsk::Install => install(&mailbox, &twin).await,
                 ScreensAsk::Create(os) => twin.create(os).await,
+                ScreensAsk::Setup { os, accepted } => set_up(&mailbox, &twin, os, accepted).await,
+                ScreensAsk::Mend(problem) => twin.mend(&problem).await,
                 ScreensAsk::Open(id) => match Door::open().await {
                     Ok(door) => {
                         answer(&mailbox, ask, ScreensAnswer::Opened(door.url())).await;
@@ -116,6 +120,19 @@ async fn install(mailbox: &Mailbox, twin: &Twin) -> ScreensAnswer {
         let input = Input::ScreensComing(received, size);
         drop(mailbox.send(Mail::Input(input)).await);
     }
+}
+
+/// What a system needs brought, its steps told as they go.
+async fn set_up(mailbox: &Mailbox, twin: &Twin, os: ScreenOs, accepted: bool) -> ScreensAnswer {
+    let (tell, mut steps) = mpsc::channel(1);
+    let telling = async {
+        while let Some(setup) = steps.recv().await {
+            let input = Input::ScreensSetup(Box::new(setup));
+            drop(mailbox.send(Mail::Input(input)).await);
+        }
+    };
+    let (done, ()) = tokio::join!(twin.set_up(os, accepted, tell), telling);
+    done
 }
 
 async fn answer(mailbox: &Mailbox, ask: AskId, answer: ScreensAnswer) {

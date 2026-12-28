@@ -763,6 +763,14 @@ export interface AgentRequests {
    */
   "_ai.localix/screens/create": { params: T.ScreensCreateParams; result: T.ScreensCreateResult };
   /**
+   * Brings what the devices of one system need on this machine (an image, an emulator, the maker's tools), as the person approved, and answers once it is all here. Its steps and their bytes are told by `screens/changed`. Asked again meanwhile, it waits for the same.
+   */
+  "_ai.localix/screens/setup": { params: T.ScreensSetupParams; result: T.ScreensSetupResult };
+  /**
+   * Mends one of `problems` whose `fix` is `restart`: its device is stopped and started again. Answers once it is mended.
+   */
+  "_ai.localix/screens/mend": { params: T.ScreensMendParams; result: T.ScreensMendResult };
+  /**
    * The live screen of a running device for a client on this machine: an address of the loopback, good for one connection. A client elsewhere opens a `screen` channel instead (docs/channels.md) and is refused `not-here`.
    */
   "_ai.localix/screens/open": { params: T.ScreensOpenParams; result: T.ScreensOpenResult };

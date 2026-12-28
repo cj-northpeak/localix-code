@@ -356,6 +356,7 @@ impl Executor for Adapters {
             | Input::Account(..)
             | Input::Screens(..)
             | Input::ScreensComing(..)
+            | Input::ScreensSetup(_)
             | Input::AccountChanged(_)
             | Input::TrustChanged(_)
             | Input::TrustRequest(_)

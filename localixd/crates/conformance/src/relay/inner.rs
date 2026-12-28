@@ -6,7 +6,9 @@
 use super::Options;
 use crate::Failure;
 use relay_application::{Gate, GateConfig, GatePorts, Pages, TrustLog, TrustStore};
-use relay_crypto::{AccessTokenReader, Ed25519Sha256, MonotonicTicks, OsEntropy, SystemClock};
+use relay_crypto::{
+    AccessTokenReader, Ed25519Sha256, Es256Proofs, MonotonicTicks, OsEntropy, SystemClock,
+};
 use relay_domain::{Address, ClientId, EnrollRules, Limits, Policy, Rate, Span, Timing};
 use relay_http::{Peer, Relay, RelayPorts, Settings};
 use relay_memory::MemoryTrust;
@@ -77,6 +79,7 @@ fn relay(options: &Options, address: &str, store: Arc<MemoryTrust>) -> Result<Ar
         entropy: Arc::new(OsEntropy),
         crypto: Arc::new(Ed25519Sha256),
         reader: Arc::new(AccessTokenReader),
+        proofs: Arc::new(Es256Proofs),
         issuer: Arc::new(Published(crate::issuer::issuer_keys())),
     };
     let gate = Gate::new(

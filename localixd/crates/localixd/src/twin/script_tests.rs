@@ -32,12 +32,37 @@ case "$1 $2" in
 esac
 "#;
 
+/// Plays one that sets systems up as well: Linux is here, Android comes in two steps once its terms
+/// are accepted, an iPhone is not known of, and `phone` is run by an older program.
+const SETS_UP: &str = r#"#!/bin/sh
+here=$(dirname "$0")
+step() { echo "{\"setup\":{\"os\":\"android\",\"ready\":$1,\"download\":$2,\"licenses\":[{\"name\":\"Terms\",\"url\":\"https://t.example\"}],\"steps\":[{\"id\":\"system\",\"name\":\"Android\",\"state\":\"$3\",\"received\":$4,\"size\":900,\"said\":null}]}}"; }
+case "$1 $2 $3" in
+  "version "*) echo '{"version":"999.0.0"}' ;;
+  "list "*) echo '[]' ;;
+  "setup linux --check") echo '{"setup":{"os":"linux","ready":true,"download":0,"licenses":[],"steps":[]}}' ;;
+  "setup android --check") step false 900 waiting null ;;
+  "setup android --json") echo "$@" >> "$here/asked"
+    if [ "$4" != --accept-licenses ]; then echo '{"error":{"code":"consent","message":"its terms are not accepted"}}'; exit 3; fi
+    step false 900 running null; step false 600 running 300; step false 0 running 900; step true 0 done 900 ;;
+  "setup "*) echo '{"error":{"code":"usage","message":"no such system"}}'; exit 2 ;;
+  "doctor --json "*) echo '{"problems":[{"id":"older:phone","twin":"phone","os":"ios","said":"phone is run by an older twin","fix":"restart"},{"id":"odd","twin":null,"os":null,"said":"odd","fix":null}]}' ;;
+  "doctor --fix older:phone") echo "$@" >> "$here/asked"; echo '{}' ;;
+esac
+"#;
+
 /// The program in `home`, with `rows` for its list.
 fn plays(home: &Path, rows: &Value) -> Twin {
-    let file = home.join("twin");
-    std::fs::write(&file, PLAYS).unwrap();
-    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let twin = script(home, PLAYS);
     std::fs::write(home.join("list.json"), rows.to_string()).unwrap();
+    twin
+}
+
+/// `text` as the program in `home`.
+fn script(home: &Path, text: &str) -> Twin {
+    let file = home.join("twin");
+    std::fs::write(&file, text).unwrap();
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o700)).unwrap();
     let path = format!("{}:/usr/bin:/bin", home.display());
     Twin::new(
         BTreeMap::from([("PATH".to_owned(), path)]),
@@ -134,6 +159,61 @@ async fn a_device_is_made_under_a_free_name() {
     );
     let why = json!({ "why": "no Android SDK: install Android Studio" });
     assert_eq!(said(twin.create(ScreenOs::Android).await), why);
+}
+
+/// "what each system needs and what is wrong are looked at with every list, and one the program
+/// does not know is left out"
+#[tokio::test]
+async fn the_devices_come_with_what_their_systems_need_and_what_is_wrong() {
+    let home = tempfile::TempDir::new().unwrap();
+    let twin = script(home.path(), SETS_UP);
+    let listed = said(twin.list().await);
+    let licenses = json!([{ "name": "Terms", "url": "https://t.example" }]);
+    assert_eq!(
+        listed["setups"],
+        json!([
+            { "os": "android", "ready": false, "running": false, "download": 900,
+              "licenses": licenses,
+              "steps": [{ "id": "system", "name": "Android", "state": "waiting", "size": 900 }] },
+            { "os": "linux", "ready": true, "running": false, "download": 0, "licenses": [],
+              "steps": [] },
+        ])
+    );
+    assert_eq!(
+        listed["problems"],
+        json!([
+            { "id": "older:phone", "device": "phone", "os": "ios",
+              "said": "phone is run by an older twin", "fix": "restart" },
+            { "id": "odd", "said": "odd" },
+        ])
+    );
+    assert!(said(twin.mend("older:phone").await)["devices"].is_array());
+    let asked = std::fs::read_to_string(home.path().join("asked")).unwrap();
+    assert_eq!(asked, "doctor --fix older:phone --json\n");
+}
+
+/// "its steps are told as they go, its bytes no more than four times a second"; one refused says
+/// the program's own words.
+#[tokio::test]
+async fn a_system_is_set_up_and_its_steps_told() {
+    let home = tempfile::TempDir::new().unwrap();
+    let twin = script(home.path(), SETS_UP);
+    let (tell, mut steps) = tokio::sync::mpsc::channel(8);
+    let no = twin.set_up(ScreenOs::Android, false, tell).await;
+    assert_eq!(said(no), json!({ "why": "its terms are not accepted" }));
+    assert_eq!(steps.recv().await, None);
+
+    let (tell, mut steps) = tokio::sync::mpsc::channel(8);
+    let done = twin.set_up(ScreenOs::Android, true, tell).await;
+    assert_eq!(said(done)["twin"], "here");
+    let mut told = Vec::new();
+    while let Some(setup) = steps.recv().await {
+        told.push(serde_json::to_value(setup).unwrap());
+    }
+    let step = |setup: &Value| setup["steps"][0]["state"].clone();
+    assert_eq!(step(&told[0]), "running");
+    assert_eq!(step(told.last().unwrap()), "done");
+    assert!(told.len() < 4, "bytes alone wait their turn: {told:?}");
 }
 
 /// The client's end of a view: a WebSocket spoken by hand.

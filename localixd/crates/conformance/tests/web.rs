@@ -85,7 +85,7 @@ fn only_the_origins_the_relay_serves_are_answered() {
     let page = Page::new(&relay, ACCOUNT, 300, 2);
     let (code, said) = status(&page, "OPTIONS", "/v1/ticket", ORIGIN);
     assert_eq!(code, 204);
-    assert!(said.contains("access-control-allow-headers: authorization, content-type\r\n"));
+    assert!(said.contains("access-control-allow-headers: authorization, content-type, dpop\r\n"));
     assert!(!said.contains("access-control-allow-origin: *"));
     assert_eq!(
         status(&page, "GET", "/v1/machines", "https://evil.test").0,

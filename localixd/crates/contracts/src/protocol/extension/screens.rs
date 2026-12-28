@@ -30,6 +30,14 @@ pub(super) const SCREENS: &[(&str, Support)] = &[
         done("`twin create` under a name made here, one at a time for a system; then `start`"),
     ),
     (
+        "_ai.localix/screens/setup",
+        done("`twin setup`, one at a time for a system; `screens/changed` as its steps go"),
+    ),
+    (
+        "_ai.localix/screens/mend",
+        done("`twin doctor --fix`; `screens/changed` after"),
+    ),
+    (
         "_ai.localix/screens/open",
         done("local only; `twin view` behind a loopback port taken once within 10 s"),
     ),

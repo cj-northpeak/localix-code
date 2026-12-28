@@ -306,6 +306,8 @@ const OWN: &[(&str, MethodAccess)] = &[
     ("_ai.localix/screens/remove", SCREENS),
     ("_ai.localix/screens/install", SCREENS),
     ("_ai.localix/screens/create", SCREENS),
+    ("_ai.localix/screens/setup", SCREENS),
+    ("_ai.localix/screens/mend", SCREENS),
     // An address of this machine's loopback: the core refuses a device that came another way.
     ("_ai.localix/screens/open", SCREENS),
     // Who serves the person's own browser, and who drives it, is a device's identity, not a

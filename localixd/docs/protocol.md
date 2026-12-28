@@ -1804,7 +1804,7 @@ said). Read with the account's own token, so it needs `account.manage`; from the
 What the person puts right is `-32600` with the reason: the machine is not signed in, or the relay
 refused the account's token. An embedded daemon answers `-32603` as it does the sign-in's.
 
-### `_ai.localix/screens/list`, `screens/start`, `screens/stop`, `screens/remove`, `screens/install`, `screens/create`, `screens/open`
+### `_ai.localix/screens/list`, `screens/start`, `screens/stop`, `screens/remove`, `screens/install`, `screens/create`, `screens/setup`, `screens/mend`, `screens/open`
 
 The devices with a screen on this machine: virtual machines, emulators and simulators, run by a program
 of the machine, `twin`: the person's own (on the daemon's `PATH`, or where its installer puts it) when it
@@ -1815,7 +1815,13 @@ shell a device could run the program itself.
 - `list` answers `devices`, each with its `id`, `name`, `os` (`ios`, `android`, `macos`, `linux`),
   `state` (`running`, `stopped`, or `starting` for one a client asked to start) and the `image` it was
   made from where that is known; and `twin`: `here`; `missing` or `old` (the person's own is too old), with the `size` in bytes of what `install` downloads; `coming`, with `received` and `size`; or
-  `unavailable`, on a machine twin does not run on. Read from the program at each call.
+  `unavailable`, on a machine twin does not run on. Read from the program at each call. `setups` has, for
+  each system a device can be made with, what it needs on this machine: `ready` when a device can be made
+  with nothing more to bring; else its `steps` in order, each `waiting`, `running`, `done`, `person` (it
+  waits for what only a person can do, and `act` takes them there) or `failed`, with the bytes that came
+  and their size; the `download` still to come in all; and the `licenses` a person accepts by asking for
+  it. `problems` is what is wrong with the devices there are, each with the `fix` that mends it. Both are
+  left out where the program is an older one that does not say.
 - `start` answers once the device's screen can be opened, which is a minute or two for an emulator
   started from nothing. Asked again meanwhile, it waits for the same start.
 - `stop` answers once the device is down, suspended where it can be.
@@ -1827,9 +1833,19 @@ shell a device could run the program itself.
 - `create` makes a device of the `os` asked for (`ios`, `android` or `linux`) and answers its `id` once
   it is made, its start already under way; who wants to hear how that ends asks `start` for it. Its name
   is its kind, with a number where that is taken: `iphone`, `iphone-2`, `android`, `linux`. Asked again
-  while one of that system is being made, it is the same one. An iPhone needs Xcode on the machine and
-  an Android phone a device made in Android Studio, and it is refused in the program's words where they
-  are not there; the first Linux machine downloads its system, which takes minutes.
+  while one of that system is being made, it is the same one. What the system needs is brought by `setup`
+  first, whose steps are told; a `create` before it is refused in the program's words, or brings the
+  system itself with nothing said of it.
+- `setup` brings what a system needs, once the person approved it, and answers once it is all here. A
+  client shows `download` and `licenses` first and says `acceptLicenses` when they were accepted: without
+  it a system that has any is refused. Its steps are told by `screens/changed` with `running` true, the
+  bytes at most four times a second. Asked again meanwhile, it waits for the same one. One that failed is
+  answered with why, and `setups` keeps the step that failed until it is asked for again or is not
+  needed. What came is kept, and the next one goes on from there.
+- `mend` takes the `id` of a problem whose `fix` is `restart`: its device is stopped and started again,
+  and what was not saved in it is lost, so the client asks the person first. Until it is up it is
+  `starting` to every client, as by `start`, with that problem gone. A `setup` is mended by
+  `setup`, and an `update` by a newer daemon. An `id` `problems` did not hold is `-32600`.
 - `open` answers `url`, where a client on this machine sees and touches the screen: a WebSocket of the
   loopback, at a port opened for this one view, under a name nobody can guess, taken once within ten
   seconds under the subprotocol `localix-screen.v1`. Its binary frames are the bytes of a `screen`
@@ -2523,7 +2539,7 @@ its value. Sent after a change that altered the map, not for one that changed no
 ```
 
 `_ai.localix/screens/changed`: a client started or stopped one of the machine's devices: all of them
-now, as `screens/list` answers. Told as the program's bytes come, as a start begins and as a start or a stop ends, whatever came of
+now, as `screens/list` answers. Told as the program's bytes come, as the steps of a `setup` go, as a start begins and as a start or a stop ends, whatever came of
 it, to every client whose device may use them (`terminals.shell`). A device started by other means is
 seen at the next list.
 

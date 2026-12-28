@@ -10,6 +10,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::ext::setups::{ScreenProblem, ScreenSetup};
 use crate::wire::{Count, Meta, Open, Variant, present, text};
 
 fn screen_id(text: &str) -> Option<&str> {
@@ -97,6 +98,14 @@ pub struct Screens {
     #[serde(default, deserialize_with = "present")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub size: Option<Count>,
+    /// What each system a device can be made with needs; none where the program does not say.
+    #[serde(default, deserialize_with = "present")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub setups: Option<Vec<ScreenSetup>>,
+    /// What is wrong with the devices, where the program says; empty when nothing is.
+    #[serde(default, deserialize_with = "present")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub problems: Option<Vec<ScreenProblem>>,
     /// ACP's extension space.
     #[serde(rename = "_meta", default, deserialize_with = "present")]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -122,11 +131,13 @@ pub struct ScreenParams {
 pub enum ScreenOs {
     /// An iPhone: a simulator of this machine's Xcode.
     Ios,
-    /// An Android phone: a copy of one made in Android Studio.
+    /// An Android phone: an emulator.
     Android,
     /// A Linux machine with a desktop.
     Linux,
 }
+
+impl Variant for ScreenOs {}
 
 /// The device `_ai.localix/screens/create` makes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

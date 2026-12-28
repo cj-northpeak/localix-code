@@ -29,6 +29,11 @@ Every change a person who runs localixd would notice. The format is
   before this version for one. An application that says no key sees every session, as before. localixd
   knows no product by name, and a key gives no right: a device reaches what its grant allows. `product` of
   the TypeScript SDK's `connect` says it, and `handshake::of_product` of the Rust one.
+- What an Android phone, an iPhone or a Linux machine needs before one can be made on this computer is
+  brought by itself, once you approve it: `screens/list` says what is missing and how much there is to
+  download, `screens/setup` brings it, and its steps and bytes are told to every client as they go. An
+  Android phone needs no Android Studio any more. What is wrong with the machines there are is said too,
+  with what mends it (`screens/mend`). It needs the twin this version brings.
 
 ### Changed
 

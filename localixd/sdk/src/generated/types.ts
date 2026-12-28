@@ -11615,6 +11615,70 @@ export type ScreenDevice = {
   [key: string]: unknown;
 };
 
+export type SetupAct = {
+  /** The words of its button. */
+  label: string;
+  /** The address it opens. None: it is `screens/setup` asked again, which brings up the system's own dialog on the machine. */
+  url?: string;
+  [key: string]: unknown;
+};
+
+export type SetupStep = {
+  /** Its name for a program, one among its system's. */
+  id: string;
+  /** Its name for a person. */
+  name: string;
+  /** How far it is: `waiting` for its turn; `running`; `done`, what it is for is here; `person`, it waits for what only a person can do; `failed`, and `said` tells why. */
+  state: "waiting" | "running" | "done" | "person" | "failed" | string;
+  /** How many bytes of it came, once some have. */
+  received?: number;
+  /** How many bytes it downloads, where it downloads and that is known. */
+  size?: number;
+  /** What it does now, why it was not done, or what the person is to do, for a person. */
+  said?: string;
+  /** What takes the person there, when it waits for one. */
+  act?: SetupAct;
+  [key: string]: unknown;
+};
+
+export type SetupLicense = {
+  /** What they are called. */
+  name: string;
+  /** Where to read them. */
+  url: string;
+  [key: string]: unknown;
+};
+
+export type ScreenSetup = {
+  /** The system. */
+  os: "ios" | "android" | "linux" | string;
+  /** Whether a device of it can be made with nothing more to bring. */
+  ready: boolean;
+  /** Whether it is being set up now, as a client asked. */
+  running: boolean;
+  /** How many bytes are still to come, over all the steps, where that is known. */
+  download?: number;
+  /** The terms the person accepts by asking for it; none when there are none. */
+  licenses: SetupLicense[];
+  /** The steps, in the order they are done. */
+  steps: SetupStep[];
+  [key: string]: unknown;
+};
+
+export type ScreenProblem = {
+  /** Its name, the same at every look. */
+  id: string;
+  /** The device it is about, where it is about one. */
+  device?: string;
+  /** The system it is about, as a device's `os` names it, where that is known. */
+  os?: string;
+  /** What is wrong, for a person. */
+  said: string;
+  /** What mends it, none where nothing here would: `restart`, the device stopped and started again by `screens/mend`; `setup`, what its system needs brought again by `screens/setup`; `update`, a newer program, which comes with a newer daemon. */
+  fix?: "restart" | "setup" | "update" | string;
+  [key: string]: unknown;
+};
+
 export type ScreensListParams = {
   _meta?: {
     [key: string]: unknown;
@@ -11631,6 +11695,10 @@ export type ScreensListResult = {
   received?: number;
   /** How many bytes the program is, where there is one to download and its size is known. */
   size?: number;
+  /** What each system a device can be made with needs; none where the program does not say. */
+  setups?: ScreenSetup[];
+  /** What is wrong with the devices, where the program says; empty when nothing is. */
+  problems?: ScreenProblem[];
   _meta?: {
     [key: string]: unknown;
   };
@@ -11700,7 +11768,7 @@ export type ScreensInstallResult = {
 };
 
 export type ScreensCreateParams = {
-  /** The system of the new device. An iPhone needs Xcode on this machine and an Android phone needs Android Studio with a device made in it; the first Linux machine downloads its system. */
+  /** The system of the new device. What it needs on this machine is in `setups`, and `screens/setup` brings it. */
   os: "ios" | "android" | "linux";
   _meta?: {
     [key: string]: unknown;
@@ -11711,6 +11779,40 @@ export type ScreensCreateParams = {
 export type ScreensCreateResult = {
   /** The new device by its name: the kind it is, with a number where that is taken (`iphone`, `iphone-2`). */
   id: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ScreensSetupParams = {
+  /** The system. */
+  os: "ios" | "android" | "linux";
+  /** Whether the person accepted its `licenses`. Without it a system that has any is refused. */
+  acceptLicenses?: boolean;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ScreensSetupResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ScreensMendParams = {
+  /** The problem, by its `id`. */
+  problem: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ScreensMendResult = {
   _meta?: {
     [key: string]: unknown;
   };
@@ -11744,6 +11846,10 @@ export type ScreensChangedNotification = {
   received?: number;
   /** How many bytes the program is, where there is one to download and its size is known. */
   size?: number;
+  /** What each system a device can be made with needs; none where the program does not say. */
+  setups?: ScreenSetup[];
+  /** What is wrong with the devices, where the program says; empty when nothing is. */
+  problems?: ScreenProblem[];
   _meta?: {
     [key: string]: unknown;
   };

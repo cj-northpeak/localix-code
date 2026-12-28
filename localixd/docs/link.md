@@ -423,7 +423,7 @@ A page is a device of the account like a machine (`browser` in its trust log, [t
 with its own Ed25519 and X25519 keys, kept where its script cannot read them out. It never
 holds a link: it reaches a machine and enrols, nothing more.
 
-- Its token is the account issuer's for the client `localix-web`, with the relay's address as
+- Its token is the account issuer's for a pages' client of the relay, with the relay's address as
   `aud`. The relay takes it for `GET /v1/machines`, `GET /v1/log` and `POST /v1/ticket`, and
   for nothing else: `/v1/link` and `/v1/stream/*` answer 401, `POST /v1/log` 403 (a page's
   entry is written by the device that approves it).
@@ -817,7 +817,7 @@ it:
    turned on or off, a sign-out).
 7. `GET`, `POST /v1/log`: the account's trust log, each entry taken by its rule, the tip told on
    every link after it; the enrolment's frames passed between a new device and the log's.
-8. For pages ([above](#a-browser)): the client `localix-web`, the origins it serves, `POST
+8. For pages ([above](#a-browser)): the pages' clients, the origins served for each, `POST
    /v1/ticket`, a socket admitted by a ticket, and `/v1/enroll`.
 
 [quickstart.md](quickstart.md#write-a-relay) walks through it.

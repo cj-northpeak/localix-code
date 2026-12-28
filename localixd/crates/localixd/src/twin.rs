@@ -18,6 +18,7 @@ mod rows;
     reason = "test code: a broken fixture is the test's failure"
 )]
 mod script_tests;
+mod setups;
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -133,6 +134,8 @@ impl Twin {
             twin: Open::Known(twin),
             received: None,
             size: None,
+            setups: None,
+            problems: None,
             meta: None,
         };
         let to_come = |twin: TwinState| Screens {
@@ -142,12 +145,14 @@ impl Twin {
             ..bare(twin)
         };
         let listed = match self.look().await {
-            Found::Here(_) => match self.rows().await {
-                Ok(rows) => Screens {
+            Found::Here(_) => match tokio::join!(self.rows(), self.looked()) {
+                (Ok(rows), (setups, problems)) => Screens {
                     devices: rows.into_iter().filter_map(Row::device).collect(),
+                    setups,
+                    problems,
                     ..bare(TwinState::Here)
                 },
-                Err(why) => return ScreensAnswer::Failed(why),
+                (Err(why), _) => return ScreensAnswer::Failed(why),
             },
             Found::Old => to_come(TwinState::Old),
             Found::Missing if runs_here() => to_come(TwinState::Missing),

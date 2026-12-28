@@ -9,6 +9,7 @@ use localixd_core::ScreensAnswer;
 
 use super::Twin;
 use super::rows::free;
+use super::setups::system;
 
 /// How long a device may take to boot: an emulator from nothing takes a minute or two.
 const START_WITHIN: Duration = Duration::from_secs(300);
@@ -27,16 +28,16 @@ impl Twin {
     }
 
     /// Makes a device of `os`, named by its kind; it and the devices once it is there. The program's
-    /// own words where it needs what this machine has not (Xcode, Android Studio, a phone made in it).
+    /// own words where it needs what this machine has not ([`super::setups`] brings it).
     pub(crate) async fn create(&self, os: ScreenOs) -> ScreensAnswer {
-        let (kind, system) = match os {
-            ScreenOs::Ios => ("iphone", "ios"),
-            ScreenOs::Android => ("android", "android"),
-            ScreenOs::Linux => ("linux", "linux"),
+        let kind = match os {
+            ScreenOs::Ios => "iphone",
+            ScreenOs::Android => "android",
+            ScreenOs::Linux => "linux",
         };
         let made = async {
             let id = free(kind, &self.rows().await?)?;
-            let args = ["create", id.as_str(), "--os", system];
+            let args = ["create", id.as_str(), "--os", system(os)];
             self.ask(&args, MAKE_WITHIN).await?;
             Ok::<_, String>(id)
         };
