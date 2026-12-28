@@ -6,6 +6,8 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-28
+
 ### Added
 
 - An application can ask an agent something of its own without making a chat of it: a system session
@@ -22,7 +24,6 @@ Every change a person who runs localixd would notice. The format is
   tells how full a dialog is and how much of each agent's plan is used (`Told::Fills`, `plans`), and puts
   the agent in its calmest mode before every question of a dialog, whatever it did since the last. How
   long the agent thinks can be chosen, of what its model offers (`Talk::levels`, `Question::thinks`).
-
 - Sessions are kept by product. An application says its own key as it connects (`ai.localix/product` in
   `initialize`): what it makes is its, and its list, what it is told of it and what it catches up on hold
   its own sessions, not another product's. It may ask to see the sessions nobody claimed too, those made

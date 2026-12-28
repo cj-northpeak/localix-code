@@ -1,6 +1,6 @@
 {
-  "version": "0.3.0",
-  "archive": "https://github.com/localixai/localix-twin/releases/download/v0.3.0/twin-macos-arm64.tar.gz",
-  "sha256": "eee9ecf82c406af62b83314721d4762384c30383c85230153ca12358aff59df9",
-  "size": 10344532
+  "version": "0.4.0",
+  "archive": "https://github.com/localixai/localix-twin/releases/download/v0.4.0/twin-macos-arm64.tar.gz",
+  "sha256": "613f3e657fe3f5813bbaeb2691fc471fb00542163da0a5aa67e3ed99a57d168a",
+  "size": 10522202
 }
