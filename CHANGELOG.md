@@ -68,6 +68,8 @@
 - On an iPhone, Localix Code added to the Home Screen reaches the foot of the screen. A strip as high as
   the status bar stood empty under the composer. If you have it there already, remove it and add it again.
 - On an iPhone the composer stands closer to the foot of the screen, just over the home bar.
+- A right click on a project in the Projects sheet opens its menu, Pin and Remove from Projects. Under a
+  mouse nothing opened it.
 
 ## 0.22.0
 
