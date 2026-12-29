@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use super::rig::Rig;
 use crate::harnesses::{Checked, HarnessEntry, Launch, Pool};
 use crate::io::{Bytes, TerminalEvent};
-use crate::{ConnId, Speaks, World};
+use crate::{Came, ConnId, Speaks, World};
 
 /// The device that opens, and the person's own at the machine.
 const PHONE: u64 = 1;
@@ -56,7 +56,7 @@ fn with_agent(grant: DeviceGrant) -> Rig {
     rig.world = World::new("0".to_owned(), Pool::new(vec![entry], None), 7, 0);
     for (conn, grant) in [(PHONE, grant), (HERE, DeviceGrant::local())] {
         let conn = ConnId::new(conn);
-        rig.world.peers.open(conn, grant);
+        rig.world.peers.open(conn, grant, Came::Here);
         rig.world.peers.initialized(conn, Speaks::Extension);
     }
     rig

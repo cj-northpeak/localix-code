@@ -35,7 +35,7 @@ mod updates;
 
 use kit::boot;
 use localixd_contracts::access::DeviceGrant;
-use localixd_core::{ClientEvent, ConnId, Core, Input};
+use localixd_core::{Came, ClientEvent, ConnId, Core, Input};
 use rig::{CWD, Got, Rig};
 use serde_json::{Value, json};
 use updates::state;
@@ -46,7 +46,7 @@ const PRODUCT: &str = "ai.localix/product";
 fn greeted(rig: &mut Rig, product: &Value) -> (ConnId, Result<Value, i32>) {
     rig.conns += 1;
     let conn = ConnId::new(rig.conns);
-    let opened = ClientEvent::Opened(Box::new(DeviceGrant::local()));
+    let opened = ClientEvent::Opened(Box::new(DeviceGrant::local()), Came::Here);
     rig.feed(Input::Client(conn, opened));
     let mut meta = json!(localixd_contracts::meta::advertisement());
     meta[PRODUCT] = product.clone();

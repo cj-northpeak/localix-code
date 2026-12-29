@@ -18,7 +18,7 @@ use crate::io::{FolderRead, ReadAnswer, ReadCall, TerminalCall};
 use crate::machine::{self, Caller, Machine, Reply};
 use crate::route::{Family, Parsed};
 use crate::terminals::{Marks, Shell};
-use crate::{ConnId, World};
+use crate::{Came, ConnId, World};
 
 /// Connections 1 and 2 are the person's own programs here (`local`); 3 is a device allowed nothing.
 pub(super) const STRANGER: u64 = 3;
@@ -135,7 +135,7 @@ impl Rig {
             (2, DeviceGrant::local()),
             (3, stranger),
         ] {
-            world.peers.open(ConnId::new(conn), grant);
+            world.peers.open(ConnId::new(conn), grant, Came::Here);
             world
                 .peers
                 .initialized(ConnId::new(conn), crate::Speaks::Extension);

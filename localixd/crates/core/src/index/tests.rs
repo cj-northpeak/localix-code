@@ -25,7 +25,7 @@ use super::listing::{Key, decode, encode, page_of};
 use super::rows::{Row, Rows};
 use super::{Event, Index};
 use crate::harnesses::{HarnessEntry, Launch, Pool};
-use crate::{ConnId, World, machine, sessions};
+use crate::{Came, ConnId, World, machine, sessions};
 
 fn row(id: u16, moment: u8) -> Row {
     // 2026-11-28T10:00:00.000Z and up to a minute after it.
@@ -145,10 +145,10 @@ proptest! {
         let pool = Pool::new(vec![entry("alpha"), entry("beta")], None);
         let mut world = World::new("0".to_owned(), pool, 1, 0);
         // One device that may list everything, one only somewhere no session is.
-        world.peers.open(ConnId::new(1), DeviceGrant::owner());
+        world.peers.open(ConnId::new(1), DeviceGrant::owner(), Came::Here);
         world.peers.initialized(ConnId::new(1), crate::Speaks::Extension);
         let elsewhere = DeviceGrant { folders: Some(vec!["/elsewhere".to_owned()]), ..DeviceGrant::owner() };
-        world.peers.open(ConnId::new(2), elsewhere);
+        world.peers.open(ConnId::new(2), elsewhere, Came::Here);
         world.peers.initialized(ConnId::new(2), crate::Speaks::Extension);
         let mut index = Index::default();
         for (harness, session, cwd, delete, making) in steps {

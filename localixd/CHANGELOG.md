@@ -13,9 +13,12 @@ Every change a person who runs localixd would notice. The format is
   hears them itself, on this machine, with packs of languages: you choose which to add, they are
   downloaded then and checked, and can be removed. No sound and no word leaves the machine, is written to
   a file or to the log. Who may write to an agent may speak to one; adding and removing packs needs what
-  updating localixd needs. On a Mac the system asks once whether localixd may use the microphone.
+  updating localixd needs. On a Mac the system asks once whether localixd may use the microphone, and the
+  first voice waits for your answer. The Mac's microphone opens only for a program on the Mac itself, never
+  for one that connects over a network, whatever token it has.
 - One short word, such as "yes" or "да", is heard as you fall silent, whichever of your languages it is in;
-  the `phrases` a client starts a voice with help it to be told right. A microphone that waits in a quiet room takes
+  the `phrases` a client starts a voice with help it to be told right. A word that was heard and then taken
+  back is not in the final text, so it answers nothing for you. A microphone that waits in a quiet room takes
   little of the processor, and a cough before the word does not choose its language.
 - An application with several windows can have one of them serve its tools to the chats the others start: they
   name the server with `"ai.localix/everyChat": false`.
@@ -24,6 +27,9 @@ Every change a person who runs localixd would notice. The format is
 
 ### Changed
 
+- Turning remote access on or off, and opening a device's screen by its address, are for a program on this
+  machine alone, as the documents said: one that connects over a network with the owner's token is refused
+  (`not-here`).
 - The localixd executable is now under the GNU General Public License, version 3 or later, for it links
   the code that hears a voice. localixd's own code and the client SDKs stay under the MIT License, and
   `cargo build --release -p localixd --no-default-features` builds a daemon that links none of the GPL

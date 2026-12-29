@@ -17,13 +17,13 @@ pub use bound::bind;
 pub use owner::owner_token;
 
 use std::collections::BTreeMap;
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
 use localixd_config::daemon::Port;
-use localixd_core::{Level, Log};
+use localixd_core::{Came, Level, Log};
 use localixd_transport::{Head, Socket, Tcp};
 use tokio::sync::{Semaphore, mpsc, oneshot};
 use tokio::task::JoinSet;
@@ -164,6 +164,15 @@ impl Listening {
     }
 }
 
+/// How a connection to a port came, by its address alone: a token says who asks, never from where.
+fn came(peer: IpAddr) -> Came {
+    if peer.to_canonical().is_loopback() {
+        Came::Here
+    } else {
+        Came::Away
+    }
+}
+
 /// Accepts on a TCP listener: a peer `decided` does not admit is closed unread, every other
 /// connection's request is read and decided as `way`'s.
 fn accept(
@@ -185,7 +194,8 @@ fn accept(
                     drop(permit);
                     turned_away(log, peer);
                 }
-                Ok((stream, _)) => {
+                Ok((stream, peer)) => {
+                    let way = (way, came(peer.ip()));
                     tokio::spawn(serve_one(stream, way, gate.clone(), setup.clone(), permit));
                 }
                 Err(error) => {
@@ -225,7 +235,8 @@ fn start(
             match socket.accept().await {
                 Ok(stream) => {
                     let (gate, setup) = (on_socket.clone(), socket_setup.clone());
-                    tokio::spawn(serve_one(stream, Way::Socket, gate, setup, permit));
+                    let way = (Way::Socket, Came::Here);
+                    tokio::spawn(serve_one(stream, way, gate, setup, permit));
                 }
                 Err(error) => {
                     drop(permit);
@@ -265,5 +276,25 @@ fn start(
         tasks,
         socket: path,
         tcp: address,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_loopback_peer_came_from_this_machine() {
+        for (peer, wanted) in [
+            ("127.0.0.1", Came::Here),
+            ("127.3.2.1", Came::Here),
+            ("::1", Came::Here),
+            ("::ffff:127.0.0.1", Came::Here),
+            ("192.168.1.7", Came::Away),
+            ("::ffff:192.168.1.7", Came::Away),
+            ("fe80::1", Came::Away),
+        ] {
+            assert_eq!(came(peer.parse().unwrap()), wanted, "{peer}");
+        }
     }
 }

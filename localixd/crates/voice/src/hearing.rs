@@ -12,7 +12,8 @@ use tinyasr::Session;
 
 use crate::fault::Fell;
 use crate::models::Models;
-use crate::start::{HELD, SECOND, Start};
+use crate::speech::Speech;
+use crate::start::{Answered, HELD, SECOND, Start, after_silence};
 use crate::words::Words;
 
 /// Speech enough to name the language at first, and to be sure of it.
@@ -20,6 +21,8 @@ const FIRST: usize = SECOND;
 const SURE: usize = 3 * SECOND;
 /// Another language has to be this likely to take the first one's place.
 const CLEARLY: f32 = 0.6;
+/// Of a voice with no settled word yet, this much is kept, to hear a lone word again.
+const LONE: usize = 5 * SECOND;
 
 /// What reaches a voice, in order.
 pub(crate) enum Part {
@@ -47,11 +50,30 @@ impl Over {
 }
 
 /// How a stretch of hearing came to its end.
-enum End {
+enum End<'a> {
     /// Finished or forgotten: what there was to say is said.
     Over,
-    /// The person speaks this one: hear the start again in it.
-    Speaks(Spoken),
+    /// The person speaks this one: hear the start in it, and all that follows.
+    Speaks(Opening<'a>),
+}
+
+/// A recogniser that has heard something, and its words.
+type Begun<'a> = (Session<'a>, Words);
+
+/// A voice's start in one language.
+pub(crate) struct Opening<'a> {
+    pub(crate) spoken: &'a Spoken,
+    /// The recogniser that heard the start already, and its words; none where it is to hear it yet.
+    pub(crate) begun: Option<Box<Begun<'a>>>,
+}
+
+impl<'a> From<&'a Spoken> for Opening<'a> {
+    fn from(spoken: &'a Spoken) -> Self {
+        Self {
+            spoken,
+            begun: None,
+        }
+    }
 }
 
 /// A voice being heard, and everything it is heard by.
@@ -60,20 +82,22 @@ pub(crate) struct Voice<'a> {
     pub(crate) models: &'a Models,
     pub(crate) parts: &'a Receiver<Part>,
     pub(crate) over: &'a Over,
+    pub(crate) answered: &'a Answered,
     pub(crate) say: &'a dyn Fn(Said),
 }
 
-impl Voice<'_> {
+impl<'a> Voice<'a> {
     /// Hears it until it is finished or forgotten.
     ///
     /// # Errors
     /// Why it cannot go on.
     pub(crate) fn hear(&self) -> Result<(), Fell> {
         let sure = self.asked.languages.len() < 2;
-        let mut start = Start::new(sure, self.asked.source == VoiceSource::Machine);
+        let recorded = self.asked.source == VoiceSource::Machine;
+        let mut start = Start::new(sure, recorded, self.answered);
         let mut end = self.language(&mut start)?;
-        while let End::Speaks(spoken) = end {
-            end = self.words(&mut start, &spoken)?;
+        while let End::Speaks(opening) = end {
+            end = self.words(&mut start, opening)?;
         }
         Ok(())
     }
@@ -89,36 +113,37 @@ impl Voice<'_> {
     }
 
     /// Holds the sound until its language is known.
-    fn language(&self, start: &mut Start) -> Result<End, Fell> {
+    fn language(&self, start: &mut Start) -> Result<End<'a>, Fell> {
         let first = self.asked.languages.first();
         let first = first.ok_or_else(|| Fell::broken("a voice in no language"))?;
         if start.sure {
-            return Ok(End::Speaks(first.clone()));
+            return Ok(End::Speaks(first.into()));
         }
         let listener = self.models.listener()?;
         while let Some(part) = self.next()? {
             match part {
-                Part::Finish => start.finishing = true,
+                Part::Finish => start.finish()?,
                 Part::Sound(sound) => {
                     start.hold(&sound)?;
+                    start.listen(&listener.speech, &sound);
                     self.heard(&Words::default(), None, level(&sound));
                 }
             }
-            let speech = listener.speech(&start.sound).unwrap_or_default();
-            let paused = start.paused(speech.len());
+            let speech = start.spoken();
+            let paused = start.paused(speech);
             start.rest();
-            if start.finishing || speech.len() >= FIRST || paused {
-                let likeliest = self.likeliest(&speech)?.map(|(spoken, _)| spoken);
-                let spoken = likeliest.unwrap_or(first);
-                if speech.len() >= FIRST {
-                    return Ok(End::Speaks(spoken.clone()));
+            if start.finishing || speech >= FIRST || paused {
+                let likeliest = self.likeliest(&start.speech())?;
+                let spoken = likeliest.map_or(first, |(spoken, _)| spoken);
+                if speech >= FIRST {
+                    return Ok(End::Speaks(spoken.into()));
                 }
                 start.short();
-                if let Some(spoken) = self.answers(&start.sound, spoken)? {
-                    return Ok(End::Speaks(spoken.clone()));
+                if let Some(opening) = self.answers(start, spoken)? {
+                    return Ok(End::Speaks(opening));
                 }
                 if start.finishing {
-                    return Ok(End::Speaks(spoken.clone()));
+                    return Ok(self.finished(String::new(), spoken));
                 }
                 // A cough, a door: a word that comes after it may be in any language still.
                 start.anew();
@@ -127,37 +152,78 @@ impl Voice<'_> {
         Ok(End::Over)
     }
 
-    /// Hears the start and all that follows in `spoken`.
-    fn words(&self, start: &mut Start, spoken: &Spoken) -> Result<End, Fell> {
-        let mut session = self.session(spoken)?;
-        let mut words = Words::default();
-        words.take(session.push(&start.sound));
+    /// Hears the start and all that follows in one language.
+    fn words(&self, start: &mut Start, opening: Opening<'a>) -> Result<End<'a>, Fell> {
+        let Opening { spoken, begun } = opening;
+        let (mut session, mut words) =
+            begun.map_or_else(|| self.begin(spoken, &start.sound), |begun| Ok(*begun))?;
         self.heard(&words, Some(spoken), level(&start.sound));
+        let mut lone = start.sound.clone();
         while !start.finishing {
             let sound = match self.next()? {
                 None => return Ok(End::Over),
-                Some(Part::Finish) => break,
+                Some(Part::Finish) => {
+                    start.finish()?;
+                    break;
+                }
                 Some(Part::Sound(sound)) => sound,
             };
             start.refused(&sound)?;
             if let Some(other) = self.other(start, &sound, spoken)? {
-                return Ok(End::Speaks(other));
+                return Ok(End::Speaks(other.into()));
             }
             words.take(session.push(&sound));
             self.heard(&words, Some(spoken), level(&sound));
+            if words.settled.is_empty() {
+                lone.extend_from_slice(&sound);
+                lone.drain(..lone.len().saturating_sub(LONE));
+            } else {
+                lone = Vec::new();
+            }
         }
-        let text = words.end(session.finish());
+        let seen = !words.whole().is_empty();
+        let mut text = words.end(session.finish());
+        if seen && text.is_empty() {
+            text = self.again(&lone, spoken)?;
+        }
+        Ok(self.finished(text, spoken))
+    }
+
+    /// What a word is once it is heard by itself. The recogniser shows a lone "да" and, where it falls
+    /// badly over its frames, takes it back at the end: what was shown is no answer, for a noise is
+    /// shown so too, but the sound is still here to be judged once more.
+    fn again(&self, lone: &[f32], spoken: &Spoken) -> Result<String, Fell> {
+        let mut speech = Speech::default();
+        speech.hear(&self.models.listener()?.speech, lone);
+        let word = speech.of(lone);
+        if word.is_empty() {
+            return Ok(String::new());
+        }
+        let (mut session, mut words) = self.begin(spoken, &after_silence(&word))?;
+        Ok(words.end(session.finish()))
+    }
+
+    /// Says the final words.
+    fn finished(&self, text: String, spoken: &Spoken) -> End<'a> {
         let language = (!text.is_empty()).then(|| spoken.code.clone());
         (self.say)(Said::Finished {
             voice: self.asked.voice,
             text,
             language,
         });
-        Ok(End::Over)
+        End::Over
+    }
+
+    /// A recogniser of `spoken` that has heard `sound`, and its words.
+    pub(crate) fn begin(&self, spoken: &Spoken, sound: &[f32]) -> Result<Begun<'a>, Fell> {
+        let mut session = self.session(spoken)?;
+        let mut words = Words::default();
+        words.take(session.push(sound));
+        Ok((session, words))
     }
 
     /// A recogniser of `spoken`, told what is likely to be said.
-    pub(crate) fn session(&self, spoken: &Spoken) -> Result<Session<'_>, Fell> {
+    fn session(&self, spoken: &Spoken) -> Result<Session<'a>, Fell> {
         let recognizer = self.models.recognizer(spoken)?;
         let options = tinyasr::Options::default();
         let mut session =
@@ -174,30 +240,30 @@ impl Voice<'_> {
         start: &mut Start,
         sound: &[f32],
         now: &Spoken,
-    ) -> Result<Option<Spoken>, Fell> {
+    ) -> Result<Option<&'a Spoken>, Fell> {
         if start.sure {
             return Ok(None);
         }
         start.sound.extend_from_slice(sound);
-        let listener = self.models.listener()?;
-        let speech = listener.speech(&start.sound).unwrap_or_default();
-        if speech.len() < SURE && start.sound.len() < HELD {
+        start.listen(&self.models.listener()?.speech, sound);
+        if start.spoken() < SURE && start.sound.len() < HELD {
             return Ok(None);
         }
         start.sure = true;
-        let likeliest = self.likeliest(&speech)?;
+        let likeliest = self.likeliest(&start.speech())?;
         let other = likeliest.filter(|(spoken, share)| *spoken != now && *share >= CLEARLY);
         if other.is_none() {
             start.sound = Vec::new();
         }
-        Ok(other.map(|(spoken, _)| spoken.clone()))
+        Ok(other.map(|(spoken, _)| spoken))
     }
 
     /// The language of those that may be spoken `speech` is likeliest in, and how likely.
-    fn likeliest(&self, speech: &[f32]) -> Result<Option<(&Spoken, f32)>, Fell> {
+    fn likeliest(&self, speech: &[f32]) -> Result<Option<(&'a Spoken, f32)>, Fell> {
         let languages = self.asked.languages.iter();
         let codes: Vec<&str> = languages.map(|spoken| spoken.code.as_str()).collect();
-        let Some((code, share)) = self.models.listener()?.detect(speech, &codes) else {
+        let told = self.models.listener()?.languages.detect(speech, &codes);
+        let Some((code, share)) = told else {
             return Ok(None);
         };
         // The model may name a language by its script too (`uz-Cyrl`): ours are plain.

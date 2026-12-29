@@ -23,7 +23,7 @@ use proptest::test_runner::RngSeed;
 use super::super::Index;
 use crate::effect::Effect;
 use crate::harnesses::{HarnessEntry, Launch, Pool};
-use crate::{ConnId, World, sessions};
+use crate::{Came, ConnId, World, sessions};
 
 fn harness(id: &str) -> HarnessId {
     HarnessId::try_from(id.to_owned()).unwrap_or_else(|_| unreachable!())
@@ -49,7 +49,9 @@ pub(super) fn world() -> World {
     };
     let pool = Pool::new(vec![entry("alpha"), entry("beta")], None);
     let mut world = World::new("0".to_owned(), pool, 1, 0);
-    world.peers.open(ConnId::new(1), DeviceGrant::owner());
+    world
+        .peers
+        .open(ConnId::new(1), DeviceGrant::owner(), Came::Here);
     world
         .peers
         .initialized(ConnId::new(1), crate::Speaks::Extension);

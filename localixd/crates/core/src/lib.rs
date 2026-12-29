@@ -84,7 +84,7 @@ pub use io::{ScreensAnswer, ScreensAsk};
 pub use io::{VoiceCall, VoiceEvent, VoiceFound, VoiceItem, VoicePackFound, VoicePiece};
 pub use localixd_contracts::access::DeviceGrant;
 pub use machine::{Caller, Due, Event, HarnessCaller, Machine, Reply, Unfilled, Waiting};
-pub use peers::{Peer, Peers, Speaks, Takes};
+pub use peers::{Came, Peer, Peers, Speaks, Takes};
 pub use world::World;
 
 use std::collections::BTreeMap;

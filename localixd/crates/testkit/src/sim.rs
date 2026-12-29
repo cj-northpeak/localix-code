@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::frame::{Inbound, ReqId};
 use localixd_contracts::time::Now;
-use localixd_core::{ClientEvent, ConnId, Core, Input};
+use localixd_core::{Came, ClientEvent, ConnId, Core, Input};
 use serde_json::{Value, json};
 
 use crate::{FakeWorld, Log, Rng, boot};
@@ -180,7 +180,7 @@ impl Run {
                 self.clients.insert(conn, Client { next: 1 });
                 self.feed(Input::Client(
                     conn,
-                    ClientEvent::Opened(Box::new(DeviceGrant::owner())),
+                    ClientEvent::Opened(Box::new(DeviceGrant::owner()), Came::Here),
                 ));
             }
             Op::Close(at) => {

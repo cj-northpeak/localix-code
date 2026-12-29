@@ -13,6 +13,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::{Dest, World};
+use crate::Came;
 use crate::ConnId;
 use crate::effect::{Effect, Level, Log};
 use crate::machine::Waiting;
@@ -65,10 +66,14 @@ impl World {
         self.peers.get(conn).map(|peer| peer.grant().clone())
     }
 
-    /// Whether `conn` is a client on this machine: the socket's or the embedded bridge's `local`.
-    /// What only it may ask is this machine's own: its remote access, an address of its loopback.
+    /// Whether `conn` is a client on this machine: the device `local`, come by a way of this
+    /// machine's own. The owner's token makes a client of another machine `local` too, with all its
+    /// rights but these, which are of who sits here: this machine's microphone, its remote access, an
+    /// address of its loopback.
     pub(crate) fn at_this_machine(&self, conn: ConnId) -> bool {
-        (self.peers.get(conn)).is_some_and(|peer| peer.grant().device == DeviceId::local())
+        self.peers.get(conn).is_some_and(|peer| {
+            peer.came() == Came::Here && peer.grant().device == DeviceId::local()
+        })
     }
 
     /// Sends a client a notification, if its connection is open and may hear it: one of the
@@ -174,7 +179,9 @@ mod tests {
     fn world() -> World {
         let mut world = World::new("0".to_owned(), Pool::new(Vec::new(), None), 1, 0);
         for (conn, speaks) in [(1, crate::Speaks::Plain), (2, crate::Speaks::Extension)] {
-            world.peers.open(ConnId::new(conn), DeviceGrant::owner());
+            world
+                .peers
+                .open(ConnId::new(conn), DeviceGrant::owner(), Came::Here);
             world.peers.initialized(ConnId::new(conn), speaks);
         }
         world

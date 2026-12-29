@@ -19,7 +19,7 @@ use localixd_contracts::ext::daemon::{
 use localixd_contracts::frame::{AskId, Inbound, ReqId, ToClient};
 use localixd_contracts::{time::Now, wire::Count};
 use localixd_core::{
-    Boot, ClientEvent, ConnId, Core, DaemonFacts, Effect, Input, LogAsk, LogTail, ReadAnswer,
+    Boot, Came, ClientEvent, ConnId, Core, DaemonFacts, Effect, Input, LogAsk, LogTail, ReadAnswer,
     ReadCall, Restart,
 };
 use serde_json::{Value, json};
@@ -113,8 +113,8 @@ impl Rig {
 
     fn client_of(&mut self, grant: DeviceGrant) -> ConnId {
         self.conns += 1;
-        let conn = ConnId::new(self.conns);
-        self.feed(Input::Client(conn, ClientEvent::Opened(Box::new(grant))));
+        let (conn, grant) = (ConnId::new(self.conns), Box::new(grant));
+        self.feed(Input::Client(conn, ClientEvent::Opened(grant, Came::Here)));
         let caps = json!({ "_meta": localixd_contracts::meta::advertisement() });
         let hello = json!({ "protocolVersion": 2, "capabilities": caps, "info": { "name": "t", "version": "0" } });
         self.request(conn, "initialize", hello);

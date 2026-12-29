@@ -22,7 +22,7 @@ use localixd_contracts::frame::{AskId, Inbound, ReqId};
 use localixd_contracts::time::Now;
 use localixd_contracts::wire::{Count, NonNegative};
 use localixd_core::{
-    ClientEvent, ConnId, Core, Effect, FilesDone, FolderRead, GitAnswer, GitDone, Input,
+    Came, ClientEvent, ConnId, Core, Effect, FilesDone, FolderRead, GitAnswer, GitDone, Input,
     ReadAnswer, ReadCall,
 };
 use serde_json::{Value, json};
@@ -82,7 +82,10 @@ fn status() -> GitStatusResult {
 fn core() -> (Core, ConnId) {
     let mut core = Core::new(localixd_testkit::boot(1));
     let conn = ConnId::new(1);
-    let opened = Input::Client(conn, ClientEvent::Opened(Box::new(DeviceGrant::owner())));
+    let opened = Input::Client(
+        conn,
+        ClientEvent::Opened(Box::new(DeviceGrant::owner()), Came::Here),
+    );
     core.on(Now::default(), opened).for_each(drop);
     let init = json!({ "protocolVersion": 2, "capabilities": { "_meta": localixd_contracts::meta::advertisement() }, "info": { "name": "b", "version": "0" } });
     request(&mut core, conn, 0, "initialize", init);

@@ -8,7 +8,9 @@ use std::sync::Arc;
 
 use localixd_acp::{Deliver, Inbound, ToClient, ToHarness};
 use localixd_contracts::access::DeviceGrant;
-use localixd_core::{ClientEvent, ConnId, Effect, HarnessConn, HarnessEvent, Input, TerminalEvent};
+use localixd_core::{
+    Came, ClientEvent, ConnId, Effect, HarnessConn, HarnessEvent, Input, TerminalEvent,
+};
 use localixd_transport::Lines as LinePair;
 use tokio::sync::{Notify, mpsc, oneshot};
 use tokio::task::JoinSet;
@@ -46,6 +48,8 @@ pub struct Accepted {
     pub lines: LinePair,
     /// What its device may do.
     pub grant: DeviceGrant,
+    /// Whether it came by a way only this machine has.
+    pub came: Came,
     /// Whether the daemon ends when it closes (`localixd acp --embedded`'s stdio).
     pub ends_daemon: bool,
     /// Told before the connection is closed for its device's revocation, so it closes `4403`
@@ -273,7 +277,10 @@ impl Executor for Adapters {
             ends_daemon: accepted.ends_daemon,
             log: self.log,
         }));
-        Input::Client(conn, ClientEvent::Opened(Box::new(accepted.grant)))
+        Input::Client(
+            conn,
+            ClientEvent::Opened(Box::new(accepted.grant), accepted.came),
+        )
     }
 
     fn arrived(&mut self, frame: Arrived) {

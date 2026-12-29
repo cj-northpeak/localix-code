@@ -25,7 +25,7 @@ use localixd::store::{Queues, StoreLink};
 use localixd_acp::{BACKLOG, OUTBOX};
 use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::ids::DeviceId;
-use localixd_core::{Core, Input};
+use localixd_core::{Came, Core, Input};
 use localixd_store::SqliteStore;
 use localixd_testkit::boot;
 use serde_json::{Value, json};
@@ -80,6 +80,7 @@ impl Client {
         let accepted = Accepted {
             lines: localixd_transport::over(read, write, 32 << 20),
             grant: grant(device),
+            came: Came::Here,
             ends_daemon: false,
             revoke: None,
             regranted: None,

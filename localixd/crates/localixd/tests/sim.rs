@@ -17,7 +17,7 @@ use std::time::Duration;
 use localixd::shell::{self, Arrived, Executor, MAILBOX, Mail};
 use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::frame::{Inbound, ReqId};
-use localixd_core::{ClientEvent, ConnId, Core, Effect, Input};
+use localixd_core::{Came, ClientEvent, ConnId, Core, Effect, Input};
 use localixd_testkit::{FakeWorld, Log, Rng, boot};
 use serde_json::json;
 use tokio::sync::mpsc;
@@ -47,7 +47,10 @@ impl Executor for Fake {
         self.conns += 1;
         let conn = ConnId::new(self.conns);
         self.open.insert(conn);
-        Input::Client(conn, ClientEvent::Opened(Box::new(DeviceGrant::owner())))
+        Input::Client(
+            conn,
+            ClientEvent::Opened(Box::new(DeviceGrant::owner()), Came::Here),
+        )
     }
 
     /// The fake world speaks v2 alone: a frame becomes the core's input as it came.

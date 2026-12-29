@@ -5,17 +5,26 @@
 use serde_json::Value;
 
 use super::rpc::{self, Kind};
-use super::{Bridge, Chat, MOST_ADDRESSES, acp_of, calls};
+use super::{Bridge, Chat, MOST_ADDRESSES, acp_of, calls, every_chat};
 use crate::peers::Peer;
 use crate::{ConnId, World};
 
 impl Bridge {
     /// `conn` named `mcp` in a request on `chat`: it serves each `acp` server there from now, and
-    /// is whom the chat is told of once it closed.
+    /// is whom the chat is told of once it closed. Of a server it says it does not serve, that is the
+    /// client that does, or, while none is here, whoever it was.
     pub(crate) fn declared(&mut self, world: &World, chat: &Chat, conn: ConnId, mcp: &Value) {
         self.declare(chat, conn, calls::place_of(world, conn), mcp);
-        let client = world.peers().get(conn).and_then(Peer::called);
+        let called = |conn| world.peers().get(conn).and_then(Peer::called);
         for acp in mcp.as_array().into_iter().flatten().filter_map(acp_of) {
+            let client = if every_chat(&acp) == Some(false) {
+                let Some(holder) = self.holder(chat, &acp.name, |_| true) else {
+                    continue;
+                };
+                called(holder.conn)
+            } else {
+                called(conn)
+            };
             let server = (chat.clone(), acp.name);
             match client {
                 Some(client) => self.served_by.put(server, client.to_owned()),

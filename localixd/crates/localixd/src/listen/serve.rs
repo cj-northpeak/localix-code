@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use localixd_contracts::relay::{PROTOCOL, RECORD_BYTES};
-use localixd_core::{Level, Log};
+use localixd_core::{Came, Level, Log};
 use localixd_transport::{CLIENT_MESSAGE_BYTES, Request, Response, read_request};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::{OwnedSemaphorePermit, mpsc, oneshot};
@@ -44,10 +44,11 @@ fn connection_id() -> String {
     )
 }
 
-/// One accepted connection: its request read, decided, then answered or let in.
+/// One accepted connection, by `way`, and whether from this machine: its request read, decided, then
+/// answered or let in.
 pub(super) async fn serve_one<S>(
     stream: S,
-    way: Way,
+    (way, came): (Way, Came),
     gate: mpsc::Sender<Ask>,
     setup: ListenSetup,
     permit: OwnedSemaphorePermit,
@@ -104,7 +105,7 @@ pub(super) async fn serve_one<S>(
             return;
         }
     };
-    upgrade_client(request, grant, via, &setup, permit).await;
+    upgrade_client(request, (grant, came), via, &setup, permit).await;
 }
 
 /// What `upgrade` makes within [`IO_WITHIN`], the listener's `permit` given back either way; none
@@ -128,7 +129,7 @@ pub(super) async fn upgraded<T, E: std::fmt::Display>(
 /// Upgrades an admitted client connection and hands it to the shell.
 async fn upgrade_client<S>(
     request: Request<S>,
-    grant: localixd_contracts::access::DeviceGrant,
+    (grant, came): (localixd_contracts::access::DeviceGrant, Came),
     via: Via,
     setup: &ListenSetup,
     permit: OwnedSemaphorePermit,
@@ -149,6 +150,7 @@ async fn upgrade_client<S>(
     let accepted = Accepted {
         lines,
         grant,
+        came,
         ends_daemon: false,
         revoke: Some(revoke),
         regranted: None,

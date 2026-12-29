@@ -13,7 +13,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use localixd_config::daemon::{DaemonSettings, ListenFlags, ListenPlan, Unprotected};
-use localixd_core::{Boot, Input, Level, Log};
+use localixd_core::{Boot, Came, Input, Level, Log};
 use localixd_transport::{CLIENT_MESSAGE_BYTES, Holder, Lines, Socket, TransportError};
 use tokio::sync::mpsc;
 
@@ -271,6 +271,7 @@ fn stdio(access: &AccessFile) -> Accepted {
     Accepted {
         lines: localixd_transport::stdio(CLIENT_MESSAGE_BYTES),
         grant: access.local(),
+        came: Came::Here,
         ends_daemon: true,
         revoke: None,
         regranted: None,

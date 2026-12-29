@@ -4,8 +4,8 @@
 use localixd_contracts::access::{ACCESS_REFUSED, Capability, Decision, DeviceGrant};
 use localixd_contracts::ext::voice::{VOICE_MOST_MS, VoiceEnd};
 use localixd_contracts::hearing::{Order, Said};
-use localixd_core::Input;
 use localixd_core::voice::LAST_MS;
+use localixd_core::{Came, Input};
 use serde_json::json;
 
 use super::rig::{Rig, named, number};
@@ -133,6 +133,28 @@ fn only_who_may_write_to_an_agent_speaks_and_only_here_by_this_microphone() {
         (ACCESS_REFUSED, Some("not-here"))
     );
     rig.begin(phone);
+}
+
+/// The owner's token makes a client of another machine `local`: it speaks by its own microphone, and
+/// the one in this room stays shut.
+#[test]
+fn the_owner_come_over_a_network_opens_no_microphone_here() {
+    let (mut rig, here) = Rig::ready();
+    let away = rig.comes(2, DeviceGrant::owner(), Came::Away);
+    let refused = rig.done(away, "start", json!({ "source": "machine" }));
+    let (code, data) = refused.unwrap_err();
+    assert_eq!(
+        (code, data["reason"].as_str()),
+        (ACCESS_REFUSED, Some("not-here"))
+    );
+    rig.nothing_asked();
+    // Nor once its grant is read anew.
+    rig.feed(Input::Grants(vec![DeviceGrant::owner()]));
+    let refused = rig.done(away, "start", json!({ "source": "machine" }));
+    assert_eq!(refused.unwrap_err().0, ACCESS_REFUSED);
+    rig.begin(away);
+    rig.done(here, "start", json!({ "source": "machine" }))
+        .unwrap();
 }
 
 #[test]

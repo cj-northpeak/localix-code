@@ -28,8 +28,9 @@
 //! A server the desktop (the device `local`) declares as every chat's (`ai.localix/everyChat`)
 //! also serves the chats no client on this machine holds one of its name for; one any other device
 //! declares, the browser's on this machine too, serves the chats it was declared in alone (S1). A
-//! client that names a server and says `false` there serves it to nobody: a small window of the same
-//! application, whose chats have the tools of the application's one that serves every chat.
+//! client that names a server and says `false` there serves it to nobody, that chat's no more if it did
+//! before: a small window of the same application, whose chats have the tools of the application's one
+//! that serves every chat.
 //!
 //! The machine's browser is served the same way with no chat (`browser.rs`): the last connection
 //! that said `_ai.localix/browser/serve` serves it under its `serverId`, until it closes.
@@ -247,6 +248,7 @@ impl Bridge {
         for acp in mcp.as_array().into_iter().flatten().filter_map(acp_of) {
             let every = every_chat(&acp);
             if every == Some(false) {
+                self.withdraw(&(chat.clone(), acp.name), conn);
                 continue;
             }
             if place == Place::Desktop && every == Some(true) {
@@ -271,6 +273,17 @@ impl Bridge {
         self.holders.bound(MOST_ADDRESSES);
     }
 
+    /// `conn` serves `server` no more.
+    fn withdraw(&mut self, server: &Server, conn: ConnId) {
+        let Some(stack) = self.holders.get_mut(server) else {
+            return;
+        };
+        stack.retain(|holder| holder.conn != conn);
+        if stack.is_empty() {
+            self.holders.remove(server);
+        }
+    }
+
     /// How many calls wait for clients, a harness's and a browser call alike (S6).
     fn waiting(&self) -> usize {
         self.calls.len().saturating_add(self.browser_calls.len())
@@ -282,15 +295,7 @@ impl Bridge {
         self.everywhere.retain(|(host, _)| *host != conn);
         let keys: Vec<Server> = self.holders.keys().cloned().collect();
         for server in keys {
-            let empty = if let Some(stack) = self.holders.get_mut(&server) {
-                stack.retain(|holder| holder.conn != conn);
-                stack.is_empty()
-            } else {
-                false
-            };
-            if empty {
-                self.holders.remove(&server);
-            }
+            self.withdraw(&server, conn);
         }
         let asked: Vec<Caller> = self
             .asked

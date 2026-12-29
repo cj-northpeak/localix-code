@@ -17,7 +17,9 @@ use localixd_contracts::ext::screens::{ScreenId, ScreenOs};
 use localixd_contracts::frame::{AskId, Inbound, ReqId, ToClient};
 use localixd_contracts::ids::DeviceId;
 use localixd_contracts::time::Now;
-use localixd_core::{Boot, ClientEvent, ConnId, Core, Effect, Input, ScreensAnswer, ScreensAsk};
+use localixd_core::{
+    Boot, Came, ClientEvent, ConnId, Core, Effect, Input, ScreensAnswer, ScreensAsk,
+};
 use serde_json::{Value, json};
 
 #[path = "screens/setups.rs"]
@@ -91,7 +93,10 @@ impl Rig {
             decisions: Decisions::all(Decision::Allow).with(Capability::TerminalsShell, shell),
             ..DeviceGrant::owner()
         };
-        self.feed(Input::Client(conn, ClientEvent::Opened(Box::new(grant))));
+        self.feed(Input::Client(
+            conn,
+            ClientEvent::Opened(Box::new(grant), Came::Here),
+        ));
         let caps = json!({ "_meta": localixd_contracts::meta::advertisement() });
         let hello = json!({ "protocolVersion": 2, "capabilities": caps,
                             "info": { "name": "t", "version": "0" } });

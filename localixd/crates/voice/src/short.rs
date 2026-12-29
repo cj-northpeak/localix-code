@@ -1,13 +1,13 @@
 //! A start of a word or two, mostly an answer: too little speech to tell its language by, which is named
 //! wrong for one word in three. It is heard in each language that may be spoken, and the one it is a
-//! word in is the person's.
+//! word in is the person's: the recogniser that heard it goes on with the voice.
 
 use localixd_contracts::ext::voice::VoicePhrase;
 use localixd_contracts::hearing::Spoken;
 
 use crate::fault::Fell;
-use crate::hearing::Voice;
-use crate::words::Words;
+use crate::hearing::{Opening, Voice};
+use crate::start::Start;
 
 /// In so many languages at most: each is some 50 ms of work.
 const TRIED: usize = 4;
@@ -30,28 +30,30 @@ fn bare(text: &str) -> String {
     words.join(" ")
 }
 
-impl Voice<'_> {
-    /// The language `sound` is a word in; none, where it is a word in none.
-    pub(crate) fn answers<'s>(
-        &'s self,
-        sound: &[f32],
-        likeliest: &'s Spoken,
-    ) -> Result<Option<&'s Spoken>, Fell> {
+impl<'a> Voice<'a> {
+    /// The start in the language it is a word in; none, where it is a word in none.
+    pub(crate) fn answers(
+        &self,
+        start: &Start,
+        likeliest: &'a Spoken,
+    ) -> Result<Option<Opening<'a>>, Fell> {
         let phrases = &self.asked.phrases;
         let mut best = (stands("", phrases, true), None);
-        let others = self
-            .asked
-            .languages
-            .iter()
-            .filter(|spoken| *spoken != likeliest);
+        let others = self.asked.languages.iter();
+        let others = others.filter(|spoken| *spoken != likeliest);
         for spoken in std::iter::once(likeliest).chain(others).take(TRIED) {
-            let mut session = self.session(spoken)?;
-            let mut words = Words::default();
-            words.take(session.push(sound));
-            let text = words.end(session.finish());
-            let stood = stands(&text, phrases, spoken == likeliest);
+            let (mut session, mut words) = self.begin(spoken, &start.sound)?;
+            if start.finishing {
+                words.take(session.finish());
+            }
+            let stood = stands(&words.whole(), phrases, spoken == likeliest);
             if stood > best.0 {
-                best = (stood, Some(spoken));
+                let begun = Some(Box::new((session, words)));
+                best = (stood, Some(Opening { spoken, begun }));
+            }
+            // Nothing stands before an answer that was expected.
+            if stood.0 {
+                break;
             }
         }
         Ok(best.1)

@@ -5,7 +5,7 @@ use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::frame::{Inbound, ReqId, ToClient};
 use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::store::{Mark, QueueWrite, SessionRecord, SpentKey};
-use localixd_core::{ClientEvent, ConnId, Input, StoreAnswer, StoreCall};
+use localixd_core::{Came, ClientEvent, ConnId, Input, StoreAnswer, StoreCall};
 use serde_json::{Value, json};
 
 use crate::rig::{Asked, CWD, Got, NO_ANSWER, Rig};
@@ -283,7 +283,7 @@ impl Rig {
         let conn = ConnId::new(self.conns);
         self.feed(Input::Client(
             conn,
-            ClientEvent::Opened(Box::new(DeviceGrant::owner())),
+            ClientEvent::Opened(Box::new(DeviceGrant::owner()), Came::Here),
         ));
         let capabilities = json!({ "elicitation": elicitation, "_meta": localixd_contracts::meta::advertisement() });
         let info = json!({ "protocolVersion": 2, "capabilities": capabilities, "info": { "name": "t", "version": "0" } });

@@ -21,7 +21,9 @@ use localixd_contracts::ext::account::{
 use localixd_contracts::frame::{Inbound, ReqId, ToClient};
 use localixd_contracts::time::{Now, Timestamp};
 use localixd_contracts::wire::Open;
-use localixd_core::{AccountAnswer, AccountAsk, Boot, ClientEvent, ConnId, Core, Effect, Input};
+use localixd_core::{
+    AccountAnswer, AccountAsk, Boot, Came, ClientEvent, ConnId, Core, Effect, Input,
+};
 use serde_json::{Value, json};
 
 #[path = "account/machines.rs"]
@@ -179,7 +181,10 @@ impl Rig {
     fn client(&mut self, grant: DeviceGrant) -> ConnId {
         self.conns += 1;
         let conn = ConnId::new(self.conns);
-        self.feed(Input::Client(conn, ClientEvent::Opened(Box::new(grant))));
+        self.feed(Input::Client(
+            conn,
+            ClientEvent::Opened(Box::new(grant), Came::Here),
+        ));
         let caps = json!({ "_meta": localixd_contracts::meta::advertisement() });
         let hello = json!({ "protocolVersion": 2, "capabilities": caps,
                             "info": { "name": "t", "version": "0" } });
@@ -192,7 +197,7 @@ impl Rig {
         self.conns += 1;
         let conn = ConnId::new(self.conns);
         let grant = Box::new(DeviceGrant::owner());
-        self.feed(Input::Client(conn, ClientEvent::Opened(grant)));
+        self.feed(Input::Client(conn, ClientEvent::Opened(grant, Came::Here)));
         conn
     }
 

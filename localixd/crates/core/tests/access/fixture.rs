@@ -14,8 +14,8 @@ use std::collections::BTreeMap;
 
 use localixd_core::access::{ACCESS_ASK, Settings};
 use localixd_core::{
-    Boot, ClientEvent, ConnId, Core, DevicesAsk, Effect, Input, ReadAnswer, ReadCall, StoreAnswer,
-    StoreCall,
+    Boot, Came, ClientEvent, ConnId, Core, DevicesAsk, Effect, Input, ReadAnswer, ReadCall,
+    StoreAnswer, StoreCall,
 };
 use serde_json::{Value, json};
 
@@ -134,7 +134,10 @@ impl Daemon {
     pub(crate) fn client_with(&mut self, grant: DeviceGrant, capabilities: &Value) -> ConnId {
         self.next_conn += 1;
         let conn = ConnId::new(self.next_conn);
-        self.feed(Input::Client(conn, ClientEvent::Opened(Box::new(grant))));
+        self.feed(Input::Client(
+            conn,
+            ClientEvent::Opened(Box::new(grant), Came::Here),
+        ));
         let info = json!({ "protocolVersion": 2, "capabilities": capabilities, "info": { "name": "t", "version": "0" } });
         let req = self.send(conn, "initialize", info);
         self.answers(conn, req);

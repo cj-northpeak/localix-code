@@ -19,7 +19,8 @@ use localixd_contracts::ids::HarnessId;
 use localixd_contracts::store::{HarnessFacts, SessionRecord};
 use localixd_contracts::time::Now;
 use localixd_core::{
-    Boot, ClientEvent, ConnId, Core, Effect, HarnessConn, HarnessEntry, Input, Print, ReadCall,
+    Boot, Came, ClientEvent, ConnId, Core, Effect, HarnessConn, HarnessEntry, Input, Print,
+    ReadCall,
 };
 use serde_json::{Value, json};
 
@@ -297,7 +298,10 @@ impl Rig {
     pub(crate) fn client_called(&mut self, grant: DeviceGrant, who: &Value) -> ConnId {
         self.conns += 1;
         let conn = ConnId::new(self.conns);
-        self.feed(Input::Client(conn, ClientEvent::Opened(Box::new(grant))));
+        self.feed(Input::Client(
+            conn,
+            ClientEvent::Opened(Box::new(grant), Came::Here),
+        ));
         let info = json!({ "protocolVersion": 2, "capabilities": { "_meta": localixd_contracts::meta::advertisement() }, "info": who });
         self.request(conn, "initialize", info);
         self.got.remove(&conn);

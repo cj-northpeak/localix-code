@@ -243,9 +243,10 @@ fn one_short_word_is_heard_once_it_is_followed_by_silence() {
     }
 }
 
-/// The recogniser gives a lone "да" and takes it back as the voice ends, where no answer is expected.
+/// The recogniser shows a lone "да" and takes it back as the voice ends: heard once more by itself, it
+/// is the text.
 #[test]
-fn a_word_that_was_seen_is_the_text() {
+fn a_lone_word_that_was_taken_back_is_heard_once_more() {
     let Some(files) = files() else { return };
     let mut rig = Rig::over(&files);
     rig.order(asked(1, &["en", "ru"], PACK));

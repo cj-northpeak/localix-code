@@ -7,6 +7,7 @@ use localixd_contracts::ext::sign_in::{AuthFlow, AuthMethodKind};
 use localixd_contracts::frame::ToHarness;
 
 use super::*;
+use crate::Came;
 use crate::effect::Effect;
 use crate::harnesses::{Declared, FlowChange, Launch, SignInRule, SignInRun};
 
@@ -27,7 +28,9 @@ fn entry_set(name: &str) -> HarnessEntry {
 fn world_set() -> World {
     let pool = Pool::new(vec![entry_set("a")], Some(id("a")));
     let mut world = World::new("0".to_owned(), pool, 1, 0);
-    world.peers.open(ConnId::new(1), DeviceGrant::owner());
+    world
+        .peers
+        .open(ConnId::new(1), DeviceGrant::owner(), Came::Here);
     world
         .peers
         .initialized(ConnId::new(1), crate::Speaks::Extension);
@@ -135,7 +138,9 @@ fn a_terminal_method_tells_the_flows_its_definition_declares() {
     ];
     let pool = Pool::new(vec![entry], Some(id("a")));
     let mut world = World::new("0".to_owned(), pool, 1, 0);
-    world.peers.open(ConnId::new(1), DeviceGrant::owner());
+    world
+        .peers
+        .open(ConnId::new(1), DeviceGrant::owner(), Came::Here);
     call(&mut Auth, &mut world, 1, "auth/status", json!({}));
     let terminal = json!([
         { "type": "agent", "methodId": "browser", "name": "Browser" },

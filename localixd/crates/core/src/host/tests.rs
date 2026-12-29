@@ -15,7 +15,7 @@ use crate::effect::Effect;
 use crate::harnesses::{HarnessEntry, Pool};
 use crate::io::{ReadAnswer, ReadCall};
 use crate::machine::{self, Caller, Machine, Reply};
-use crate::{ConnId, HarnessConn, World};
+use crate::{Came, ConnId, HarnessConn, World};
 
 mod followed;
 mod installs;
@@ -32,7 +32,9 @@ fn entry(name: &str, state: HarnessStateKind, found: &str) -> HarnessEntry {
 fn world(entries: Vec<HarnessEntry>) -> World {
     let mut world = World::new("0".to_owned(), Pool::new(entries, None), 1, 0);
     for conn in [1, 2] {
-        world.peers.open(ConnId::new(conn), DeviceGrant::owner());
+        world
+            .peers
+            .open(ConnId::new(conn), DeviceGrant::owner(), Came::Here);
         world
             .peers
             .initialized(ConnId::new(conn), crate::Speaks::Extension);

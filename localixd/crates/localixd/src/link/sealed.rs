@@ -44,6 +44,7 @@ use crate::link::KeeperMail;
 use localixd_channels::{ChannelId, Endpoint};
 use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::ids::DeviceId;
+use localixd_core::Came;
 use localixd_e2e::wire::Close;
 use localixd_e2e::{Body, Opener, Sealer};
 use localixd_transport::{StreamFrames, StreamSender};
@@ -244,6 +245,7 @@ impl Carrier {
         let accepted = Accepted {
             lines: (Box::pin(sink(to_device)), Box::pin(stream(from_device))),
             grant,
+            came: Came::Away,
             ends_daemon: false,
             revoke: Some(revoke),
             regranted: Some(Arc::clone(&self.regranted)),

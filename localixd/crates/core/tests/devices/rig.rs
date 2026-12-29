@@ -14,7 +14,7 @@ use localixd_contracts::ids::DeviceId;
 use localixd_contracts::time::{Now, Timestamp};
 use localixd_core::access::Settings;
 use localixd_core::{
-    Boot, ClientEvent, ConnId, Core, DevicesAnswer, DevicesAsk, Effect, Input, Log,
+    Boot, Came, ClientEvent, ConnId, Core, DevicesAnswer, DevicesAsk, Effect, Input, Log,
 };
 use serde_json::{Value, json};
 
@@ -212,7 +212,10 @@ impl Daemon {
         self.next_conn += 1;
         let conn = ConnId::new(self.next_conn);
         self.grants.push(grant.clone());
-        self.feed(Input::Client(conn, ClientEvent::Opened(Box::new(grant))));
+        self.feed(Input::Client(
+            conn,
+            ClientEvent::Opened(Box::new(grant), Came::Here),
+        ));
         let meta = json!({ "ai.localix/protocol": protocol });
         let info = json!({ "protocolVersion": 2, "capabilities": { "_meta": meta }, "info": { "name": "t", "version": "0" } });
         let answer = self.call(conn, "initialize", info).unwrap();

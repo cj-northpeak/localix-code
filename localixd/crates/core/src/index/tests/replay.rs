@@ -16,7 +16,7 @@ use super::super::changes::{Changes, Where};
 use crate::harnesses::Pool;
 use crate::numbered::CHANGES_KEPT;
 use crate::numbered::epoch_of;
-use crate::{ConnId, Effect, Speaks, World};
+use crate::{Came, ConnId, Effect, Speaks, World};
 
 fn location(visible: bool) -> Where {
     Where {
@@ -133,10 +133,12 @@ fn only_subscribed_peers_in_scope_receive_the_same_change() {
         (3, DeviceGrant::owner(), Speaks::Extension),
         (4, DeviceGrant::owner(), Speaks::Plain),
     ] {
-        world.peers.open(ConnId::new(id), grant);
+        world.peers.open(ConnId::new(id), grant, Came::Here);
         world.peers.initialized(ConnId::new(id), speaks);
     }
-    world.peers.open(ConnId::new(5), DeviceGrant::owner());
+    world
+        .peers
+        .open(ConnId::new(5), DeviceGrant::owner(), Came::Here);
     let zero = index.changes(&mut world).cursor();
     index.tell(
         &mut world,

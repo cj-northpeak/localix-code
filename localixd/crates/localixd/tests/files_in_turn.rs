@@ -20,7 +20,7 @@ use localixd::log::Logger;
 use localixd::shell::{self, MAILBOX, Mail};
 use localixd::store::{Queues, StoreLink};
 use localixd_contracts::access::DeviceGrant;
-use localixd_core::{Core, Input};
+use localixd_core::{Came, Core, Input};
 use localixd_store::SqliteStore;
 use localixd_testkit::boot;
 use serde_json::{Value, json};
@@ -58,6 +58,7 @@ async fn two_calls_sent_at_once_make_no_git_folder_between_them() {
     let accepted = Accepted {
         lines: localixd_transport::over(read, write, 32 << 20),
         grant: DeviceGrant::owner(),
+        came: Came::Here,
         ends_daemon: false,
         revoke: None,
         regranted: None,

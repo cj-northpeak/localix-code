@@ -3,7 +3,7 @@
 
 use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::frame::ReqId;
-use localixd_core::{ClientEvent, ConnId, Ended, HarnessEvent, Input};
+use localixd_core::{Came, ClientEvent, ConnId, Ended, HarnessEvent, Input};
 use serde_json::{Value, json};
 
 use crate::rig::{Asked, CWD, Got, NO_ANSWER, Rig};
@@ -115,7 +115,7 @@ impl Chat {
         let conn = ConnId::new(self.rig.conns);
         let grant = Box::new(DeviceGrant::owner());
         self.rig
-            .feed(Input::Client(conn, ClientEvent::Opened(grant)));
+            .feed(Input::Client(conn, ClientEvent::Opened(grant, Came::Here)));
         let info = json!({ "protocolVersion": 2, "capabilities": {}, "info": { "name": "t", "version": "0" } });
         self.rig.request(conn, "initialize", info);
         self.open(conn);

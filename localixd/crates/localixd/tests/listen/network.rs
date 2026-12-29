@@ -2,16 +2,22 @@
 //! `daemon.toml`, and the start's log says where each came from; this machine connects to a port
 //! other machines reach, as the allow list always lets it in; and protected mode refuses such a
 //! port at start, before the socket is claimed, unless both an allow list and `--insecure` are
-//! given, saying what to add. And whoever holds a port's connections open holds up nobody on the
+//! given, saying what to add. The owner's token opens ACP from elsewhere too, and no microphone here. And
+//! whoever holds a port's connections open holds up nobody on the
 //! socket.
 
+use std::net::{IpAddr, UdpSocket};
 use std::process::Output;
 use std::time::{Duration, Instant};
 
 use crate::support::{WITHIN, daemon, free_port, open, stop, tcp};
+use futures::{SinkExt as _, StreamExt as _};
 use localixd_conformance::Home;
 use localixd_transport::Socket;
+use serde_json::{Value, json};
+use tokio::net::TcpStream;
 use tokio::process::Child;
+use tokio_tungstenite::tungstenite::Message;
 
 /// `serve` with `args` on `home`, its log at `info`, once its socket answers.
 async fn serve_with(home: &Home, args: &[&str]) -> Child {
@@ -83,6 +89,66 @@ async fn a_port_other_machines_reach_lets_this_machine_in_with_an_allow_list_and
     );
     assert!(said.contains("\"allow_from\":\"daemon.toml\""), "{said}");
     assert!(logged(&home, "tcp.insecure").contains("plain ws://"));
+}
+
+/// This machine's address on a network, where it is on one: whoever connects to it from here is, to the
+/// listener, as far as any other machine there. Nothing is sent.
+fn address() -> Option<IpAddr> {
+    let probe = UdpSocket::bind("0.0.0.0:0").ok()?;
+    probe.connect("192.0.2.1:9").ok()?;
+    let ip = probe.local_addr().ok()?.ip();
+    (!ip.is_loopback() && !ip.is_unspecified()).then_some(ip)
+}
+
+/// What the owner at `ip` is refused with as it asks for this machine's microphone.
+async fn microphone_at(home: &Home, ip: IpAddr, port: u16) -> Value {
+    let token = std::fs::read_to_string(home.path().join("token")).unwrap();
+    let auth = format!("Bearer {}", token.trim());
+    let stream = TcpStream::connect((ip, port)).await.unwrap();
+    let url = format!("ws://{ip}:{port}/acp");
+    let mut socket = open(stream, &url, &[("authorization", &auth)]).await;
+    let info = json!({ "name": "listen-test", "version": "0" });
+    let hello = json!({ "protocolVersion": 2, "capabilities": {}, "info": info });
+    let start = json!({ "source": "machine" });
+    for (id, method, params) in [
+        (1, "initialize", hello),
+        (2, "_ai.localix/voice/start", start),
+    ] {
+        let asked = json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params });
+        let asked = Message::text(asked.to_string());
+        socket.send(asked).await.unwrap();
+    }
+    loop {
+        let heard = tokio::time::timeout(WITHIN, socket.next()).await.unwrap();
+        let heard: Value =
+            serde_json::from_str(heard.unwrap().unwrap().to_text().unwrap()).unwrap();
+        if heard["id"] == 2 {
+            return heard["error"].clone();
+        }
+    }
+}
+
+/// The microphone is the room's: whoever has the owner's token elsewhere may not open it, and who is
+/// here is refused only for having no language, so that none is opened by this test either.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_owners_token_opens_the_microphone_from_this_machine_alone() {
+    let Some(ip) = address() else {
+        eprintln!("left out: this machine is on no network");
+        return;
+    };
+    let home = Home::new();
+    let port = free_port();
+    let listen = format!("0.0.0.0:{port}");
+    let allow = ip.to_string();
+    let args = ["--listen", &listen, "--insecure", "--allow", &allow];
+    let serve = serve_with(&home, &args).await;
+    drop(tcp(port).await);
+    let away = microphone_at(&home, ip, port).await;
+    assert_eq!(away["code"], -32003, "{away}");
+    assert_eq!(away["data"]["reason"], "not-here", "{away}");
+    let here = microphone_at(&home, IpAddr::from([127, 0, 0, 1]), port).await;
+    assert_eq!(here["code"], -32600, "{here}");
+    stop(serve).await;
 }
 
 async fn refused(home: &Home, args: &[&str]) -> String {

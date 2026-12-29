@@ -34,18 +34,16 @@ impl Words {
         }
     }
 
-    /// The whole text after the recogniser's last events. It may think better of a lone short word as
-    /// it ends and give none at all: the person has seen that word and said it, so it stays.
+    /// The whole text after the recogniser's last events. A word it takes back as it ends is not of
+    /// it: the text may answer for the person, and what they did not say for sure may not.
     pub(crate) fn end(&mut self, last: Vec<Event>) -> String {
-        let seen = self.whole();
         self.take(last);
-        let text = self.whole();
-        if text.is_empty() { seen } else { text }
+        self.whole()
     }
 
-    /// The whole text once nothing more comes. The recogniser ends a thought that was cut off with
+    /// The whole text as it stands. The recogniser ends a thought that was cut off with
     /// three dots; the person said none, so they go.
-    fn whole(&self) -> String {
+    pub(crate) fn whole(&self) -> String {
         let text = format!("{} {}", self.settled, self.open);
         let text = text.trim();
         let said = text.strip_suffix("...").or_else(|| text.strip_suffix('…'));
@@ -67,7 +65,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_word_that_was_seen_is_not_taken_back_as_the_voice_ends() {
+    fn a_word_taken_back_as_the_voice_ends_is_not_in_its_text() {
         let nothing = || {
             vec![Event::Partial {
                 open: Vec::new(),
@@ -78,8 +76,7 @@ mod tests {
             settled: String::new(),
             open: "Да...".to_owned(),
         };
-        assert_eq!(words.end(nothing()), "Да");
-        assert_eq!(Words::default().end(nothing()), "");
+        assert_eq!(words.end(nothing()), "");
     }
 
     #[test]

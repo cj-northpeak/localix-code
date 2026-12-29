@@ -281,7 +281,7 @@ impl Core {
 
     fn client(&mut self, conn: ConnId, event: ClientEvent) {
         match event {
-            ClientEvent::Opened(grant) => self.world.peers.open(conn, *grant),
+            ClientEvent::Opened(grant, came) => self.world.peers.open(conn, *grant, came),
             ClientEvent::Request { req, call } => match call {
                 Ok(call) => self.call(Caller { conn, req }, call),
                 Err(error) => self.world.answer(conn, req, Err(error)),

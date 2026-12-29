@@ -16,7 +16,7 @@ use localixd_contracts::meta::{
     LOCALIX_PROTOCOL, OLDEST_CLIENT_PROTOCOL, PROTOCOL, advertisement_of,
 };
 use localixd_contracts::time::Now;
-use localixd_core::{Boot, ClientEvent, ConnId, Core, Effect, Input};
+use localixd_core::{Boot, Came, ClientEvent, ConnId, Core, Effect, Input};
 use serde_json::{Value, json};
 
 /// The extension's number in the daemon's answer to a client that said `said`, in both places it
@@ -39,7 +39,10 @@ fn answered(said: u32) -> (Value, Value) {
         asides: Vec::new(),
     });
     let conn = ConnId::new(1);
-    let opened = Input::Client(conn, ClientEvent::Opened(Box::new(DeviceGrant::owner())));
+    let opened = Input::Client(
+        conn,
+        ClientEvent::Opened(Box::new(DeviceGrant::owner()), Came::Here),
+    );
     let _: Vec<Effect> = core.on(Now::from_millis(1), opened).collect();
     let hello = json!({
         "protocolVersion": 2,

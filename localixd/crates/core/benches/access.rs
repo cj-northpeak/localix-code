@@ -22,7 +22,7 @@ use localixd_contracts::protocol::Target;
 use localixd_contracts::time::Now;
 use localixd_core::access::{Reach, decision_for, needs_of, reaches_this_machine};
 use localixd_core::boundary::crossing;
-use localixd_core::{Boot, ClientEvent, ConnId, Core, HarnessEntry, Input, Launch};
+use localixd_core::{Boot, Came, ClientEvent, ConnId, Core, HarnessEntry, Input, Launch};
 use serde_json::json;
 
 const GATE: Duration = Duration::from_micros(5);
@@ -119,7 +119,10 @@ fn main() -> ExitCode {
 
     let now = Now::from_millis(1);
     let mut core = core();
-    let opened = Input::Client(ConnId::new(1), ClientEvent::Opened(Box::new(viewer())));
+    let opened = Input::Client(
+        ConnId::new(1),
+        ClientEvent::Opened(Box::new(viewer()), Came::Here),
+    );
     core.on(now, opened).for_each(drop);
     let init = json!({ "protocolVersion": 2, "capabilities": { "_meta": localixd_contracts::meta::advertisement() }, "info": { "name": "b", "version": "0" } });
     core.on(now, request(1, "initialize", init)).for_each(drop);

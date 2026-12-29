@@ -1,19 +1,16 @@
 //! A Mac's microphone, through Core Audio. macOS asks the person the first time, with the reason
 //! written inside the program (`crates/localixd/macos/Info.plist`); one it keeps from us gives
-//! exact zeros, which `hearing.rs` knows for a refusal.
+//! exact zeros, which `start.rs` knows for a refusal.
 
-use std::sync::mpsc::{SyncSender, TrySendError};
+use std::sync::mpsc::SyncSender;
 
 use cpal::traits::{DeviceTrait as _, HostTrait as _, StreamTrait as _};
 use cpal::{Device, ErrorKind, InputCallbackInfo, Stream, StreamConfig};
 use localixd_contracts::ext::voice::VoiceEnd;
 
-use super::resample::Resample;
+use super::pieces::Pieces;
 use super::{Microphone, OnFall};
 use crate::hearing::Part;
-
-/// Samples in one part: a tenth of a second, as a client sends its own.
-const PART: usize = 1_600;
 
 /// The microphone while it is open; dropped, it is let go.
 pub(crate) struct Recording {
@@ -58,20 +55,11 @@ impl Microphone for Recording {
         let device = chosen().ok_or(VoiceEnd::NoMicrophone)?;
         let config: StreamConfig = device.default_input_config().map_err(why)?.into();
         let channels = config.channels.max(1);
-        let mut resample = Resample::new(config.sample_rate);
-        let mut held: Vec<f32> = Vec::new();
         let (gone, wake) = (fell.clone(), to.clone());
-        // Both run on a thread of the system's that may not wait: a voice that takes no more for
-        // the whole of its line stands still, and is ended.
-        let heard = move |sound: &[f32], _: &InputCallbackInfo| {
-            resample.push(mono(sound, channels), &mut held);
-            while held.len() >= PART {
-                let part = held.drain(..PART).collect();
-                if let Err(TrySendError::Full(_)) = to.try_send(Part::Sound(part)) {
-                    fell(VoiceEnd::Broken);
-                }
-            }
-        };
+        // The stream owns it and drops it once the system calls no more, before its own drop returns.
+        let mut pieces = Pieces::new(config.sample_rate, to, fell);
+        // Both run on a thread of the system's that may not wait.
+        let heard = move |sound: &[f32], _: &InputCallbackInfo| pieces.hear(mono(sound, channels));
         let failed = move |error: cpal::Error| {
             if let Some(why) = ends(&error) {
                 gone(why);

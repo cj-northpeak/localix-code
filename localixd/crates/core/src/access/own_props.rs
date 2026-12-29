@@ -16,7 +16,7 @@ use super::{Access, Gate};
 use crate::harnesses::Pool;
 use crate::machine::{Caller, Machine as _};
 use crate::sessions::{self, Event, Making};
-use crate::{ConnId, World, machine, route};
+use crate::{Came, ConnId, World, machine, route};
 
 /// The connections: two programs of this machine, and another device's.
 const HERE: ConnId = ConnId::new(1);
@@ -33,7 +33,7 @@ fn world() -> World {
         (AWAY, away),
     ];
     for (conn, grant) in grants {
-        world.peers.open(conn, grant);
+        world.peers.open(conn, grant, Came::Here);
     }
     world
 }

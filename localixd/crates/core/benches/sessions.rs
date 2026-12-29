@@ -23,8 +23,8 @@ use localixd_contracts::frame::{AskId, Inbound, ReqId, ToClient, ToHarness};
 use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::time::Now;
 use localixd_core::{
-    Boot, ClientEvent, ConnId, Core, Effect, FolderRead, HarnessConn, HarnessEntry, Input, Launch,
-    ReadAnswer, ReadCall, StoreAnswer, StoreCall,
+    Boot, Came, ClientEvent, ConnId, Core, Effect, FolderRead, HarnessConn, HarnessEntry, Input,
+    Launch, ReadAnswer, ReadCall, StoreAnswer, StoreCall,
 };
 use serde_json::{Value, json};
 
@@ -180,7 +180,7 @@ impl Rig {
     fn client(&mut self, conn: u64) -> ConnId {
         let conn = ConnId::new(conn);
         let grant = Box::new(DeviceGrant::owner());
-        self.feed(Input::Client(conn, ClientEvent::Opened(grant)));
+        self.feed(Input::Client(conn, ClientEvent::Opened(grant, Came::Here)));
         let info = json!({ "protocolVersion": 2, "capabilities": { "_meta": localixd_contracts::meta::advertisement() }, "info": { "name": "b", "version": "0" } });
         self.request(conn, "initialize", info);
         conn

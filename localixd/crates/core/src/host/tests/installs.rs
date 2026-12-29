@@ -11,7 +11,7 @@ use crate::harnesses::Pool;
 use crate::host::Host;
 use crate::io::WatchCall;
 use crate::machine::{self, Machine};
-use crate::{ConnId, World};
+use crate::{Came, ConnId, World};
 
 /// The first client listening: the folders followed, and the check that finds what came while
 /// nobody did answered with the harnesses as they are.
@@ -71,7 +71,9 @@ fn install_folders_are_followed_while_a_client_listens_but_the_daemons_own() {
     let mut host = Host::new(Some("/home/x/.localixd".to_owned()));
     host.settle(&mut world);
     assert_eq!(follows(&mut world), [], "nobody listens yet");
-    world.peers.open(ConnId::new(1), DeviceGrant::owner());
+    world
+        .peers
+        .open(ConnId::new(1), DeviceGrant::owner(), Came::Here);
     world
         .peers
         .initialized(ConnId::new(1), crate::Speaks::Extension);
@@ -209,7 +211,9 @@ fn path_folders_are_followed_and_the_first_listener_checks_again() {
         first,
         vec![entry("a", HarnessStateKind::Ready, "1.0.0")],
     ));
-    world.peers.open(ConnId::new(1), DeviceGrant::owner());
+    world
+        .peers
+        .open(ConnId::new(1), DeviceGrant::owner(), Came::Here);
     world
         .peers
         .initialized(ConnId::new(1), crate::Speaks::Extension);

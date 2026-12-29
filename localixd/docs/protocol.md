@@ -407,8 +407,9 @@ server's `_meta`: an application's window on the desk, where a chat begun on a p
 tools. From then until it closes it is asked for such a chat's calls under the id `<name>/<chat>`,
 before a client elsewhere that declared the server and after one on this machine that declared it
 in that very chat. From any other device the key says nothing. A client that names the server with
-`false` there serves it to nobody: its chat is given the server, and the application's window that
-serves every chat is asked for it, as for a small window of the same application.
+`false` there serves it to nobody, that chat no more if it did before: its chat is given the server, and
+the application's window that serves every chat is asked for it, as for a small window of the same
+application.
 
 ```json acp-v2 McpServerAcp
 { "name": "window", "serverId": "window/draft-1", "_meta": { "ai.localix/everyChat": true } }
@@ -1780,8 +1781,8 @@ is `-32603` with the reason `this daemon keeps no sign-in: run localixd serve`.
 Turns this machine's remote access on (`{"on": true}`) or off ([link.md](link.md#remote-access)):
 on, the machine links to the relay while it is signed in; off, it tells the relay, then closes
 the link, and everything on the machine works as before. The answer is empty; the change comes as
-`_ai.localix/auth/changed` with `remote` and `link`. Only a client on this machine may, the
-socket's `local` or the embedded bridge: any other device is refused `-32003` with the reason
+`_ai.localix/auth/changed` with `remote` and `link`. Only a client on this machine may, `local` on the
+socket or a loopback address or the embedded bridge: any other is refused `-32003` with the reason
 `not-here`, whatever its grant (turning it off from afar would end its own way in), and it needs
 `account.manage`. With the relay off it is `-32600`.
 
@@ -1853,7 +1854,8 @@ shell a device could run the program itself.
   seconds under the subprotocol `localix-screen.v1`. Its binary frames are the bytes of a `screen`
   channel ([channels.md](channels.md#screens)), both ways, cut anywhere. The connection's end ends the
   view; it closes `1000` when the screen ended and `4502`, with why, when it showed nothing. A device
-  that came another way opens a `screen` channel instead and is refused `-32003` with `not-here`.
+  that came another way, the owner's token on another machine included, opens a `screen` channel instead
+  and is refused `-32003` with `not-here`.
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":61,"method":"_ai.localix/screens/list","params":{}}
@@ -1880,7 +1882,8 @@ written to a file or to the log.
   `failed` with `why`: `offline`, `damaged` (what came is not what was pinned), `space`, `unsupported`
   (this daemon was built without hearing) or `broken`. `packs` has every pack there is, with its
   languages and its `size` to download. `languages` are the codes the person speaks, always of packs
-  that are ready; `microphone` is whether this machine can record a voice itself, found as the
+  that are ready, and none while `engine` is not, for nothing is heard without it: those chosen are told
+  again once it is; `microphone` is whether this machine can record a voice itself, found as the
   daemon starts: a Mac with a microphone. Free.
 - `add` brings a pack, and the files every pack needs where they are not here, and answers at once; `languages`, at least
   one of the pack's, are turned on when it is ready. Asked for again after a failure, it is brought
@@ -1890,11 +1893,14 @@ written to a file or to the log.
   voice's language is told among these alone. It needs `sessions.prompt`; `add` and `remove` need
   `daemon.update`, as installing an agent does.
 - `start` begins a voice and answers its id. `source` is `client`, whose sound the client sends as
-  `voice/audio`, or `machine`: this machine's own microphone, for a client on the machine alone (any
-  other is refused `-32003` with `not-here`). `phrases`, at most 64 of 64 characters, are names likely
+  `voice/audio`, or `machine`: this machine's own microphone, for a client on the machine alone: the
+  device `local` on its socket or a loopback address. Any other is refused `-32003` with `not-here`, one
+  that has the owner's token on another machine too. At its first use macOS asks the person, who has 30
+  seconds to answer before the voice ends `microphone-refused`. `phrases`, at most 64 of 64 characters, are names likely
   to be said. It needs `sessions.prompt`: who may not write to an agent may not speak to one.
 - `finish` ends a voice and answers its final words, `text`, and the `language` they were taken for,
-  `null` where it could not be told; the client puts them where the person was typing.
+  `null` where it could not be told; the client puts them where the person was typing. A word that was
+  heard and then taken back is not among them.
 - `cancel` forgets a voice; one that is over already is no error. `finish` and `cancel` are free: only
   the connection that began a voice can name it.
 

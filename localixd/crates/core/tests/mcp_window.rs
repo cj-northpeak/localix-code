@@ -314,3 +314,29 @@ fn a_closed_application_is_named_as_it_named_itself() {
          to use them."
     );
 }
+
+/// A small window that says the application's own window serves the tools is not whom the agent is told
+/// to open.
+#[test]
+fn the_client_that_serves_is_named_and_not_the_one_that_says_it_does_not() {
+    let mut rig = Rig::new().bridged(BASE);
+    let named = |title: &str| json!({ "name": "app", "title": title, "version": "1" });
+    let main = rig.client_called(DeviceGrant::owner(), &named("Trading Desk"));
+    session_with_window(&mut rig, main, CWD, "window/main");
+    let small = rig.client_called(DeviceGrant::owner(), &named("A card"));
+    let mut elsewhere = window("window/small");
+    elsewhere[0]["_meta"]["ai.localix/everyChat"] = false.into();
+    let params = json!({ "cwd": CWD, "mcpServers": elsewhere });
+    rig.request(small, "session/new", params);
+    let asked = rig.take("session/new");
+    let url = asked.params["mcpServers"][0]["url"].as_str().unwrap();
+    let _ = post(&mut rig, 1, url, request(1, "tools/call"));
+    let (ask, _) = asked_mcp(&mut rig, main);
+    rig.answer_ask(main, ask, json!({ "result": { "content": [] } }));
+    rig.close(main);
+    let Some(McpReply::Answer(closed)) = post(&mut rig, 2, url, request(2, "tools/call")) else {
+        panic!("expected the bridge's own answer");
+    };
+    let text = closed["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(text.starts_with("Trading Desk serves"), "{text}");
+}

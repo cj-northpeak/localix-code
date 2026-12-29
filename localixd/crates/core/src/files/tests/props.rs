@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use crate::access::ACCESS_ASK;
 use crate::io::{FilesDone, FilesOp, FolderRead, ReadAnswer, ReadCall};
-use crate::{Boot, ClientEvent, ConnId, Core, Effect, Input};
+use crate::{Boot, Came, ClientEvent, ConnId, Core, Effect, Input};
 
 /// The folders as a client names them, and where each really is: one inside another, a link into
 /// it, one apart, and one no device but the owner's may write in.
@@ -122,7 +122,7 @@ impl Rig {
     }
 
     fn open(&mut self, conn: u64, grant: DeviceGrant) {
-        let opened = ClientEvent::Opened(Box::new(grant));
+        let opened = ClientEvent::Opened(Box::new(grant), Came::Here);
         self.feed(Input::Client(ConnId::new(conn), opened));
         let ours = json!({ "_meta": localixd_contracts::meta::advertisement() });
         let info = json!({ "protocolVersion": 2, "capabilities": ours, "info": { "name": "t", "version": "0" } });

@@ -1,9 +1,13 @@
 //! The sound a voice begins with, held until its language is known: how much of it is kept, when a
 //! pause ends a short one, and whether the microphone gives any sound at all.
 
+use std::sync::{Arc, OnceLock};
+
 use localixd_contracts::ext::voice::VoiceEnd;
+use tinyasr::Vad;
 
 use crate::fault::Fell;
+use crate::speech::Speech;
 
 /// Samples in a second of what the models hear.
 pub(crate) const SECOND: usize = 16_000;
@@ -18,6 +22,21 @@ pub(crate) const HELD: usize = 30 * SECOND;
 const QUIET: usize = 2 * SECOND;
 /// A microphone the system keeps silent gives exact zeros; a real one never does for this long.
 const REFUSED: usize = SECOND;
+/// It gives them too while the system asks the person, at the first use, whether we may have it: they
+/// have this long to read that and answer.
+const ASKED: usize = 30 * SECOND;
+
+/// Whether the person has had their time to answer the system's question about the microphone: it gave
+/// a sound once, or was silent for all of [`ASKED`]. One for every voice, for it is asked once.
+#[derive(Clone, Default)]
+pub(crate) struct Answered(Arc<OnceLock<()>>);
+
+/// `word` with as much silence before it as the recogniser needs to hear one word.
+pub(crate) fn after_silence(word: &[f32]) -> Vec<f32> {
+    let mut sound = vec![0.0; BEFORE];
+    sound.extend_from_slice(word);
+    sound
+}
 
 /// What a voice began with.
 pub(crate) struct Start {
@@ -26,6 +45,8 @@ pub(crate) struct Start {
     pub(crate) sure: bool,
     /// Nothing comes after it.
     pub(crate) finishing: bool,
+    /// The speech in it.
+    heard: Speech,
     /// How much speech was in it when there was last more, and how much sound had come by then.
     speech: (usize, usize),
     /// Where the speech began.
@@ -33,32 +54,69 @@ pub(crate) struct Start {
     /// The exact zeros this machine's microphone began with; none once it gave a sound, or for a
     /// voice its client records.
     zeros: Option<usize>,
+    answered: Answered,
 }
 
 impl Start {
-    /// `sure`: its language is known; `recorded`: by this machine's own microphone.
-    pub(crate) fn new(sure: bool, recorded: bool) -> Self {
+    /// `sure`: its language is known; `recorded`: by this machine's own microphone, whose permission
+    /// stands as `answered` says.
+    pub(crate) fn new(sure: bool, recorded: bool, answered: &Answered) -> Self {
         Self {
             sound: Vec::new(),
             sure,
             finishing: false,
+            heard: Speech::default(),
             speech: (0, 0),
             begins: 0,
             zeros: recorded.then_some(0),
+            answered: answered.clone(),
         }
     }
 
     /// What was in it was no word: it begins again.
     pub(crate) fn anew(&mut self) {
         self.sound.clear();
+        self.heard = Speech::default();
         (self.speech, self.begins) = ((0, 0), 0);
     }
 
     pub(crate) fn hold(&mut self, sound: &[f32]) -> Result<(), Fell> {
         self.refused(sound)?;
         self.sound.extend_from_slice(sound);
-        let old = self.sound.len().saturating_sub(HELD);
-        self.sound.drain(..old);
+        self.lose(self.sound.len().saturating_sub(HELD));
+        Ok(())
+    }
+
+    /// Lets go of the oldest `gone` samples.
+    fn lose(&mut self, gone: usize) {
+        self.sound.drain(..gone);
+        self.heard.moved(gone, 0);
+    }
+
+    /// Listens for speech in what the sound grew by.
+    pub(crate) fn listen(&mut self, vad: &Vad, sound: &[f32]) {
+        self.heard.hear(vad, sound);
+    }
+
+    /// How much of the sound is speech.
+    pub(crate) fn spoken(&self) -> usize {
+        self.heard.len(self.sound.len())
+    }
+
+    /// The speech alone.
+    pub(crate) fn speech(&self) -> Vec<f32> {
+        self.heard.of(&self.sound)
+    }
+
+    /// Nothing comes after what came.
+    ///
+    /// # Errors
+    /// The microphone gave nothing at all, which is no silence of the person's.
+    pub(crate) fn finish(&mut self) -> Result<(), Fell> {
+        self.finishing = true;
+        if self.zeros.is_some_and(|zeros| zeros >= REFUSED) {
+            return Err(VoiceEnd::MicrophoneRefused.into());
+        }
         Ok(())
     }
 
@@ -76,8 +134,7 @@ impl Start {
     /// Lets go of sound nobody has spoken in, but for what a word may have begun in.
     pub(crate) fn rest(&mut self) {
         if self.speech.0 == 0 {
-            let old = self.sound.len().saturating_sub(QUIET);
-            self.sound.drain(..old);
+            self.lose(self.sound.len().saturating_sub(QUIET));
         }
     }
 
@@ -85,8 +142,9 @@ impl Start {
     /// with less it mostly hears nothing, and what is missing is added.
     pub(crate) fn short(&mut self) {
         let old = self.begins.saturating_sub(BEFORE);
-        self.sound.drain(..old);
+        self.lose(old);
         let missing = BEFORE.saturating_sub(self.begins);
+        self.heard.moved(0, missing);
         self.sound.splice(..0, std::iter::repeat_n(0.0, missing));
     }
 
@@ -95,9 +153,15 @@ impl Start {
         let Some(zeros) = self.zeros else {
             return Ok(());
         };
+        let zeros = zeros + sound.len();
         let silent = sound.iter().all(|sample| *sample == 0.0);
-        self.zeros = silent.then_some(zeros + sound.len());
-        if silent && zeros + sound.len() >= REFUSED {
+        self.zeros = silent.then_some(zeros);
+        let answered = self.answered.0.get().is_some();
+        let refused = silent && zeros >= if answered { REFUSED } else { ASKED };
+        if refused || !silent {
+            self.answered.0.get_or_init(|| ());
+        }
+        if refused {
             return Err(VoiceEnd::MicrophoneRefused.into());
         }
         Ok(())
@@ -108,26 +172,59 @@ impl Start {
 mod tests {
     use super::*;
 
+    fn refused(start: &mut Start, seconds: usize) -> Result<(), VoiceEnd> {
+        let refused = start.refused(&vec![0.0; seconds * SECOND]);
+        refused.map_err(|fell| fell.why)
+    }
+
     #[test]
-    fn a_microphone_that_gives_exact_zeros_for_a_second_is_refused() {
-        let (silence, sound) = (vec![0.0; SECOND / 2], [0.0, 1e-5]);
-        let mut refused = Start::new(false, true);
-        assert_eq!(refused.refused(&silence), Ok(()));
-        let why = refused.refused(&silence).unwrap_err().why;
-        assert_eq!(why, VoiceEnd::MicrophoneRefused);
-        // One that gave a sound is a quiet room after, and a client's silence is its own.
-        let mut quiet = Start::new(false, true);
-        assert_eq!(quiet.refused(&sound), Ok(()));
-        let mut client = Start::new(false, false);
+    fn a_microphone_that_gave_a_sound_once_is_refused_after_a_second_of_exact_zeros() {
+        let answered = Answered::default();
+        let mut quiet = Start::new(false, true, &answered);
+        assert_eq!(quiet.refused(&[0.0, 1e-5]), Ok(()));
+        let mut client = Start::new(false, false, &answered);
         for _ in 0..4 {
-            assert_eq!(quiet.refused(&silence), Ok(()));
-            assert_eq!(client.refused(&silence), Ok(()));
+            assert_eq!(refused(&mut quiet, 1), Ok(()), "a quiet room");
+            assert_eq!(refused(&mut client, 1), Ok(()), "its own silence");
         }
+        let mut kept = Start::new(false, true, &answered);
+        assert_eq!(refused(&mut kept, 1), Err(VoiceEnd::MicrophoneRefused));
+    }
+
+    /// The system asks at the first use, and what it opened is silent until the person has answered.
+    #[test]
+    fn a_microphone_is_waited_for_while_the_person_is_asked_and_once_alone() {
+        let answered = Answered::default();
+        let mut asked = Start::new(false, true, &answered);
+        for _ in 0..29 {
+            assert_eq!(refused(&mut asked, 1), Ok(()));
+        }
+        assert_eq!(asked.refused(&[0.1]), Ok(()), "they said yes");
+        assert_eq!(asked.finish(), Ok(()));
+
+        let answered = Answered::default();
+        let mut never = Start::new(false, true, &answered);
+        assert_eq!(refused(&mut never, 29), Ok(()));
+        assert_eq!(refused(&mut never, 1), Err(VoiceEnd::MicrophoneRefused));
+        let mut next = Start::new(false, true, &answered);
+        assert_eq!(refused(&mut next, 1), Err(VoiceEnd::MicrophoneRefused));
+    }
+
+    /// Who lets the key go while the system still asks is told why nothing was heard.
+    #[test]
+    fn a_voice_finished_with_nothing_but_exact_zeros_is_refused() {
+        let mut start = Start::new(false, true, &Answered::default());
+        assert_eq!(refused(&mut start, 2), Ok(()));
+        let why = start.finish().unwrap_err().why;
+        assert_eq!(why, VoiceEnd::MicrophoneRefused);
+        let mut client = Start::new(false, false, &Answered::default());
+        assert_eq!(refused(&mut client, 2), Ok(()));
+        assert_eq!(client.finish(), Ok(()));
     }
 
     #[test]
     fn a_short_start_is_over_once_the_silence_after_it_is_a_pause() {
-        let mut start = Start::new(false, false);
+        let mut start = Start::new(false, false, &Answered::default());
         let mut paused = |sound, speech| {
             start.hold(&vec![0.1; sound]).unwrap();
             start.paused(speech)
@@ -143,7 +240,7 @@ mod tests {
 
     #[test]
     fn little_is_held_until_somebody_speaks_and_then_all_of_it() {
-        let mut start = Start::new(false, false);
+        let mut start = Start::new(false, false, &Answered::default());
         for _ in 0..20 {
             start.hold(&vec![0.0; SECOND]).unwrap();
             assert!(!start.paused(0));

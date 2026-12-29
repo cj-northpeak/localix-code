@@ -18,7 +18,7 @@ use crate::effect::Effect;
 use crate::harnesses::{Checked, FlowChange, HarnessEntry, Launch, Pool, SignInRule};
 use crate::io::TerminalCall;
 use crate::machine::{self, Caller};
-use crate::{ConnId, Speaks, World};
+use crate::{Came, ConnId, Speaks, World};
 
 /// Connection 1 is this machine (`local`); 2 a phone allowed everything; 3 allowed nothing.
 const HERE: u64 = 1;
@@ -83,7 +83,7 @@ fn rig() -> Rig {
         (3, stranger),
         (OTHER_HERE, DeviceGrant::owner()),
     ] {
-        world.peers.open(ConnId::new(conn), grant);
+        world.peers.open(ConnId::new(conn), grant, Came::Here);
         world
             .peers
             .initialized(ConnId::new(conn), Speaks::Extension);

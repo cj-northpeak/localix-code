@@ -12,6 +12,7 @@ use localixd_contracts::wire::Meta;
 use serde_json::Value;
 
 use crate::io::{GitAnswer, McpCall, ReadAnswer, TerminalEvent, WatchEvent};
+use crate::peers::Came;
 use crate::route::{Call, HarnessCall, HarnessNote, Note};
 use crate::{ConnId, DeviceGrant, HarnessConn};
 
@@ -159,8 +160,9 @@ impl Input {
 /// Something on a client's connection.
 #[derive(Debug, PartialEq)]
 pub enum ClientEvent {
-    /// The transport accepted it, for the device its credential names, with that device's grant.
-    Opened(Box<DeviceGrant>),
+    /// The transport accepted it, for the device its credential names, with that device's grant, and
+    /// how it came.
+    Opened(Box<DeviceGrant>, Came),
     /// A request: its call, or the error it is answered with as it is.
     Request {
         /// The adapter's number for it.

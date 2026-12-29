@@ -12,6 +12,8 @@ mod macos;
 #[cfg(not(target_os = "macos"))]
 mod other;
 #[cfg(any(target_os = "macos", test))]
+mod pieces;
+#[cfg(any(target_os = "macos", test))]
 mod resample;
 
 /// This system's microphone.
@@ -31,8 +33,8 @@ pub(crate) trait Microphone: Sized {
     /// Whether there is one; nothing is opened.
     fn present() -> bool;
 
-    /// Opens the one the person chose: what it hears goes to `to`, 16 kHz, and `fell` is told when
-    /// it cannot go on.
+    /// Opens the one the person chose: what it hears goes to `to`, 16 kHz, the last of it as it is
+    /// dropped, and `fell` is told when it cannot go on.
     ///
     /// # Errors
     /// Why there is nothing to record with.

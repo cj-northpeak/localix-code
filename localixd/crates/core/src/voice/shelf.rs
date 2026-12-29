@@ -4,12 +4,13 @@
 //!
 //! The shared files are brought with the first pack and stay; they are brought no further once no
 //! pack is here or coming that would need them. A language is the person's only while a pack that is here
-//! has it, so removing a pack takes away the ones no other has.
+//! has it, so removing a pack takes away the ones no other has. It is told and heard only while the
+//! shared files are here as well ([`Shelf::ready`]), and is kept chosen until they are.
 
 use localixd_contracts::ext::voice::{
     LanguageCode, VoiceFault, VoiceLanguage, VoicePack, VoicePackId, VoiceStand,
 };
-use localixd_contracts::hearing::Spoken;
+use localixd_contracts::hearing::{Order, Spoken};
 use localixd_contracts::wire::{Count, Open};
 
 use crate::io::{VoiceCall, VoiceFound, VoiceItem, VoicePiece};
@@ -175,7 +176,8 @@ impl Shelf {
         Ok(calls)
     }
 
-    /// Deletes a pack, or brings it no further.
+    /// Deletes a pack, or brings it no further. One that was here goes from the memory too: a voice
+    /// heard still keeps what it hears with, and the next reads what is left again.
     pub(super) fn remove(&mut self, id: &VoicePackId) -> Result<Vec<VoiceCall>, Unknown> {
         let pack = self.packs.iter_mut().find(|pack| pack.id == *id);
         let pack = pack.ok_or(Unknown::Pack)?;
@@ -184,6 +186,9 @@ impl Shelf {
         let mut calls = Vec::new();
         if was != At::Absent {
             calls.push(VoiceCall::Drop(VoiceItem::Pack(id.clone())));
+        }
+        if was == At::Ready {
+            calls.push(VoiceCall::Hear(Order::LetGo));
         }
         let mut chosen = std::mem::take(&mut self.languages);
         let before = chosen.len();
@@ -253,7 +258,6 @@ impl Shelf {
     /// first of such in the list), so as few files are read as can be; none while the shared files
     /// or every language is away.
     pub(super) fn spoken(&self) -> Option<Vec<Spoken>> {
-        let ready = (self.shared.as_ref()).is_some_and(|shared| shared.at == At::Ready);
         let chosen = |pack: &Pack| self.languages.iter().filter(|code| pack.has(code)).count();
         let spoken: Vec<Spoken> = (self.languages.iter())
             .filter_map(|code| {
@@ -267,7 +271,12 @@ impl Shelf {
                 })
             })
             .collect();
-        (ready && !spoken.is_empty()).then_some(spoken)
+        (self.ready() && !spoken.is_empty()).then_some(spoken)
+    }
+
+    /// Whether the files every pack needs are here, without which no language is heard.
+    fn ready(&self) -> bool {
+        (self.shared.as_ref()).is_some_and(|shared| shared.at == At::Ready)
     }
 
     /// Whether this daemon hears at all.
@@ -294,8 +303,8 @@ impl Shelf {
         told.collect()
     }
 
-    /// The languages the person speaks.
+    /// The languages the person speaks, where they can be heard.
     pub(super) fn languages(&self) -> &[LanguageCode] {
-        &self.languages
+        if self.ready() { &self.languages } else { &[] }
     }
 }

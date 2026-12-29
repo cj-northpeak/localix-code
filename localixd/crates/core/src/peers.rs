@@ -31,6 +31,17 @@ pub struct Takes {
     pub url: bool,
 }
 
+/// How a client's connection came, which its credential does not say: a token is as good from another
+/// machine as from this one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Came {
+    /// By a way only this machine has: its own socket, the program's own input and output, a
+    /// loopback address.
+    Here,
+    /// Any other way: a network's address, a stream of the link.
+    Away,
+}
+
 /// Where a connection stands with `initialize`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Hello {
@@ -44,6 +55,7 @@ enum Hello {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Peer {
     grant: DeviceGrant,
+    came: Came,
     hello: Hello,
     called: Option<String>,
     product: Option<ProductMeta>,
@@ -73,6 +85,12 @@ impl Peer {
     #[must_use]
     pub const fn grant(&self) -> &DeviceGrant {
         &self.grant
+    }
+
+    /// How its connection came.
+    #[must_use]
+    pub const fn came(&self) -> Came {
+        self.came
     }
 
     /// Whether its device may do `capability` now, unasked, wherever it is for (a folder or a
@@ -174,11 +192,12 @@ impl Peers {
         self.open.is_empty()
     }
 
-    pub(crate) fn open(&mut self, conn: ConnId, grant: DeviceGrant) {
+    pub(crate) fn open(&mut self, conn: ConnId, grant: DeviceGrant, came: Came) {
         self.open.insert(
             conn,
             Peer {
                 grant,
+                came,
                 hello: Hello::Waiting,
                 called: None,
                 product: None,

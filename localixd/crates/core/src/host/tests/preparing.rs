@@ -13,7 +13,7 @@ use serde_json::json;
 use super::{sent, world};
 use crate::host::{Call, Host};
 use crate::machine::{Caller, Machine};
-use crate::{ConnId, World};
+use crate::{Came, ConnId, World};
 
 fn step(kind: PreparingKind, harness: Option<&str>, state: PreparingState) -> PreparingStep {
     PreparingStep {
@@ -57,7 +57,7 @@ fn every_client_is_told_each_its_own_steps() {
     let mut world = world(vec![]);
     let mut limited = DeviceGrant::owner();
     limited.harnesses = Some(vec![]);
-    world.peers.open(ConnId::new(2), limited);
+    world.peers.open(ConnId::new(2), limited, Came::Here);
     world
         .peers
         .initialized(ConnId::new(2), crate::Speaks::Extension);

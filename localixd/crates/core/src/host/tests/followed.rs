@@ -16,7 +16,7 @@ use crate::harnesses::{HarnessEntry, Pool};
 use crate::host::{Host, Waiting};
 use crate::io::{HarnessChange, ReadAnswer};
 use crate::machine::{self, Caller, Machine, Reply};
-use crate::{ConnId, World};
+use crate::{Came, ConnId, World};
 
 /// The daemon's own folder: nothing in it is followed.
 const OWN: &str = "/home/x/.localixd";
@@ -29,7 +29,9 @@ fn installed(name: &str, folder: &str) -> HarnessEntry {
 }
 
 fn listen(world: &mut World, conn: u64) {
-    world.peers.open(ConnId::new(conn), DeviceGrant::owner());
+    world
+        .peers
+        .open(ConnId::new(conn), DeviceGrant::owner(), Came::Here);
     world
         .peers
         .initialized(ConnId::new(conn), crate::Speaks::Extension);
@@ -172,7 +174,11 @@ impl Side {
     fn take(&mut self, step: &Step) {
         let Self { host, world } = self;
         match step {
-            Step::Open(conn) => world.peers.open(ConnId::new(*conn), DeviceGrant::owner()),
+            Step::Open(conn) => {
+                world
+                    .peers
+                    .open(ConnId::new(*conn), DeviceGrant::owner(), Came::Here);
+            }
             Step::Initialize(conn) => listen(world, *conn),
             Step::Close(conn) => drop(world.peers.close(ConnId::new(*conn))),
             Step::Path(path) => host.path_read(paths(path)),

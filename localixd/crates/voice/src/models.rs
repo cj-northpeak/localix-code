@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
 use localixd_contracts::hearing::Spoken;
-use tinyasr::lid;
+use tinyasr::{Vad, lid};
 
 use crate::fault::Fell;
 
@@ -19,11 +19,19 @@ const LANGUAGES: &str = "tinylid.bin";
 /// A model's place: empty until it is read, then the model or why it could not be.
 type Place<T> = Arc<OnceLock<Result<T, String>>>;
 
+/// What is asked before a language's own recogniser is.
+pub(crate) struct Listener {
+    /// Tells speech from noise.
+    pub(crate) speech: Vad,
+    /// Tells which language speech is in. It is given nothing else, so it looks for none itself.
+    pub(crate) languages: lid::Model,
+}
+
 /// The places of the models one voice needs.
 #[derive(Clone, Default)]
 pub(crate) struct Models {
     folder: PathBuf,
-    listener: Place<lid::Model>,
+    listener: Place<Listener>,
     /// By their files' names.
     recognizers: BTreeMap<String, Place<tinyasr::Models>>,
 }
@@ -43,13 +51,14 @@ fn threads() -> usize {
 
 impl Models {
     /// What tells which language is spoken, and speech from noise.
-    pub(crate) fn listener(&self) -> Result<&lid::Model, Fell> {
+    pub(crate) fn listener(&self) -> Result<&Listener, Fell> {
         read(&self.listener, || {
             let pauses = std::fs::read(self.folder.join(PAUSES))
                 .map_err(|error| format!("{PAUSES}: {error}"))?;
-            let mut model = lid::Model::from_file(self.folder.join(LANGUAGES))?;
-            model.set_vad(&pauses)?;
-            Ok(model)
+            Ok(Listener {
+                speech: Vad::from_onnx(&pauses)?,
+                languages: lid::Model::from_file(self.folder.join(LANGUAGES))?,
+            })
         })
     }
 

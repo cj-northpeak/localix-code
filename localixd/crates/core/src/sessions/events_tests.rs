@@ -19,7 +19,7 @@ use crate::harnesses::{HarnessEntry, Launch, Pool};
 use crate::io::{FolderRead, ReadAnswer, ReadCall};
 use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
 use crate::route::{Family, Parsed};
-use crate::{ConnId, HarnessConn, World, index};
+use crate::{Came, ConnId, HarnessConn, World, index};
 
 fn fake() -> HarnessId {
     HarnessId::try_from("fake".to_owned()).unwrap()
@@ -48,7 +48,9 @@ fn world() -> World {
         Some(fake()),
     );
     let mut world = World::new("0".into(), pool, 1, 0);
-    world.peers.open(ConnId::new(1), DeviceGrant::owner());
+    world
+        .peers
+        .open(ConnId::new(1), DeviceGrant::owner(), Came::Here);
     world
 }
 

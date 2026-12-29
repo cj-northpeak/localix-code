@@ -30,8 +30,8 @@ use localixd_contracts::ids::TerminalId;
 use localixd_contracts::time::Now;
 use localixd_core::terminals::{Marks, Shell};
 use localixd_core::{
-    Bytes, ClientEvent, ConnId, Core, Effect, FolderRead, Input, Launch, ReadAnswer, ReadCall,
-    TerminalCall, TerminalEvent,
+    Bytes, Came, ClientEvent, ConnId, Core, Effect, FolderRead, Input, Launch, ReadAnswer,
+    ReadCall, TerminalCall, TerminalEvent,
 };
 use serde_json::{Value, json};
 
@@ -75,7 +75,7 @@ impl Rig {
         // The owner, granted a shell (off by default, S1): the bench's terminal is one.
         let mut grant = DeviceGrant::owner();
         grant.decisions = (grant.decisions).with(Capability::TerminalsShell, Decision::Allow);
-        let opened = Input::Client(conn, ClientEvent::Opened(Box::new(grant)));
+        let opened = Input::Client(conn, ClientEvent::Opened(Box::new(grant), Came::Here));
         core.on(Now::default(), opened).for_each(drop);
         let mut rig = Self {
             core,

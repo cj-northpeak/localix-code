@@ -19,7 +19,7 @@ use localixd::shell::{self, MAILBOX, Mail};
 use localixd::store::{Queues, StoreLink};
 use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::ids::DeviceId;
-use localixd_core::{Core, Input};
+use localixd_core::{Came, Core, Input};
 use localixd_store::SqliteStore;
 use localixd_testkit::boot;
 use serde_json::{Value, json};
@@ -53,6 +53,7 @@ async fn requests_sent_without_waiting_are_all_answered() {
     let accepted = Accepted {
         lines: localixd_transport::over(read, write, 32 << 20),
         grant: grant("fast"),
+        came: Came::Here,
         ends_daemon: false,
         revoke: None,
         regranted: None,

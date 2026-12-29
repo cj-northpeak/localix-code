@@ -8,7 +8,7 @@ use localixd_contracts::acp::Error;
 use localixd_contracts::ext::prefs::{PrefKey, Prefs};
 use localixd_contracts::frame::{Inbound, ReqId, ToClient};
 use localixd_contracts::time::Now;
-use localixd_core::{Boot, ClientEvent, ConnId, Core, Effect, Input, StoreAnswer, StoreCall};
+use localixd_core::{Boot, Came, ClientEvent, ConnId, Core, Effect, Input, StoreAnswer, StoreCall};
 use serde_json::{Value, json};
 
 pub(crate) const GET: &str = "_ai.localix/prefs/get";
@@ -139,7 +139,10 @@ impl Rig {
     pub(crate) fn client_of(&mut self, grant: DeviceGrant, extension: bool) -> ConnId {
         self.next_conn += 1;
         let conn = ConnId::new(self.next_conn);
-        self.feed(Input::Client(conn, ClientEvent::Opened(Box::new(grant))));
+        self.feed(Input::Client(
+            conn,
+            ClientEvent::Opened(Box::new(grant), Came::Here),
+        ));
         let capabilities = if extension {
             json!({ "_meta": localixd_contracts::meta::advertisement() })
         } else {

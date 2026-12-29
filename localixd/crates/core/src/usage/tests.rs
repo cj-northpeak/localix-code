@@ -13,7 +13,7 @@ use serde_json::json;
 use super::{Due, Limits, Named, Resets, ResetsIn, Usage, UsedOf, WindowAt};
 use crate::harnesses::{HarnessEntry, Pool};
 use crate::machine::{self, Caller, Machine};
-use crate::{ConnId, Effect, World};
+use crate::{Came, ConnId, Effect, World};
 
 const WALL: u64 = 1_764_288_000_000;
 
@@ -50,7 +50,9 @@ fn limits() -> Limits {
 fn world() -> World {
     let entry = HarnessEntry::ready(alpha().as_str());
     let mut world = World::new("0".to_owned(), Pool::new(vec![entry], None), 1, WALL);
-    world.peers.open(ConnId::new(1), DeviceGrant::owner());
+    world
+        .peers
+        .open(ConnId::new(1), DeviceGrant::owner(), Came::Here);
     world
         .peers
         .initialized(ConnId::new(1), crate::Speaks::Extension);

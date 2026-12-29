@@ -1,7 +1,8 @@
 //! The one task that changes the daemon's folder `voice/`. The shell never waits for it: what is
 //! wanted is one value, the newest standing for all before it, and the task brings the folder to it
 //! an item at a time. An item brought is moved into place here alone and only while it is still
-//! wanted by the same bring, so a pack removed while it comes never appears after.
+//! wanted by the same bring, so a pack removed while it comes never appears after. The disk is waited
+//! for on a thread that may wait ([`Keeper::on_disk`]), never on the runtime's own.
 
 use std::collections::BTreeMap;
 
@@ -52,12 +53,11 @@ struct Keeper {
 
 /// Keeps `folder` as `wanted` says until nobody can want anything more.
 pub(super) async fn keep(
-    mut folder: Folder,
+    folder: Folder,
     mut wanted: watch::Receiver<Wanted>,
     events: mpsc::Sender<VoiceEvent>,
     log: Lines,
 ) {
-    folder.sweep();
     let mut keeper = Keeper {
         folder,
         events,
@@ -66,6 +66,7 @@ pub(super) async fn keep(
         coming: Vec::new(),
         tasks: JoinSet::new(),
     };
+    let _swept = keeper.on_disk(Folder::sweep).await;
     loop {
         tokio::select! {
             changed = wanted.changed() => {
@@ -94,6 +95,30 @@ pub(super) async fn keep(
 }
 
 impl Keeper {
+    /// Changes the folder and waits for the disk; the next change begins after this one. None, and the
+    /// folder as it was known, where the change panicked.
+    async fn on_disk<T: Send + 'static>(
+        &mut self,
+        change: impl FnOnce(&mut Folder) -> T + Send + 'static,
+    ) -> Option<T> {
+        let mut folder = self.folder.clone();
+        let changed = tokio::task::spawn_blocking(move || {
+            let done = change(&mut folder);
+            (folder, done)
+        });
+        match changed.await {
+            Ok((folder, done)) => {
+                self.folder = folder;
+                Some(done)
+            }
+            Err(error) => {
+                let line = Log::new(Level::Warn, "voice.folder").with("error", error);
+                self.log.write(&line);
+                None
+            }
+        }
+    }
+
     /// Does what is new in `wanted`.
     async fn follow(&mut self, wanted: Wanted) {
         for (item, want) in &wanted.items {
@@ -102,14 +127,18 @@ impl Keeper {
             }
             self.let_go(item);
             match *want {
-                Want::Gone => self.folder.delete(item),
+                Want::Gone => {
+                    let item = item.clone();
+                    let _gone = self.on_disk(move |folder| folder.delete(&item)).await;
+                }
                 Want::Here(job) => self.start(item.clone(), job).await,
             }
         }
         if let Some(languages) = &wanted.languages
             && *languages != self.folder.kept().languages
         {
-            self.folder.choose(languages.clone());
+            let languages = languages.clone();
+            let _kept = self.on_disk(|folder| folder.choose(languages)).await;
         }
         self.done = wanted;
     }
@@ -144,7 +173,19 @@ impl Keeper {
 
     async fn ended(&mut self, coming: Coming, ended: Result<RemoveOnDrop, NotBrought>) {
         let Coming { job, plan, .. } = coming;
-        let ended = ended.and_then(|from| Ok(self.folder.put(&plan, from.path())?));
+        let ended = match ended {
+            // The folder it came in is removed there too, as the change is over.
+            Ok(from) => {
+                let put = self.on_disk(move |folder| Ok(folder.put(&plan, from.path())?));
+                put.await.unwrap_or_else(|| {
+                    Err(NotBrought {
+                        why: VoiceFault::Broken,
+                        said: "it was not put in its place".to_owned(),
+                    })
+                })
+            }
+            Err(error) => Err(error),
+        };
         let event = match ended {
             Ok(()) => VoiceEvent::Brought { job },
             Err(NotBrought { why, said }) => {
@@ -158,5 +199,53 @@ impl Keeper {
     async fn say(&self, event: VoiceEvent) {
         // The daemon ends when nobody listens.
         drop(self.events.send(event).await);
+    }
+}
+
+#[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    reason = "test code: a broken fixture is the test's failure"
+)]
+mod tests {
+    use std::thread::ThreadId;
+    use std::time::Duration;
+
+    use super::super::LIST;
+    use super::super::manifest::Manifest;
+    use super::*;
+
+    /// The daemon's own work goes on while the disk is slow (`async-spawn-blocking`): where a change of
+    /// the folder ran is known by the line of one that failed, which is written there and then.
+    #[tokio::test]
+    async fn no_change_of_the_folder_runs_on_a_thread_of_the_runtime() {
+        let home = tempfile::tempdir().unwrap();
+        // Neither can be written over nor deleted as a file.
+        for name in ["en-ru-uk.tzf", "kept.json"] {
+            std::fs::create_dir_all(home.path().join(name).join("full")).unwrap();
+        }
+        let (say, mut ran) = mpsc::channel::<ThreadId>(16);
+        let list = Manifest::parse(LIST).unwrap();
+        let failed = Lines::new(move |line| {
+            if line.event == "voice.folder" {
+                say.try_send(std::thread::current().id()).unwrap();
+            }
+        });
+        let folder = Folder::open(home.path().to_owned(), list, failed);
+        let (wanted, wants) = watch::channel(Wanted::default());
+        let (events, _heard) = mpsc::channel(1);
+        let keeper = tokio::spawn(keep(folder, wants, events, Lines::new(|_| {})));
+        wanted.send_modify(|wanted| {
+            let pack = VoiceItem::Pack("en-ru-uk".to_owned().try_into().unwrap());
+            wanted.items.insert(pack, Want::Gone);
+            wanted.languages = Some(vec!["en".to_owned().try_into().unwrap()]);
+        });
+        for change in ["the pack deleted", "the languages kept"] {
+            let ran = tokio::time::timeout(Duration::from_secs(30), ran.recv());
+            let ran = ran.await.unwrap().unwrap();
+            assert_ne!(ran, std::thread::current().id(), "{change}");
+        }
+        drop(wanted);
+        keeper.await.unwrap();
     }
 }

@@ -2,7 +2,8 @@
 //! `kept.json`, which says of each file the digest it came with
 //! and which languages the person chose. A file is here when `kept.json` has it by the digest of
 //! this build's list and it is on the disk: one half moved, or of an earlier list, is not. Every
-//! change is the keeper's alone (`keeper.rs`), one at a time, so there is nothing to lock.
+//! change is the keeper's alone (`keeper.rs`), one at a time, so there is nothing to lock; each waits
+//! for the disk, so it is made where waiting is allowed.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -31,7 +32,7 @@ pub(super) struct Kept {
 }
 
 /// The folder.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(super) struct Folder {
     root: PathBuf,
     manifest: Manifest,

@@ -3,6 +3,7 @@
 
 use localixd_contracts::access::{ACCESS_REFUSED, Capability, Decision, DeviceGrant};
 use localixd_contracts::ext::voice::VoiceFault;
+use localixd_contracts::hearing::Order;
 use localixd_core::{VoiceCall, VoiceEvent, VoiceFound, VoiceItem, VoicePiece};
 use serde_json::json;
 
@@ -33,7 +34,7 @@ fn a_pack_brings_the_shared_files_too_and_turns_its_languages_on() {
         state["packs"][1]["state"],
         json!({ "at": "coming", "got": 0, "size": 90 })
     );
-    assert_eq!(state["languages"], json!(["en"]));
+    assert_eq!(state["languages"], json!([]), "none is heard without them");
     let jobs = jobs(&mut rig);
     let [(shared, true), (pack, false)] = jobs[..] else {
         panic!("{jobs:?}")
@@ -88,6 +89,60 @@ fn a_damaged_download_says_so_and_is_brought_again_when_asked() {
     let state = rig.done(here, "remove", json!({ "pack": "ru" })).unwrap();
     assert_eq!(state["packs"][1]["state"], json!({ "at": "absent" }));
     assert_eq!(rig.told.len(), 1);
+}
+
+/// A language is no use without the files every pack needs: until they are here nobody is told it may be
+/// spoken, and it may once they are, chosen as it was.
+#[test]
+fn a_language_is_told_once_the_shared_files_are_here_too() {
+    let (mut rig, here) = Rig::with(found(Some(VoicePiece::Away { size: 30 }), &["en"]));
+    assert_eq!(rig.state(here)["languages"], json!([]));
+    let add = json!({ "pack": "ru", "languages": ["ru"] });
+    rig.done(here, "add", add.clone()).unwrap();
+    let failed = |rig: &mut Rig| {
+        for (job, shared) in jobs(rig) {
+            let why = VoiceFault::Offline;
+            rig.shell(if shared {
+                VoiceEvent::NotBrought { job, why }
+            } else {
+                VoiceEvent::Brought { job }
+            });
+        }
+    };
+    failed(&mut rig);
+    let state = rig.state(here);
+    assert_eq!(state["engine"], json!({ "at": "failed", "why": "offline" }));
+    assert_eq!(state["packs"][1]["state"], json!({ "at": "ready" }));
+    assert_eq!(state["languages"], json!([]), "nothing can be heard yet");
+    let refused = rig.done(here, "start", json!({ "source": "client" }));
+    assert_eq!(refused.unwrap_err().0, -32600);
+    // Asked for again, only what failed is brought.
+    rig.asked.clear();
+    rig.done(here, "add", add).unwrap();
+    let [(job, true)] = jobs(&mut rig)[..] else {
+        panic!("the shared files alone")
+    };
+    rig.shell(VoiceEvent::Brought { job });
+    assert_eq!(rig.state(here)["languages"], json!(["en", "ru"]));
+    rig.begin(here);
+}
+
+/// The models of a pack that was removed do not wait in memory for the last voice's minute.
+#[test]
+fn a_pack_removed_leaves_the_memory_too() {
+    let let_go = VoiceCall::Hear(Order::LetGo);
+    let (mut rig, here) = Rig::ready();
+    rig.begin(here);
+    rig.asked.clear();
+    rig.done(here, "remove", json!({ "pack": "en-es" }))
+        .unwrap();
+    assert_eq!(rig.asked.iter().filter(|it| **it == let_go).count(), 1);
+    // One that was never here is in no memory.
+    rig.asked.clear();
+    rig.done(here, "add", json!({ "pack": "ru", "languages": ["ru"] }))
+        .unwrap();
+    rig.done(here, "remove", json!({ "pack": "ru" })).unwrap();
+    assert!(!rig.asked.contains(&let_go), "{:?}", rig.asked);
 }
 
 #[test]

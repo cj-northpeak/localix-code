@@ -12,7 +12,7 @@ use localixd_contracts::frame::{Inbound, ReqId, ToClient};
 use localixd_contracts::store::ProjectRecord;
 use localixd_contracts::time::Now;
 use localixd_core::{
-    Boot, ClientEvent, ConnId, Core, Effect, FolderRead, Input, ListingCall, ProjectRead,
+    Boot, Came, ClientEvent, ConnId, Core, Effect, FolderRead, Input, ListingCall, ProjectRead,
     ReadAnswer, ReadCall, RootKind, StoreAnswer, StoreCall, WatchCall, WatchEvent,
 };
 use serde_json::{Value, json};
@@ -186,7 +186,10 @@ impl Rig {
     pub(crate) fn client_of(&mut self, grant: DeviceGrant) -> ConnId {
         self.next_conn += 1;
         let conn = ConnId::new(self.next_conn);
-        self.feed(Input::Client(conn, ClientEvent::Opened(Box::new(grant))));
+        self.feed(Input::Client(
+            conn,
+            ClientEvent::Opened(Box::new(grant), Came::Here),
+        ));
         let capabilities = json!({ "_meta": localixd_contracts::meta::advertisement() });
         self.request(
             conn,

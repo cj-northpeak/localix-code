@@ -14,7 +14,7 @@ use crate::effect::Effect;
 use crate::harnesses::{HarnessEntry, Pool};
 use crate::machine::{self, Caller, Machine, Reply};
 use crate::route::{Family, HarnessNote, Parsed};
-use crate::{ConnId, HarnessConn, World};
+use crate::{Came, ConnId, HarnessConn, World};
 
 /// Two harnesses, `a` the default; client 1 may sign in, client 2 may not.
 fn world() -> World {
@@ -27,8 +27,10 @@ fn world() -> World {
         decisions: Decisions::all(Decision::Allow).with(Capability::AgentsLogin, Decision::Deny),
         ..DeviceGrant::owner()
     };
-    world.peers.open(ConnId::new(1), DeviceGrant::owner());
-    world.peers.open(ConnId::new(2), no_login);
+    world
+        .peers
+        .open(ConnId::new(1), DeviceGrant::owner(), Came::Here);
+    world.peers.open(ConnId::new(2), no_login, Came::Here);
     for conn in [1, 2] {
         world
             .peers

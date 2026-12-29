@@ -15,6 +15,7 @@ use crate::fault::{Fell, VOICE, guarded};
 use crate::hearing::{Over, Part, Voice};
 use crate::models::{Models, Shelf};
 use crate::os::{Microphone, Native};
+use crate::start::Answered;
 
 /// How many parts wait for a voice: a hundred seconds of its sound, while its models are read.
 const WAITING: usize = 1024;
@@ -49,6 +50,8 @@ pub struct Voices {
     lines: BTreeMap<u32, Line>,
     /// Held by every thread too, so its count is theirs and one more.
     running: Arc<()>,
+    /// Whether the microphone's permission is settled, for every voice after the first.
+    answered: Answered,
     say: Say,
     trouble: Trouble,
 }
@@ -71,6 +74,7 @@ impl Voices {
             shelf: Shelf::new(folder),
             lines: BTreeMap::new(),
             running: Arc::new(()),
+            answered: Answered::default(),
             say: Arc::new(say),
             trouble: Arc::new(trouble),
         }
@@ -90,6 +94,7 @@ impl Voices {
             asked,
             closer: to.clone(),
             over: over.clone(),
+            answered: self.answered.clone(),
             say: Arc::clone(&self.say),
         };
         let (trouble, running) = (Arc::clone(&self.trouble), Arc::clone(&self.running));
@@ -118,7 +123,7 @@ impl Voices {
 }
 
 /// 16-bit samples, the low byte first, as the models take them.
-fn samples(bytes: &[u8]) -> Vec<f32> {
+pub(crate) fn samples(bytes: &[u8]) -> Vec<f32> {
     let (whole, _) = bytes.as_chunks::<2>();
     let samples = whole.iter().map(|sample| i16::from_le_bytes(*sample));
     samples.map(|it| f32::from(it) / 32_768.0).collect()
@@ -152,6 +157,7 @@ struct Heard {
     /// The way back into its line, for a voice recorded here that ends by itself.
     closer: SyncSender<Part>,
     over: Over,
+    answered: Answered,
     say: Say,
 }
 
@@ -176,6 +182,7 @@ impl Heard {
             models: &self.models,
             parts,
             over: &self.over,
+            answered: &self.answered,
             say: &*self.say,
         };
         voice.hear()
@@ -248,6 +255,7 @@ mod tests {
             models: Models::default(),
             closer,
             over: Over::default(),
+            answered: Answered::default(),
             say: Arc::new(|_| {}),
         };
         let fell = heard.record::<Deaf>(&asks).unwrap_err();

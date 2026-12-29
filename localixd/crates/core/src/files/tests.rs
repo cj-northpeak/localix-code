@@ -16,7 +16,7 @@ use crate::harnesses::Pool;
 use crate::io::{FilesDone, FilesFailure, FilesOp, FolderRead, ReadAnswer, ReadCall, WatchCall};
 use crate::machine::{self, Caller, Machine, Reply};
 use crate::route::{Family, Parsed};
-use crate::{ConnId, World};
+use crate::{Came, ConnId, World};
 
 mod narrowed;
 mod props;
@@ -25,7 +25,9 @@ mod slice;
 fn world() -> World {
     let mut world = World::new("0".to_owned(), Pool::new(Vec::new(), None), 1, 0);
     for conn in [1, 2] {
-        world.peers.open(ConnId::new(conn), DeviceGrant::owner());
+        world
+            .peers
+            .open(ConnId::new(conn), DeviceGrant::owner(), Came::Here);
         world
             .peers
             .initialized(ConnId::new(conn), crate::Speaks::Extension);

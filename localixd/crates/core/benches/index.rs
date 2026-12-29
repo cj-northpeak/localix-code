@@ -21,7 +21,7 @@ use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::store::{Listed, SessionRecord};
 use localixd_contracts::stream::Cursor;
 use localixd_contracts::time::Now;
-use localixd_core::{Boot, ClientEvent, ConnId, Core, Effect, HarnessEntry, Input, Launch};
+use localixd_core::{Boot, Came, ClientEvent, ConnId, Core, Effect, HarnessEntry, Input, Launch};
 use serde_json::{Value, json};
 
 const PAGE: Duration = Duration::from_millis(2);
@@ -159,7 +159,7 @@ fn main() -> ExitCode {
     let mut core = core();
     let opened = Input::Client(
         ConnId::new(1),
-        ClientEvent::Opened(Box::new(DeviceGrant::owner())),
+        ClientEvent::Opened(Box::new(DeviceGrant::owner()), Came::Here),
     );
     core.on(now, opened).for_each(drop);
     let init = json!({ "protocolVersion": 2, "capabilities": { "_meta": localixd_contracts::meta::advertisement() }, "info": { "name": "bench", "version": "0" } });

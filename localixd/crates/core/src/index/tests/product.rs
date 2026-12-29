@@ -17,7 +17,7 @@ use super::super::Index;
 use super::super::changes::Since;
 use super::first_turn::{Step, apply, event, step, world};
 use crate::sessions::{Event, Making};
-use crate::{ConnId, Effect, Speaks, World};
+use crate::{Came, ConnId, Effect, Speaks, World};
 
 /// Whose a session is: two products', or nobody's.
 const OWNERS: [Option<&str>; 3] = [Some("shop-watch"), Some("notes"), None];
@@ -47,7 +47,7 @@ fn looked_at() -> World {
     let mut world = world();
     for (conn, product) in LOOKERS {
         let conn = ConnId::new(conn);
-        world.peers.open(conn, DeviceGrant::owner());
+        world.peers.open(conn, DeviceGrant::owner(), Came::Here);
         world.peers.initialized(conn, Speaks::Extension);
         let product = product.map(|(own, unclaimed)| ProductMeta {
             key: key(own),

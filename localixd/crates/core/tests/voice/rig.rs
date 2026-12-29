@@ -11,7 +11,7 @@ use localixd_contracts::ids::DeviceId;
 use localixd_contracts::time::Now;
 use localixd_contracts::wire::Share;
 use localixd_core::{
-    Boot, ClientEvent, ConnId, Core, Effect, Input, VoiceCall, VoiceEvent, VoiceFound,
+    Boot, Came, ClientEvent, ConnId, Core, Effect, Input, VoiceCall, VoiceEvent, VoiceFound,
     VoicePackFound, VoicePiece,
 };
 use serde_json::{Value, json};
@@ -148,8 +148,16 @@ impl Rig {
     }
 
     pub(crate) fn client(&mut self, conn: u64, grant: DeviceGrant) -> ConnId {
+        self.comes(conn, grant, Came::Here)
+    }
+
+    /// A client that came as `came`.
+    pub(crate) fn comes(&mut self, conn: u64, grant: DeviceGrant, came: Came) -> ConnId {
         let conn = ConnId::new(conn);
-        self.feed(Input::Client(conn, ClientEvent::Opened(Box::new(grant))));
+        self.feed(Input::Client(
+            conn,
+            ClientEvent::Opened(Box::new(grant), came),
+        ));
         let caps = json!({ "_meta": localixd_contracts::meta::advertisement() });
         let hello = json!({ "protocolVersion": 2, "capabilities": caps,
                             "info": { "name": "t", "version": "0" } });

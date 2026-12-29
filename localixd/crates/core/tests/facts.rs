@@ -18,8 +18,8 @@ use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::store::HarnessFacts;
 use localixd_contracts::time::Now;
 use localixd_core::{
-    Boot, ClientEvent, ConnId, Core, Effect, FolderRead, HarnessEntry, Input, Launch, ReadAnswer,
-    ReadCall, StoreAnswer, StoreCall,
+    Boot, Came, ClientEvent, ConnId, Core, Effect, FolderRead, HarnessEntry, Input, Launch,
+    ReadAnswer, ReadCall, StoreAnswer, StoreCall,
 };
 use serde_json::{Value, json};
 
@@ -159,7 +159,10 @@ fn the_picker_offers_a_harness_by_what_an_earlier_run_learned() {
     let mut answers = Vec::new();
     run(
         &mut core,
-        Input::Client(conn, ClientEvent::Opened(Box::new(DeviceGrant::owner()))),
+        Input::Client(
+            conn,
+            ClientEvent::Opened(Box::new(DeviceGrant::owner()), Came::Here),
+        ),
         &mut answers,
     );
     let hello = json!({ "protocolVersion": 2, "capabilities": { "_meta": localixd_contracts::meta::advertisement() }, "info": { "name": "t", "version": "0" } });

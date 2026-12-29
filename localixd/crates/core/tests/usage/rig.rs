@@ -15,7 +15,7 @@ use localixd_contracts::time::Now;
 use localixd_core::sessions::Rules;
 use localixd_core::usage::{Ask, Limits, Named, Resets, ResetsIn, UsedOf, WindowAt};
 use localixd_core::{
-    AskFailure, Boot, Checked, ClientEvent, ConnId, Core, Effect, FolderRead, HarnessConn,
+    AskFailure, Boot, Came, Checked, ClientEvent, ConnId, Core, Effect, FolderRead, HarnessConn,
     HarnessEntry, Input, Launch, Log, ReadAnswer, ReadCall, StoreAnswer, StoreCall,
 };
 use serde_json::{Value, json};
@@ -279,7 +279,8 @@ impl Rig {
     pub(crate) fn client(&mut self, grant: DeviceGrant) -> ConnId {
         self.conns += 1;
         let conn = ConnId::new(self.conns);
-        self.feed(Input::Client(conn, ClientEvent::Opened(Box::new(grant))));
+        let opened = ClientEvent::Opened(Box::new(grant), Came::Here);
+        self.feed(Input::Client(conn, opened));
         let info = json!({ "protocolVersion": 2, "capabilities": { "_meta": localixd_contracts::meta::advertisement() }, "info": { "name": "t", "version": "0" } });
         self.request(conn, "initialize", info);
         self.got.remove(&conn);
