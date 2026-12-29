@@ -65,6 +65,9 @@
 - On an iPhone, in Safari, the page stays in place as the keyboard opens. It slid up under it, so what you
   typed in went off the top of the screen and left it empty. What you type in rises and falls with the
   keyboard.
+- On an iPhone, Localix Code added to the Home Screen reaches the foot of the screen. A strip as high as
+  the status bar stood empty under the composer. If you have it there already, remove it and add it again.
+- On an iPhone the composer stands closer to the foot of the screen, just over the home bar.
 
 ## 0.22.0
 
