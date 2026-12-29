@@ -62,6 +62,9 @@
 - A project opened inside another, a repository in a folder of repositories for one, keeps its sessions
   to itself. The outer project listed them too, so they stayed in the sidebar as you switched between
   the two. The menu of sessions in the head, the search and the app icon's menu follow the same rule.
+- On an iPhone, in Safari, the page stays in place as the keyboard opens. It slid up under it, so what you
+  typed in went off the top of the screen and left it empty. What you type in rises and falls with the
+  keyboard.
 
 ## 0.22.0
 
