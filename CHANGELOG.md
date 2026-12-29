@@ -59,6 +59,9 @@
 - What the menu bar opens stays open while your agent works in it, comes back after you answer its question, and
   is closed again with Escape. The agent can take a picture of it.
 - Wing's window changes its height smoothly, and a tall one no longer leaves an empty strip above it.
+- A project opened inside another, a repository in a folder of repositories for one, keeps its sessions
+  to itself. The outer project listed them too, so they stayed in the sidebar as you switched between
+  the two. The menu of sessions in the head, the search and the app icon's menu follow the same rule.
 
 ## 0.22.0
 
