@@ -41,6 +41,12 @@ public func allow(_ sees: Bool) {
     onMain { if sees { Access.askToSee() } else { Access.askToRead() } }
 }
 
+/// Shows the person where the microphone is allowed.
+@_cdecl("localix_desk_allow_hearing")
+public func allowHearing() {
+    onMain { Access.show("Privacy_Microphone") }
+}
+
 @_cdecl("localix_desk_forget")
 public func forget(_ desk: UInt64) {
     guard #available(macOS 13, *) else { return }

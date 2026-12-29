@@ -11,6 +11,7 @@ pub(super) const SYSTEM: System = System {
     desk: localix_desk::desk,
     over: &Panel,
     chat: super::wing::send,
+    voices: super::wing::voices,
 };
 
 struct Panel;

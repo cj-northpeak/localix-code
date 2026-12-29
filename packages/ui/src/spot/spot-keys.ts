@@ -5,7 +5,10 @@
  * ask; else it leaves the window once nothing in it (a menu, a list) wanted it, and Command and W
  * leaves it whatever is open. A letter typed at a window that is one line shows its field and stands
  * in it. An agent at work goes on: only its Stop ends it.
+ * While a voice is heard Return ends it and Escape drops it, whatever has the focus, and no button is pressed.
  */
+import type { Spoken } from './spot-voice.ts'
+
 interface SpotKeyActs {
   /** Nothing is written in the field. */
   readonly empty: () => boolean
@@ -15,6 +18,8 @@ interface SpotKeyActs {
   readonly row: (by: 1 | -1) => boolean
   /** No to the question that stands; false, there is none. */
   readonly refuse: () => boolean
+  /** The voice that is heard; null, nobody speaks. */
+  readonly voice: () => Spoken | null
   /** Shows the field with the caret in it; null, it is there. */
   readonly write: (() => void) | null
   readonly anew: () => void
@@ -28,7 +33,7 @@ const ROWS: Readonly<Record<string, 1 | -1>> = { ArrowDown: 1, ArrowUp: -1 }
 const isTaken = (event: KeyboardEvent): boolean => {
   const at = event.target
   return (
-    document.querySelector('.lx-in-page') !== null ||
+    document.querySelector('.lx-in-page, .lx-dialog') !== null ||
     (at instanceof Element &&
       (at.closest('button, [role="listbox"], .lx-ask') !== null ||
         at.getAttribute('aria-expanded') === 'true'))
@@ -43,7 +48,16 @@ function chordOf(mac: boolean, event: KeyboardEvent, acts: SpotKeyActs): (() => 
   if (!isHeld(mac, event)) return null
   if (event.code === 'KeyW') return acts.leave
   if (event.code === 'KeyN') return acts.anew
-  return /^[1-9]$/.test(event.key) ? () => acts.deed(Number(event.key) - 1) : null
+  const deed = () => {
+    if (acts.voice() === null) acts.deed(Number(event.key) - 1)
+  }
+  return /^[1-9]$/.test(event.key) ? deed : null
+}
+
+/** What a key does to the voice that is heard; null, nothing. */
+function voicePress(key: string, voice: Spoken | null): (() => void) | null {
+  if (voice === null) return null
+  return { Escape: voice.cancel, Enter: voice.finish }[key] ?? null
 }
 
 /** What a key alone does before the composer has it; null, it is the composer's. */
@@ -74,7 +88,14 @@ export function spotKeys(mac: boolean, acts: SpotKeyActs): () => void {
       chord()
       return
     }
-    if (metaKey || ctrlKey || isTaken(event)) return
+    if (metaKey || ctrlKey) return
+    const spoken = voicePress(key, acts.voice())
+    if (spoken !== null) {
+      taken()
+      spoken()
+      return
+    }
+    if (isTaken(event)) return
     // The field has the caret by the time the letter is typed.
     if (key.length === 1 && key !== ' ') acts.write?.()
     const press = pressOf(key, acts)

@@ -61,6 +61,17 @@ export const chipOf = (look: Look, at: string): ContextRef => ({
   label: labelOf(look),
 })
 
+/** The names a person may say of it: the app, what it shows, and the control they are in. */
+export const namesIn = (look: Look): readonly string[] => {
+  const { app, window, path } = look.spot
+  return [
+    app.name,
+    titled(window.title, app.name),
+    ...(window.file === null ? [] : [basename(window.file)]),
+    ...path.map(({ name }) => name),
+  ]
+}
+
 /** Whether the person has a text there, or has chosen something. */
 export const hasSomething = ({ text, spot: { chosen } }: Look): boolean =>
   text !== '' || chosen.text !== '' || chosen.files.length > 0 || chosen.rows > 0

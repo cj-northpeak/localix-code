@@ -1,4 +1,4 @@
-// The two leaves the system gives: to read and put a text in other apps, and to see their windows.
+// The leaves the system gives: to read and put a text in other apps, and to see their windows.
 import AppKit
 import ApplicationServices
 
@@ -22,7 +22,12 @@ enum Access {
         let asked = UserDefaults.standard.bool(forKey: "askedToSeeWindows")
         UserDefaults.standard.set(true, forKey: "askedToSeeWindows")
         guard !CGRequestScreenCaptureAccess(), asked else { return }
-        let page = "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
+        show("Privacy_ScreenCapture")
+    }
+
+    /// The system's own page of one leave.
+    @MainActor static func show(_ page: String) {
+        let page = "x-apple.systempreferences:com.apple.preference.security?\(page)"
         if let page = URL(string: page) { NSWorkspace.shared.open(page) }
     }
 }

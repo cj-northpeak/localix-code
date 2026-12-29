@@ -2,6 +2,7 @@
  * The states the catalogue draws the window over other apps in (`spot-frame.tsx`): where the person
  * is, what they press, what the agent answers, and what stands in the stack by then.
  */
+import type { VOICES } from '@localix-code/fixtures'
 import type { Look, SpotTold } from '@localix-code/ui'
 
 type Path = Look['spot']['path']
@@ -96,6 +97,13 @@ export interface SpotFrame {
   readonly enlarges?: true
   /** The projects are open to choose from. */
   readonly project?: true
+  /** The key that calls the window is held: a voice is heard, up to `until` milliseconds of it. */
+  readonly speaks?: true
+  readonly until?: number
+  /** What the computer can hear; its own two languages, where nothing is said. */
+  readonly languages?: keyof typeof VOICES
+  /** The voice ended by itself. */
+  readonly fell?: 'silent' | 'microphone-refused'
 }
 
 const NOW = { project: '/home/ana/shop', folder: '/home/ana/shop', harness: null, options: [] }
@@ -122,6 +130,49 @@ export const STATES: Readonly<Record<string, SpotFrame>> = {
   chosen: { label: 'Words chosen on a page', told: opened(chosen) },
   picture: { label: 'A picture', told: opened(picture) },
   words: { label: 'Words of one’s own', told: opened(typed), types: 'say that I pay on Friday' },
+  listens: { label: 'Listening', told: opened(typed), speaks: true, until: 0 },
+  speaks: { label: 'A voice, as it is heard', told: opened(typed), speaks: true },
+  'speaks-reply': {
+    label: 'A voice, under an answer',
+    told: opened(form),
+    press: 'Summarize',
+    answer: SAYS,
+    speaks: true,
+  },
+  'speaks-working': {
+    label: 'A voice, while the agent works',
+    told: opened(form),
+    press: 'Fill the form',
+    answer: 'I have the company’s papers, and fill in its name and address.',
+    busy: true,
+    speaks: true,
+    until: 1500,
+  },
+  'speaks-first': {
+    label: 'A voice, with no language yet',
+    told: opened(typed),
+    speaks: true,
+    languages: 'none',
+  },
+  'speaks-coming': {
+    label: 'A voice, its language on its way',
+    told: opened(typed),
+    speaks: true,
+    languages: 'coming',
+  },
+  'speaks-silent': { label: 'Nothing was heard', told: opened(typed), fell: 'silent' },
+  'speaks-refused': {
+    label: 'The microphone is not allowed',
+    told: opened(typed),
+    fell: 'microphone-refused',
+  },
+  'speaks-refused-reply': {
+    label: 'The microphone is not allowed, under an answer',
+    told: opened(typed),
+    press: 'Fix',
+    answer: FIXED,
+    fell: 'microphone-refused',
+  },
   fixing: { label: 'Fixing', told: opened(typed), press: 'Fix', busy: true },
   working: {
     label: 'At work',

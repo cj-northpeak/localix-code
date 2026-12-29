@@ -234,12 +234,20 @@ fn in_front() -> i32 {
     (NSWorkspace::sharedWorkspace().frontmostApplication()).map_or(0, |app| app.processIdentifier())
 }
 
+/// The person is in another app than the one it stands over. The system's own question is none: it may be the card's page
+/// that it asks for.
+fn has_left() -> bool {
+    let front = NSWorkspace::sharedWorkspace().frontmostApplication();
+    let asks = front.as_deref().is_some_and(crate::apps::only_asks);
+    !asks && in_front() != UNDER.get()
+}
+
 /// Hears of each app that comes to the front, until the card is gone.
 fn follow_front() {
     let heard = RcBlock::new(|_: NonNull<NSNotification>| {
         steady(|| {
             with(|held| {
-                if held.panel.isVisible() && !HAS.get().folded() && in_front() != UNDER.get() {
+                if held.panel.isVisible() && !HAS.get().folded() && has_left() {
                     (held.panel.ivars())(Told::Away);
                 }
             });

@@ -59,11 +59,18 @@ export type SpotTold =
   /** The pointer came to the folded window, or left it: the system tells its page of none where the
    *  window has no keys. */
   | { readonly kind: 'pointed'; readonly is: boolean }
+  /** The key that calls the window is held down, or, held, was let go. */
+  | { readonly kind: 'held'; readonly is: boolean }
   /** What is open changed: the next session is made ready for it. */
   | { readonly kind: 'now'; readonly now: SpotNow }
   | { readonly kind: 'refused'; readonly why: SpotRefusal }
   /** The person is done with the window: the shortcut again, or another app. */
   | { readonly kind: 'closed' }
+
+/** What is done about each thing that is told. */
+export type SpotHears = {
+  readonly [K in SpotTold['kind']]: (what: Extract<SpotTold, { kind: K }>) => void
+}
 
 /** In the place of what was read, or behind it. */
 export type SpotHow = 'instead' | 'after'
@@ -73,7 +80,10 @@ export type SpotPut =
   /** Not put in: it is on the clipboard, and why. */
   | { readonly kind: 'copied'; readonly why: string }
 
-/** What the system lets the app do: read other apps and act there, see their windows. */
+/** What the system can be asked to let the app do: read other apps and act there, see their windows,
+ *  hear the microphone. */
+type SpotLeave = keyof SpotLeaves | 'hears'
+
 export interface SpotLeaves {
   readonly reads: boolean
   readonly sees: boolean
@@ -123,7 +133,9 @@ export interface SpotPort {
   readonly bring: (desk: number) => void
   /** Brings Localix Code's window in front, on a new chat with this text in its field. */
   readonly chat: (text: string) => void
-  readonly allow: (what: keyof SpotLeaves) => void
+  readonly allow: (what: SpotLeave) => void
+  /** Shows Localix Code's Settings at the languages that can be spoken. */
+  readonly voices: () => void
   /** Keeps an idea for the project; its file, and that it was kept before. */
   readonly keep: (
     project: string,

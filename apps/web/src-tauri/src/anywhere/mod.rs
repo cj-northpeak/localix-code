@@ -9,6 +9,7 @@
 mod commands;
 mod files;
 mod heard;
+mod hold;
 mod ideas;
 mod now;
 mod on;
@@ -86,6 +87,8 @@ pub(crate) struct System {
     pub(crate) over: &'static dyn Over,
     /// Has a text go on in a chat of Localix Code.
     pub(crate) chat: fn(&AppHandle, String) -> Result<(), String>,
+    /// Shows Localix Code's Settings at the languages that can be spoken.
+    pub(crate) voices: fn(),
 }
 
 /// The window, once it is made.
@@ -149,12 +152,13 @@ impl Anywhere {
     }
 }
 
-/// A shortcut of this was pressed; false where `id` is another's.
-pub(crate) fn pressed(app: &AppHandle, id: &str) -> bool {
+/// A shortcut of this went `down`, or was let go; false where `id` is another's.
+pub(crate) fn pressed(app: &AppHandle, id: &str, down: bool) -> bool {
     if id != KEY {
         return false;
     }
-    app.state::<Anywhere>().with(On::press);
+    let does = if down { On::press } else { On::lift };
+    app.state::<Anywhere>().with(does);
     true
 }
 

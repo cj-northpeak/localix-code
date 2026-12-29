@@ -2,10 +2,12 @@
  * What every dialog of the ui stands in: its layer over the page, told to a host's layer stack
  * (the phone's Back, `Slots.useLayer`) and to the phone itself (`useBackLayer`) as it opens and
  * closes, and the veil its card stands on,
- * which keeps the pointer from what is under it. The card itself is each dialog's own.
+ * which keeps the pointer from what is under it. In a window no larger than what it holds the card is a
+ * page of that window, as its panels are (`in-page.tsx`). The card itself is each dialog's own.
  */
 import { AnimatePresence, motion } from 'motion/react'
 import type { ReactNode } from 'react'
+import { use } from 'react'
 import { createPortal } from 'react-dom'
 
 import { useBackLayer } from '../lib/back-steps.ts'
@@ -13,6 +15,7 @@ import { usePhoneWindow } from '../lib/screen.ts'
 import { MOTION } from '../motion/transitions.ts'
 import { useSlots } from '../slots.tsx'
 import { noLayer } from './dialog-hooks.ts'
+import { PanelPage } from './in-page.tsx'
 
 /** How a dialog's card comes and goes: a fade alone where less motion is asked for. */
 export function cardMotion(still: boolean, phone: boolean) {
@@ -32,10 +35,11 @@ export function DialogShell(props: {
   const useLayer = useSlots().useLayer ?? noLayer
   useLayer(props.open, props.close)
   useBackLayer(props.open)
+  const page = use(PanelPage)
   if (typeof document === 'undefined') return null
   return createPortal(
     <AnimatePresence>{props.open ? props.children : null}</AnimatePresence>,
-    document.body,
+    page ?? document.body,
   )
 }
 

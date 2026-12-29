@@ -19,7 +19,7 @@ import { useComposer } from '../src/composer/use-composer.ts'
 import { HostProvider } from '../src/host.tsx'
 import { createPageStore } from '../src/page/store.ts'
 import { SlotsProvider } from '../src/slots.tsx'
-import { encoded, loudness } from '../src/voice/page-microphone.ts'
+import { encoded, loudness, refusalOf } from '../src/voice/page-microphone.ts'
 import { VoiceProvider } from '../src/voice/voice-context.tsx'
 import { openPage } from './support/page.ts'
 import { QUIET } from './support/quiet-voice.ts'
@@ -195,4 +195,14 @@ test('sound goes as 16-bit samples, and its loudness as a share', () => {
   expect(atob(encoded(new Float32Array([0, 1, -1, 2])))).toBe('\0\0\xFF\x7F\x01\x80\xFF\x7F')
   expect(loudness(new Float32Array(1024))).toBe(0)
   expect(loudness(new Float32Array(1024).fill(0.1))).toBeCloseTo(0.8, 5)
+})
+
+test('a computer with no microphone is not said to refuse one', () => {
+  // As the Mac's own engine says it: an error of its own class.
+  class OverconstrainedError {
+    readonly name = 'OverconstrainedError'
+  }
+  expect(refusalOf(new OverconstrainedError())).toBe('no-microphone')
+  expect(refusalOf(new DOMException('', 'NotFoundError'))).toBe('no-microphone')
+  expect(refusalOf(new DOMException('', 'NotAllowedError'))).toBe('microphone-refused')
 })

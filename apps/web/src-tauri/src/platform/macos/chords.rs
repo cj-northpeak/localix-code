@@ -23,9 +23,6 @@ pub(super) struct Taken(Mutex<HashMap<String, Shortcut>>);
 pub(super) fn plugin() -> tauri::plugin::TauriPlugin<Wry> {
     Builder::new()
         .with_handler(|app, chord, event| {
-            if event.state() != ShortcutState::Pressed {
-                return;
-            }
             let id = {
                 let taken = app.state::<Taken>();
                 let taken = held(&taken.0);
@@ -33,8 +30,9 @@ pub(super) fn plugin() -> tauri::plugin::TauriPlugin<Wry> {
                 all.find(|(_, one)| *one == chord).map(|(id, _)| id.clone())
             };
             let Some(id) = id else { return };
+            let down = event.state() == ShortcutState::Pressed;
             steady(|| {
-                if !crate::anywhere::pressed(app, &id) {
+                if !crate::anywhere::pressed(app, &id, down) && down {
                     // The window comes in front on a new chat, as New Session does in the Dock's menu.
                     dock::picked(app, dock::NEW.0);
                 }

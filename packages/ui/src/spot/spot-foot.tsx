@@ -4,6 +4,7 @@
  * while one is read as it comes. While the person writes the composer's own tools stand in the
  * same place (`slots.tsx` `Small`), so the window keeps its height.
  */
+import type { VoiceEnd } from '@localix-code/contracts'
 import type { ReactNode } from 'react'
 import { useMemo } from 'react'
 
@@ -11,7 +12,10 @@ import { Button, IconButton } from '../controls/button.tsx'
 import { Menu } from '../controls/menu.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { onMac } from '../workspace/key-table.ts'
-import { keyLabel } from '../workspace/keys.ts'
+import { keyLabel, keyWords } from '../workspace/keys.ts'
+import type { Dictate } from '../voice/dictation.ts'
+import { VoiceButton } from '../voice/voice-button.tsx'
+import { wordsOf } from '../voice/voice-ends.ts'
 import type { DeedId } from './deeds.ts'
 import { DEEDS } from './deeds.ts'
 import type { Offers } from './offers.ts'
@@ -69,12 +73,45 @@ function Row({ children, name }: { readonly children: ReactNode; readonly name: 
   )
 }
 
-const AtWork = ({ stop }: { readonly stop: () => void }) => (
+const AtWork = ({ stop, speak }: { readonly stop: () => void; readonly speak: ReactNode }) => (
   <Row name="The agent is at work">
     <span className="lx-spot-gap" />
-    <IconButton icon="stop" size="sm" label="Stop" onClick={stop} />
+    {speak}
+    <IconButton icon="stop" label="Stop" onClick={stop} />
   </Row>
 )
+
+/** The microphone, where Send is once something is written: the last of the line. */
+const Speak = ({ voice }: { readonly voice: Dictate }) => (
+  <VoiceButton voice={voice} title={speakTitle(keyWords('open-wing'))} />
+)
+
+const speakTitle = (keys: string): string => (keys === '' ? 'Speak' : `Speak (or hold ${keys})`)
+
+/** Why a voice ended by itself, and what lets the next one be heard; `short`, beside a field, that alone. */
+function Fell(props: {
+  readonly why: VoiceEnd
+  readonly allow: () => void
+  readonly short?: true
+}) {
+  const { why, allow, short } = props
+  const [text, detail] = wordsOf(why)
+  const mends = why === 'microphone-refused'
+  return (
+    <>
+      {mends && short ? null : (
+        <span className="lx-spot-note" role="status" title={detail}>
+          {text}
+        </span>
+      )}
+      {mends ? (
+        <Button small title={detail} onClick={allow}>
+          {short ? 'Allow Microphone…' : 'Allow…'}
+        </Button>
+      ) : null}
+    </>
+  )
+}
 
 /** The buttons at hand, the first one Return's, and the rest in a menu. */
 function Fresh(props: {
@@ -84,8 +121,9 @@ function Fresh(props: {
   readonly model: () => void
   readonly restore: () => void
   readonly project: ReactNode
+  readonly speak: ReactNode
 }) {
-  const { offers, press, chat, model, restore, project } = props
+  const { offers, press, chat, model, restore, project, speak } = props
   const mac = onMac()
   return (
     <Row name="What to do here">
@@ -109,6 +147,7 @@ function Fresh(props: {
       />
       <span className="lx-spot-gap" />
       {project}
+      {speak}
     </Row>
   )
 }
@@ -118,8 +157,10 @@ function Note(props: {
   readonly state: SpotState
   readonly answer: Answered
   readonly undo: () => void
+  readonly allow: () => void
 }) {
-  const { state, answer, undo } = props
+  const { state, answer, undo, allow } = props
+  if (state.fell !== null) return <Fell why={state.fell} allow={allow} short />
   const says = state.note ?? answer.ended
   if (says !== null)
     return (
@@ -177,12 +218,26 @@ export function SpotFoot(props: {
   readonly model: () => void
   /** The keys go back to the field. */
   readonly restore: () => void
+  /** The field's microphone. */
+  readonly voice: Dictate
+  /** Has the system let the microphone be heard. */
+  readonly allow: () => void
 }) {
-  const { state, talk, offers, answer, begun, asks, project, stop, model, restore } = props
+  const { state, talk, offers, answer, begun, asks, project, stop, model, restore, allow } = props
   const chat = begun ? talk.chat : null
   const { copies, put } = answer
   if (asks) return null
-  if (answer.busy) return <AtWork stop={stop} />
+  const hasFallen = state.fell !== null
+  const speak = <Speak voice={props.voice} />
+  if (answer.busy) return <AtWork stop={stop} speak={speak} />
+  if (state.asked === null && hasFallen)
+    return (
+      <Row name="Why the voice ended">
+        <Fell why={state.fell} allow={allow} />
+        <span className="lx-spot-gap" />
+        {speak}
+      </Row>
+    )
   if (state.asked === null)
     return (
       <Fresh
@@ -192,14 +247,17 @@ export function SpotFoot(props: {
         model={model}
         restore={restore}
         project={project(restore)}
+        speak={speak}
       />
     )
   return (
     <Row name="What to do next">
-      <More deeds={offers.all} press={talk.press} chat={chat} model={model} restore={restore} />
-      <Note state={state} answer={answer} undo={talk.undo} />
+      {hasFallen ? null : (
+        <More deeds={offers.all} press={talk.press} chat={chat} model={model} restore={restore} />
+      )}
+      <Note state={state} answer={answer} undo={talk.undo} allow={allow} />
       <span className="lx-spot-gap" />
-      {copies === null ? null : (
+      {copies === null || hasFallen ? null : (
         <IconButton
           icon="copy"
           size="sm"
@@ -212,6 +270,7 @@ export function SpotFoot(props: {
           Insert
         </Button>
       )}
+      {speak}
     </Row>
   )
 }

@@ -18,15 +18,21 @@ interface SpotParts {
   readonly store: PageStore
   readonly talk: SpotTalk
   readonly port: SpotPort
+  /** The computer records in the page's place, where this is no window of its own (the catalogue). */
+  readonly microphone?: 'computer'
 }
 
 const SLOTS: Slots = { pickerOverComposer: true }
 
-function SpotPage({ store, talk, port }: SpotParts) {
+function SpotPage({ store, talk, port, microphone }: SpotParts) {
   const { view } = useSyncExternalStore(store.subscribe, store.snapshot)
   const host = useMemo<UiHost>(() => ({ ...store.host, post: talk.post }), [store, talk])
+  const slots = useMemo<Slots>(
+    () => (microphone === undefined ? SLOTS : { ...SLOTS, microphone }),
+    [microphone],
+  )
   return (
-    <UiScope state={view} host={host} place="sidebar" slots={SLOTS}>
+    <UiScope state={view} host={host} place="sidebar" slots={slots}>
       <SpotWindow talk={talk} port={port} view={view} />
     </UiScope>
   )

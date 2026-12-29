@@ -74,3 +74,12 @@ export function spaced(said: string, before: string, after: string): string {
   const tail = after === '' || /^[\s.,;:!?)\]}…]/.test(after) ? '' : ' '
   return lead + said + tail
 }
+
+/** What a voice may be told ahead: so many names, each so long. */
+const LIKELY = 64
+
+/** `names` as the computer takes them, the first ones where there are too many. */
+export const likelyOf = (names: readonly string[]): readonly string[] =>
+  [...new Set(names.map((name) => Array.from(name.trim()).slice(0, LIKELY).join('').trim()))]
+    .filter((name) => name !== '')
+    .slice(0, LIKELY)

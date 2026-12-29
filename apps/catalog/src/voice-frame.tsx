@@ -5,16 +5,13 @@
  * `repeat` begins it again for who watches;
  * `from=page` records with the page's own microphone and hears nothing.
  */
-import { VOICE_HEARD, VOICE_HEARD_END, story, VOICES } from '@localix-code/fixtures'
+import { story, VOICES } from '@localix-code/fixtures'
 import { createPageStore, mount, UiScope } from '@localix-code/ui'
 import { VoiceSection, VoiceStep } from '@localix-code/ui/catalog'
 import { createRoot } from 'react-dom/client'
 
 import { comes, sized } from './frame.tsx'
-
-type Store = ReturnType<typeof createPageStore>
-type HostMessage = Parameters<Store['receive']>[0]
-type Post = Parameters<typeof createPageStore>[0]['post']
+import { computer, LAST } from './voice-computer.ts'
 
 type View = keyof typeof VOICES
 
@@ -33,37 +30,6 @@ export const VOICE_FRAMES: Readonly<
 type Draws = 'composer' | 'step' | 'settings'
 
 export const VOICE_FIT = { composer: 'window', step: 'page', settings: 'page' } as const
-
-const LAST = VOICE_HEARD.at(-1)?.[0] ?? 0
-
-/** The computer: tells the recorded voice from the moment one begins, up to `until`. */
-function computer(tell: (message: HostMessage) => void, until: number): Post {
-  let timers: ReturnType<typeof setTimeout>[] = []
-  const stop = (): void => {
-    for (const timer of timers) clearTimeout(timer)
-    timers = []
-  }
-  const acts: Readonly<Record<string, (id: string) => void>> = {
-    'voice.cancel': stop,
-    'voice.finish': (id) => {
-      stop()
-      const said = { at: 'finished', text: VOICE_HEARD_END.text } as const
-      timers = [setTimeout(() => tell({ type: 'voice', id, said }), 90)]
-    },
-    'voice.start': (id) => {
-      let open = ''
-      for (const [at, level, words] of VOICE_HEARD) {
-        if (at > until) break
-        open = words ?? open
-        const said = { at: 'heard', settled: '', open, level } as const
-        timers.push(setTimeout(() => tell({ type: 'voice', id, said }), at))
-      }
-    },
-  }
-  return (intent) => {
-    if ('id' in intent && typeof intent.id === 'string') acts[intent.type]?.(intent.id)
-  }
-}
 
 /** What a frame of its own shows, beside the composer. */
 const PAGES = { step: <VoiceStep />, settings: <VoiceSection /> } as const

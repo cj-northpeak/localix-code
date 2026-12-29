@@ -35,6 +35,16 @@ pub fn runs(id: &str) -> bool {
     running.iter().any(|app| !app.isTerminated())
 }
 
+/// What puts the system's own questions up, such as whether a program may hear the microphone.
+const ASKER: &str = "com.apple.UserNotificationCenter";
+
+/// Whether that is the system with a question, and no app the person has gone to: answered, the one they were in is in
+/// front again.
+pub(crate) fn only_asks(app: &NSRunningApplication) -> bool {
+    app.bundleIdentifier()
+        .is_some_and(|id| id.to_string() == ASKER)
+}
+
 /// Calls `heard` each time the app of this id has ended, for this app's whole life.
 pub fn follow_ended(id: &'static str, heard: Box<dyn Fn() + Send + Sync>) {
     // SAFETY: AppKit's static name, valid for the process's lifetime.
@@ -53,7 +63,7 @@ pub fn follow_ended(id: &'static str, heard: Box<dyn Fn() + Send + Sync>) {
 pub fn follow_front() {
     let own = NSRunningApplication::currentApplication().processIdentifier();
     let keep = move |app: Retained<NSRunningApplication>| {
-        if app.processIdentifier() == own {
+        if app.processIdentifier() == own || only_asks(&app) {
             return;
         }
         LAST.set(Some(app));

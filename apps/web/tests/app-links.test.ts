@@ -33,6 +33,9 @@ test("Localix Wing's Settings… opens its section", () => {
   expect(opened('ai.localix.code://settings/wing')).toEqual([
     ['settings', { section: 'wing', machine: null, here: false }],
   ])
+  expect(opened('ai.localix.code://settings/voice')).toEqual([
+    ['settings', { section: 'voice', machine: null, here: false }],
+  ])
 })
 
 test("the icon's links open a new session and a chat where it is", () => {

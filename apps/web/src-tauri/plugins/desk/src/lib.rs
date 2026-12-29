@@ -103,6 +103,8 @@ pub enum Leave {
     Reads,
     /// To see their windows.
     Sees,
+    /// To hear the microphone: the page that records asks for it itself, and this shows where a no is taken back.
+    Hears,
 }
 
 /// What was read.

@@ -3,27 +3,32 @@
  * as long as it is held. While the computer knows no language yet it asks which to bring first; where
  * a message cannot be spoken at all, it is not there.
  */
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 
 import { IconButton } from '../controls/button.tsx'
 import { VoiceDialog } from './voice-step.tsx'
+import type { Dictate } from './dictation.ts'
 import { useVoice } from './voice-context.tsx'
 
 /** Held longer than this, it is held on purpose. */
 const HOLD_MS = 350
 
-export function VoiceButton(props: { readonly start: () => void; readonly finish: () => void }) {
-  const { start, finish } = props
-  const voice = useVoice()
-  const [asks, setAsks] = useState(false)
+export function VoiceButton(props: {
+  readonly voice: Dictate
+  /** What it says when pointed at, where there is more to say than its name. */
+  readonly title?: string
+}) {
+  const { start, finish, asks, asked } = props.voice
+  const here = useVoice()
   const down = useRef<number | null>(null)
-  if (voice === null) return null
-  const knows = voice.view.languages.length > 0
+  if (here === null) return null
+  const knows = here.view.languages.length > 0
   return (
     <>
       <IconButton
         icon="mic"
         label="Speak"
+        {...(props.title === undefined ? {} : { title: props.title })}
         onPointerDown={(event) => {
           if (!knows || event.button !== 0) return
           down.current = event.timeStamp
@@ -37,12 +42,11 @@ export function VoiceButton(props: { readonly start: () => void; readonly finish
           start()
         }}
         onClick={(event) => {
-          if (!knows) setAsks(true)
-          // From the keyboard or an assistive tool: no pointer began it.
-          else if (event.detail === 0) start()
+          // From the keyboard or an assistive tool no pointer began it.
+          if (!knows || event.detail === 0) start()
         }}
       />
-      <VoiceDialog open={asks} close={() => setAsks(false)} />
+      <VoiceDialog open={asks} close={asked} />
     </>
   )
 }

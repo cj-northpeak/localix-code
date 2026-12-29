@@ -3,6 +3,7 @@
  * chat's corner, where its chat is a panel). A host passes them to `mount`; a place no host
  * filled draws nothing. What a host does and its commands' keys are data, `HostView`.
  */
+import type { VoiceEnd } from '@localix-code/contracts'
 import type { ReactNode } from 'react'
 import { createContext, useContext } from 'react'
 
@@ -10,6 +11,7 @@ import type { Keeper } from './home/keeper.ts'
 import type { MachinesSlot } from './machines/machine-list.ts'
 import type { AppSettings } from './home/settings-app.tsx'
 import type { ReadFrom } from './session/use-follow.ts'
+import type { Dictate } from './voice/dictation.ts'
 import type { Welcomed } from './welcome/products.ts'
 
 /** A page of the app a host may show in a place of its own: the plan usage, the agents, localixd. */
@@ -45,10 +47,22 @@ export interface Small {
   /** Where the chat is read from: an answer alone from its top, all of it from its end. */
   readonly reads: ReadFrom
   /** The line under the field, in the place of the composer's tools; `model` opens their
-   *  picker, `restore` gives the keys back to the field. */
-  readonly foot: (model: () => void, restore: () => void) => ReactNode
+   *  picker, `restore` gives the keys back to the field, `voice` is the field's microphone. */
+  readonly foot: (model: () => void, restore: () => void, voice: Dictate) => ReactNode
   /** What the window itself asks the person, in the field's place; null, nothing. */
   readonly ask: ReactNode
+  /** The key that calls the window is held down: the microphone listens as long. */
+  readonly held: boolean
+  /** A voice is heard in the field, or, null, is over. */
+  readonly heard: (voice: Dictate | null) => void
+  /** Why a voice ended by itself, for the window to say in its own line. */
+  readonly fell: (why: VoiceEnd) => void
+  /** Names of what stands under the window, likely to be said. */
+  readonly names: readonly string[]
+  /** How to speak here, said once the first language has come. */
+  readonly ready: string
+  /** Opens the app's Settings at the languages that can be spoken. */
+  readonly settings: () => void
 }
 
 export interface Slots {

@@ -40,6 +40,9 @@
 }
 
 .lx-spot {
+  /* The microphone, Send and the check that take one another's place are one size, so their line stays as high. */
+  --lx-send-size: var(--lx-control-md);
+
   position: relative;
   overflow: hidden;
   border-radius: var(--lx-radius-4);
@@ -257,6 +260,22 @@ html:not([data-card]) .lx-spot::after {
   height: auto;
 }
 
+/* A dialog is a page of this window too: the window is its card, and grows to what it asks. */
+.lx-spot-page > .lx-dialog {
+  position: static;
+  display: block;
+  padding: 0;
+  background: none;
+}
+
+.lx-spot-page .lx-dialog-card {
+  width: 100%;
+  max-height: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
 /* The `/` and `@` list stands in line over the field, the side the window grows to, so the field
    stays where it is typed in. */
 .lx-spot .lx-sw {
@@ -299,6 +318,11 @@ html:not([data-card]) .lx-spot::after {
   font-size: var(--lx-text-md);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* What a voice ended by, in the buttons' place: in line with their words. */
+.lx-spot-foot > .lx-spot-note:first-child {
+  margin-inline-start: calc(var(--lx-space-1) + var(--lx-space-0));
 }
 
 .lx-spot-gap,

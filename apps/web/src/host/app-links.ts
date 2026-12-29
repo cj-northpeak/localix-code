@@ -33,6 +33,9 @@ const LINKS: Readonly<Record<string, (opens: AppOpens, fragment: string) => void
   // The Settings… of Localix Wing's menus (`src-tauri/src/platform/macos/wing.rs`).
   'ai.localix.code://settings/wing': ({ settings }) =>
     settings?.({ section: 'wing', machine: null, here: false }),
+  // Other languages, where a voice has none yet in Localix Wing.
+  'ai.localix.code://settings/voice': ({ settings }) =>
+    settings?.({ section: 'voice', machine: null, here: false }),
   // The one the launcher's own shortcut opens (`res/xml/shortcuts.xml`).
   'ai.localix.code://new': ({ newSession }) => newSession?.(),
   [WINDOW]: ({ window }, fragment) => {

@@ -24,7 +24,7 @@ import { ModelChip } from './model/model-chip.tsx'
 import { toolbarPlan } from './picker-face.ts'
 import { SendButton } from './send-button.tsx'
 import { UsageRing } from './usage-ring.tsx'
-import type { Dictate } from '../voice/use-dictation.ts'
+import type { Dictate } from '../voice/dictation.ts'
 import { VoiceButton } from '../voice/voice-button.tsx'
 import { VoiceDone } from '../voice/voice-done.tsx'
 
@@ -84,7 +84,7 @@ function RoundButton({ voice, stop, queues, ready, sent, press }: ToolbarProps) 
   if (voice.phase !== 'idle') return <VoiceDone voice={voice} sent={sent} />
   return (
     <>
-      {ready ? null : <VoiceButton start={voice.start} finish={voice.finish} />}
+      {ready ? null : <VoiceButton voice={voice} />}
       {ready || stop ? (
         <SendButton stop={stop} queues={queues} ready={ready} sent={sent} press={press} />
       ) : null}

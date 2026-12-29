@@ -124,6 +124,7 @@ export function shell(again: () => Look | null = () => null) {
     bring: (desk) => void called.push(`bring ${desk}`),
     chat: (text) => void called.push(`chat ${text}`),
     allow: () => undefined,
+    voices: () => undefined,
     keep: () => Promise.resolve({ file: '/w/shop/ideas/2026-12/27-a.md', again: false }),
     unkeep: (file) => void called.push(`unkeep ${file}`),
     warn: (text) => void called.push(`warn ${text}`),

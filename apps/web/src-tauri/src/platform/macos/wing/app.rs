@@ -15,7 +15,9 @@ use tauri::{AppHandle, Builder, Context, Emitter as _, Manager as _, RunEvent, W
 
 use super::super::{chords, keeper, machine, over, told, typing};
 use super::record::{Record, Said, build_of};
-use super::{CHAT, ID, ORDERS, Order, PLACE, QUIET, SAID, SETTINGS, own_bundle, system_opens};
+use super::{
+    CHAT, ID, ORDERS, Order, PLACE, QUIET, SAID, SETTINGS, VOICES, own_bundle, system_opens,
+};
 use crate::anywhere::{self, Anywhere, KEY};
 use crate::commands;
 use crate::platform::Platform;
@@ -73,6 +75,7 @@ impl Platform for Wing {
                 anywhere::anywhere_release,
                 anywhere::anywhere_bring,
                 anywhere::anywhere_open,
+                anywhere::anywhere_voices,
                 anywhere::anywhere_keep,
                 anywhere::anywhere_unkeep,
                 anywhere::anywhere_files,
@@ -261,6 +264,11 @@ fn opens_code(url: &str) {
     if let Some(code) = code() {
         system_opens(["-a".as_ref(), code.as_os_str(), url.as_ref()]);
     }
+}
+
+/// Shows the languages that can be spoken in Localix Code's Settings.
+pub(in super::super) fn voices() {
+    opens_code(VOICES);
 }
 
 /// Has `text` go on in a chat of Localix Code.

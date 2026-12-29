@@ -1,5 +1,5 @@
 /** What the window over other apps is at (`spot-talk.ts` changes it, `spot-window.tsx` draws it). */
-import type { SessionId } from '@localix-code/contracts'
+import type { SessionId, VoiceEnd } from '@localix-code/contracts'
 
 import type { DeedId } from './deeds.ts'
 import type { Look, SpotNow, SpotRefusal } from './spot-port.ts'
@@ -25,6 +25,17 @@ export interface Work {
 export const atRest = (works: readonly Work[]): readonly Work[] =>
   works.filter(({ ended, seen }) => !ended || !seen)
 
+/** The stack once the agents that are not at work any more are done; null, nothing of it changed. */
+export function overIn(
+  works: readonly Work[],
+  isBusy: (id: SessionId) => boolean,
+): readonly Work[] | null {
+  const isDone = ({ ended, session }: Work): boolean => !ended && !isBusy(session)
+  return works.some(isDone)
+    ? works.map((work) => (isDone(work) ? { ...work, ended: true } : work))
+    : null
+}
+
 export interface SpotState {
   readonly stage: 'gone' | 'open' | 'refused'
   /** Another opening is another turn. */
@@ -43,6 +54,12 @@ export interface SpotState {
   readonly session: SessionId | null
   /** Said under the window's answer: a text copied and not put in, an idea that was kept. */
   readonly note: string | null
+  /** A voice is heard in the field. */
+  readonly speaks: boolean
+  /** The key that calls the window is held down, to speak for as long. */
+  readonly held: boolean
+  /** Why a voice ended by itself; null, none did just now. */
+  readonly fell: VoiceEnd | null
   readonly kept: { readonly title: string; readonly file: string } | null
   /** The stack: the talks of the other apps, one for each. */
   readonly works: readonly Work[]
@@ -65,6 +82,9 @@ export const NOTHING: SpotState = {
   putting: false,
   session: null,
   note: null,
+  speaks: false,
+  held: false,
+  fell: null,
   kept: null,
   works: [],
   pointed: false,

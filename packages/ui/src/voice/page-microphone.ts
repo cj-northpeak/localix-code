@@ -36,9 +36,12 @@ export function encoded(sound: Float32Array): string {
 
 const NONE = new Set(['NotFoundError', 'OverconstrainedError', 'NotReadableError'])
 
-/** What a refusal of the browser's means to a person. */
+/** What a refusal of the browser's means to a person, by its name alone: not every engine's error for a
+ *  computer with no microphone is a `DOMException`. */
 export const refusalOf = (error: unknown): MicrophoneRefusal =>
-  error instanceof DOMException && NONE.has(error.name) ? 'no-microphone' : 'microphone-refused'
+  typeof error === 'object' && error !== null && 'name' in error && NONE.has(String(error.name))
+    ? 'no-microphone'
+    : 'microphone-refused'
 
 export async function openMicrophone(
   heard: (data: string, level: number) => void,

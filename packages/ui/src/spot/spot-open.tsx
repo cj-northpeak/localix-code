@@ -15,6 +15,7 @@ import { SessionScreen } from '../session/session-screen.tsx'
 import type { Small } from '../slots.tsx'
 import { SlotsProvider, useSlots } from '../slots.tsx'
 import { onMac } from '../workspace/key-table.ts'
+import { keyWords } from '../workspace/keys.ts'
 import { AppIcon } from './app-icon.tsx'
 import { dropHandsAsk, handsAskNow, useHandsAsks } from './hands-ask.ts'
 import type { Offers } from './offers.ts'
@@ -32,10 +33,11 @@ import { SpotLine } from './spot-line.tsx'
 import type { Look, SpotPort } from './spot-port.ts'
 import { SpotProject } from './spot-project.tsx'
 import { SpotResult } from './spot-result.tsx'
-import { scopeOf } from './spot-scope.ts'
+import { namesIn, scopeOf } from './spot-scope.ts'
 import { shownSession } from './spot-shown.ts'
 import type { SpotState } from './spot-state.ts'
 import type { SpotTalk } from './spot-talk.ts'
+import { readyWords } from './spot-voice.ts'
 
 interface OpenProps {
   readonly state: SpotState
@@ -80,6 +82,7 @@ function useKeys(
         dropHandsAsk(session)
         return true
       },
+      voice: talk.voice.now,
       write,
       anew: talk.anew,
       leave: talk.leave,
@@ -143,7 +146,7 @@ function Under(props: {
   readonly children: ReactNode
 }) {
   const { open, session, offers, answer, whole, children } = props
-  const { state, talk, view } = open
+  const { state, talk, port, view } = open
   const host = useHost()
   const slots = useSlots()
   const ask = useHandsAsks().get(session.id) ?? null
@@ -151,7 +154,13 @@ function Under(props: {
     asks: asksOf(state, answer),
     reads: whole ? 'end' : 'top',
     ask: ask === null ? null : <HandsAsked ask={ask} />,
-    foot: (model, restore) => (
+    held: state.held,
+    heard: talk.voice.heard,
+    fell: talk.voice.fell,
+    names: state.look === null ? [] : namesIn(state.look),
+    ready: readyWords(keyWords('open-wing')),
+    settings: port.voices,
+    foot: (model, restore, voice) => (
       <SpotFoot
         state={state}
         talk={talk}
@@ -165,6 +174,8 @@ function Under(props: {
         stop={() => host.post({ type: 'cancel', session: session.id })}
         model={model}
         restore={restore}
+        voice={voice}
+        allow={() => port.allow('hears')}
       />
     ),
   }
@@ -173,11 +184,11 @@ function Under(props: {
 
 /** What stands between the first line and the field: nothing while there is nothing to read, a text
  *  for the app, or (undefined) the chat itself. */
-function bodyOf(face: Face, { state }: OpenProps, answer: AnswerNow) {
+function bodyOf(face: Face, { state }: OpenProps, answer: AnswerNow, begun: boolean) {
   const { result, clean, busy } = answer
   const gives = givesOf(state.asked)
   const isComing = gives !== null && busy && givesText(gives)
-  if (face !== 'answer' || clean || (isComing && result === null)) return null
+  if (face !== 'answer' || !begun || clean || (isComing && result === null)) return null
   return result === null ? undefined : <SpotResult {...answer} result={result} />
 }
 
@@ -271,6 +282,13 @@ export function SpotOpen(props: OpenProps) {
     open: read.open,
   })
   useKeys(props, offers, answer, face === 'works' ? () => flushSync(read.unfold) : null)
+  // The words are seen as they are heard: the line opens for them.
+  const { unfold } = read
+  const opens = state.speaks && face === 'works'
+  useEffect(() => {
+    if (opens) unfold()
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [opens])
   const shown = useShown(view, session, read.whole)
   useFocus(`${id} ${turn}`, session !== undefined && (face === 'fresh' || face === 'answer'))
   if (look === null) return null
@@ -289,7 +307,11 @@ export function SpotOpen(props: OpenProps) {
               answer={answer}
               whole={read.whole}
             >
-              <SessionScreen state={shown} id={session.id} body={bodyOf(face, props, answer)} />
+              <SessionScreen
+                state={shown}
+                id={session.id}
+                body={bodyOf(face, props, answer, session.items.length > 0)}
+              />
             </Under>
           </PanelPage>
           {hasHead(face, look) ? null : <Beside {...props} />}

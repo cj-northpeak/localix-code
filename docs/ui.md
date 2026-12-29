@@ -1110,6 +1110,14 @@ the person opens it, and off means nothing of it is there: no key taken or liste
 - **The composer is the chat's own** (`spot-window.tsx`, `index.html?card=1`), with this window's line in its
   foot (`spot-foot.tsx`); while the person writes, the composer's own tools stand there. The field says what is asked of whom
   ("Say what to change", "Say more…"), so there is no chip, tip or Git line, and no clock or tokens under an answer.
+- **It is spoken to as it is written to** (`voice/voice-around.ts`, `spot-voice.ts`): the microphone is the last button of
+  the line under the field in every face, where Send and the check stand in their turn, all one size, so the line never changes
+  its height. ⌃⌥F held has it listen for as long, from anywhere: the window opens as the key goes down, and the words are in
+  the field to read over as it is let go. A short press still opens and folds. At work the line opens for the words.
+  While a voice is heard the offers and the project are out of sight, Return ends it and Escape drops it, and a click in
+  the app does not fold the window: the person points at what they speak of. One that is left keeps what was heard. Why a
+  voice ended stands in the buttons' place for a moment, with Allow… where the system said no. With no language here yet the
+  question which to bring is the window itself, as every dialog is there (`dialog-shell.tsx`).
 - **It grows by what it holds**, up to a height it scrolls from, and never past its page. On the Mac a large change
   of height glides in 200 ms from its foot; a line more, another width and anything under Reduce Motion is there at once. A text with no mistakes
   is a word in the line and no more.

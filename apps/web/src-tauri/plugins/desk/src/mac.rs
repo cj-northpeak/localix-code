@@ -33,6 +33,7 @@ unsafe extern "C" {
     safe fn localix_desk_reads() -> bool;
     safe fn localix_desk_sees() -> bool;
     safe fn localix_desk_allow(sees: bool);
+    safe fn localix_desk_allow_hearing();
     safe fn localix_desk_forget(desk: u64);
     safe fn localix_desk_drop(desk: u64);
     fn localix_desk_read(desk: u64, to: *mut c_void, told: ReadTold);
@@ -88,7 +89,11 @@ impl Desk for Mac {
     }
 
     fn allow(&self, what: Leave) {
-        localix_desk_allow(what == Leave::Sees);
+        match what {
+            Leave::Reads => localix_desk_allow(false),
+            Leave::Sees => localix_desk_allow(true),
+            Leave::Hears => localix_desk_allow_hearing(),
+        }
     }
 
     fn read(&self, told: Read) {

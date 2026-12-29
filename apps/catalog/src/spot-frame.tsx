@@ -153,16 +153,18 @@ export function drawSpot(root: HTMLElement, name: string): void {
     bring: none,
     chat: none,
     allow: none,
+    voices: none,
     keep: forever,
     unkeep: none,
     warn: none,
   }
   // What stands only for a moment is over at once, and the frame is of what stays.
   const talk = new SpotTalk(store, port, undefined, (run, ms) => {
-    const timer = setTimeout(run, ms > MOMENT_MS ? ms : 0)
+    const stays = ms > MOMENT_MS || frame.fell !== undefined
+    const timer = setTimeout(run, stays ? Math.max(ms, MOMENT_MS) : 0)
     return () => clearTimeout(timer)
   })
-  mountSpot(root, { store, port, talk })
+  mountSpot(root, { store, port, talk, microphone: 'computer' })
   void (async () => {
     await drawn()
     if (frame.press !== undefined) await pressed(root, frame.press)
@@ -171,6 +173,8 @@ export function drawSpot(root: HTMLElement, name: string): void {
     const first = talk.state().session
     await leaves(root, frame, talk, (told) => tell(told))
     await stands(root, frame, first, store)
+    if (frame.speaks) tell({ kind: 'held', is: true })
+    if (frame.fell !== undefined) talk.voice.fell(frame.fell)
     if (frame.pointed) tell({ kind: 'pointed', is: true })
     if (frame.more !== undefined) {
       const dots = await comes(() => root.querySelector<HTMLElement>('[aria-label="More"]'))

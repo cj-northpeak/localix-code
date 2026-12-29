@@ -28,6 +28,22 @@ export interface Dictation {
   readonly onLoud: (heard: (level: number) => void) => () => void
 }
 
+/** The voice as its composer has it (`use-dictation.ts`): how it stands, and what can be done with it. */
+export interface Dictate {
+  readonly dictation: Dictation
+  readonly phase: VoicePhase
+  readonly start: () => void
+  readonly finish: () => void
+  readonly cancel: () => void
+  /** Ends it at once, and what was heard until then stays in the message. */
+  readonly keep: () => void
+  /** It was begun with no language here yet: which to bring is to be asked. */
+  readonly asks: boolean
+  readonly asked: () => void
+  /** A key while a voice is heard: Escape drops it, Enter ends it; true when it was taken. */
+  readonly key: (event: KeyboardEvent) => boolean
+}
+
 export function createDictation(): Dictation {
   let state = REST
   const listeners = new Set<() => void>()

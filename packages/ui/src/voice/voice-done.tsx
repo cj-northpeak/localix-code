@@ -7,7 +7,7 @@ import { useEffect, useRef } from 'react'
 
 import { SendButton } from '../composer/send-button.tsx'
 import type { VoicePhase } from './dictation.ts'
-import type { Dictate } from './use-dictation.ts'
+import type { Dictate } from './dictation.ts'
 
 const SAYS: { readonly [P in VoicePhase]: string } = {
   idle: '',

@@ -12,26 +12,17 @@ import { listenTo } from '../composer/signals.ts'
 import type { DraftState, FieldRef } from '../composer/use-draft.ts'
 import type { UiHost } from '../host.tsx'
 import { useHost } from '../host.tsx'
+import { useSlots } from '../slots.tsx'
 import { offerCaret } from '../lib/caret.ts'
 import { feelTouch } from '../lib/feel.ts'
 import { newPromptKey } from '../lib/prompt-key.ts'
-import type { Dictation, VoicePhase } from './dictation.ts'
+import type { Dictate, Dictation } from './dictation.ts'
 import { createDictation } from './dictation.ts'
 import type { PageMicrophone } from './page-microphone.ts'
 import { openMicrophone, refusalOf } from './page-microphone.ts'
 import { useVoice } from './voice-context.tsx'
 import { sayEnd } from './voice-ends.ts'
 import { spaced, textOf } from './words.ts'
-
-export interface Dictate {
-  readonly dictation: Dictation
-  readonly phase: VoicePhase
-  readonly start: () => void
-  readonly finish: () => void
-  readonly cancel: () => void
-  /** A key while a voice is heard: Escape drops it, Enter ends it; true when it was taken. */
-  readonly key: (event: KeyboardEvent) => boolean
-}
 
 interface Run {
   readonly id: string
@@ -54,6 +45,9 @@ interface Around {
 function useAround(field: FieldRef, update: DraftState['update']): Around {
   const host = useHost()
   const source = useVoice()?.source ?? null
+  const { small } = useSlots()
+  const says = useRef(sayEnd)
+  says.current = small?.fell ?? sayEnd
   const [dictation] = useState(createDictation)
   const run = useRef<Run | null>(null)
   return useMemo(() => {
@@ -74,7 +68,7 @@ function useAround(field: FieldRef, update: DraftState['update']): Around {
     }
     const fall = (why: VoiceEnd): void => {
       settle(textOf(dictation.now().words))
-      sayEnd(why)
+      says.current(why)
     }
     return { host, source, dictation, run, field, settle, fall }
   }, [host, source, dictation, field, update])
@@ -126,6 +120,13 @@ function cancelling({ host, run, settle }: Around): void {
   settle('')
 }
 
+function keeping(around: Around): void {
+  const { host, dictation, run, settle } = around
+  if (run.current === null) return
+  host.post({ type: 'voice.cancel', id: run.current.id })
+  settle(textOf(dictation.now().words))
+}
+
 /** What the computer says of this composer's voice, until the returned call. */
 function hearing({ host, source, dictation, run, settle, fall }: Around): () => void {
   const hears: {
@@ -157,6 +158,8 @@ export function useDictation(
   const { dictation, run, source } = around
   const likely = useRef(phrases)
   likely.current = phrases
+  const [asks, setAsks] = useState(false)
+  const knows = (useVoice()?.view.languages.length ?? 0) > 0
   const phase = useSyncExternalStore(dictation.subscribe, () => dictation.now().phase)
   useEffect(() => hearing(around), [around])
   // The composer goes (another chat, the window): its microphone goes with it.
@@ -164,14 +167,20 @@ export function useDictation(
   return useMemo(() => {
     const finish = (): void => finishing(around)
     const cancel = (): void => cancelling(around)
+    const asked = (): void => setAsks(false)
     return {
       dictation,
       phase,
       start: () => {
-        if (run.current === null && source !== null) begin(around, source, likely.current())
+        if (run.current !== null || source === null) return
+        if (knows) begin(around, source, likely.current())
+        else setAsks(true)
       },
       finish,
       cancel,
+      keep: () => keeping(around),
+      asks,
+      asked,
       key: (event) => {
         if (run.current === null) return false
         const act = { Escape: cancel, Enter: finish }[event.key]
@@ -179,5 +188,5 @@ export function useDictation(
         return act !== undefined
       },
     }
-  }, [around, dictation, phase, run, source])
+  }, [around, dictation, phase, run, source, knows, asks])
 }

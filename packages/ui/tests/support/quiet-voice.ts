@@ -1,6 +1,6 @@
 /** A composer's voice while nobody speaks, for a toolbar drawn alone. */
 import { createDictation } from '../../src/voice/dictation.ts'
-import type { Dictate } from '../../src/voice/use-dictation.ts'
+import type { Dictate } from '../../src/voice/dictation.ts'
 
 const nothing = (): void => undefined
 
@@ -10,5 +10,8 @@ export const QUIET: Dictate = {
   start: nothing,
   finish: nothing,
   cancel: nothing,
+  keep: nothing,
+  asks: false,
+  asked: nothing,
   key: () => false,
 }

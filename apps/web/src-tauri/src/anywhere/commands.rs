@@ -188,6 +188,12 @@ pub(crate) async fn write_put(
     told.await.map_err(|why| why.to_string())
 }
 
+/// Localix Code comes in front with its Settings at the languages that can be spoken.
+#[tauri::command]
+pub(crate) fn anywhere_voices(state: State<'_, Anywhere>) {
+    (state.system.voices)();
+}
+
 /// The text goes on in a chat of Localix Code, which comes in front with it.
 #[tauri::command]
 pub(crate) fn write_chat(app: AppHandle, text: String) -> Result<(), String> {

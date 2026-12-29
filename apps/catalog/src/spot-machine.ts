@@ -2,11 +2,12 @@
  * The machine the catalogue's small window speaks to (`spot-frame.tsx`): it makes the window its
  * session and answers in it what the state says.
  */
-import { story } from '@localix-code/fixtures'
+import { story, VOICES } from '@localix-code/fixtures'
 import { createPageStore } from '@localix-code/ui'
 
 import { drawn } from './frame.tsx'
 import type { SpotFrame } from './spot-states.ts'
+import { computer } from './voice-computer.ts'
 
 const none = () => undefined
 
@@ -43,12 +44,14 @@ export function machineOf(frame: SpotFrame) {
     suggestions: [],
     turn: { state: 'idle', since: null, stopReason: null },
   }
+  const speaks = computer((message) => store.receive(message), frame.until)
   let made = 0
   let prompts = 0
   const store = createPageStore({
     saved: null,
     save: none,
     post: (intent) => {
+      speaks(intent)
       if ('own' in intent) {
         const id = `${base.id}-${(made += 1)}` as typeof base.id
         store.receive({ type: 'ops', ops: [{ op: 'session.open', session: { ...session, id } }] })
@@ -73,7 +76,15 @@ export function machineOf(frame: SpotFrame) {
       if (!goesOn) void drawn().then(() => tells('idle'))
     },
   })
-  store.receive({ type: 'ops', ops: [{ op: 'snapshot', state: { ...chosen.state, open: {} } }] })
+  store.receive({
+    type: 'ops',
+    ops: [
+      {
+        op: 'snapshot',
+        state: { ...chosen.state, open: {}, voice: VOICES[frame.languages ?? 'ready'] },
+      },
+    ],
+  })
   return store
 }
 

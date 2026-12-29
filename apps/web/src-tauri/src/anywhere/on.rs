@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Manager as _, WebviewUrl, WebviewWindowBuilder};
 
 use super::heard::hears;
+use super::hold::{HOLD, Hold, Let};
 use super::now::{Now, Told};
 use super::place::{Corner, Rect, Size, area_of, corner, corner_of};
 use super::{Anywhere, CARD, Manner, System, tell};
@@ -51,6 +52,8 @@ pub(super) struct On {
     hears: bool,
     /// It was called before the page was there: it opens as that is.
     called: bool,
+    /// The shortcut, as it is pressed.
+    hold: Hold,
 }
 
 /// Where the person is, for the page.
@@ -109,6 +112,7 @@ impl On {
             turn: 0,
             hears: false,
             called: false,
+            hold: Hold::default(),
         })
     }
 
@@ -153,18 +157,46 @@ impl On {
         self.desks.remove(&desk);
     }
 
-    /// The shortcut was pressed.
+    /// The shortcut went down: a window that is not there opens at once.
     pub(super) fn press(&mut self) {
         if !self.hears {
             self.called = true;
             return;
         }
-        let looked = self.stands;
         // In sight without the keys, the person is in the app: they come back to it from there.
         let seen = self.seen && self.keys.load(Ordering::Relaxed);
-        if !shuts(self.front.is_some(), looked, seen) {
-            return self.open(None);
+        let folds = shuts(self.front.is_some(), self.stands, seen);
+        let press = self.hold.down(folds);
+        if !folds {
+            self.open(None);
         }
+        let app = self.app.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(HOLD).await;
+            app.state::<Anywhere>().with(|on| {
+                if on.hold.lasts(press) {
+                    on.speaks(true);
+                }
+            });
+        });
+    }
+
+    /// The shortcut was let go.
+    pub(super) fn lift(&mut self) {
+        match self.hold.up() {
+            Let::Nothing => {}
+            Let::Folds => self.folds(),
+            Let::Said => self.speaks(false),
+        }
+    }
+
+    /// The page has its microphone listen while the shortcut `is` held.
+    fn speaks(&self, is: bool) {
+        tell(&self.app, "anywhere://held", json!({ "is": is }));
+    }
+
+    fn folds(&mut self) {
+        let looked = self.stands;
         // Its page never heard of one that was still being looked at.
         if let Some(desk) = self.front.filter(|_| !looked) {
             self.release(desk);

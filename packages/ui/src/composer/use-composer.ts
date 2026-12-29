@@ -27,7 +27,9 @@ import { newPromptKey } from '../lib/prompt-key.ts'
 import { offerCaret } from '../lib/caret.ts'
 import type { Sent } from '../lib/message-ways.ts'
 import { useMessageWays } from '../lib/message-ways.ts'
+import { useSlots } from '../slots.tsx'
 import { useDictation } from '../voice/use-dictation.ts'
+import { likelyOf } from '../voice/words.ts'
 
 export interface ComposerOptions {
   readonly enterSends: boolean
@@ -99,8 +101,9 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
   const suggest = useSuggest(session.commands)
   const implicit = useImplicit(options.implicitContext)
 
+  const { small } = useSlots()
   const voice = useDictation(field, update, () =>
-    session.commands.slice(0, 64).map(({ name }) => name),
+    likelyOf([...(small?.names ?? []), ...session.commands.map(({ name }) => name)]),
   )
 
   const busy = BUSY[session.turn.state]

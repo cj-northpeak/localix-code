@@ -1,5 +1,6 @@
 /**
- * Why a voice ended by itself, said to the person: one toast, for every host.
+ * Why a voice ended by itself, said to the person: one toast, for every host but the small window
+ * over another app, which has no room for one and says it in its own line (`Small.fell`).
  */
 import type { VoiceEnd } from '@localix-code/contracts'
 
@@ -21,7 +22,9 @@ const SAYS: { readonly [E in VoiceEnd]: readonly [text: string, detail: string] 
   'too-long': ['Ten minutes is the most at once', 'What was heard is in the message.'],
 }
 
+export const wordsOf = (why: VoiceEnd): readonly [text: string, detail: string] => SAYS[why]
+
 export function sayEnd(why: VoiceEnd): void {
-  const [text, detail] = SAYS[why]
+  const [text, detail] = wordsOf(why)
   showToast(text, 'error', { detail })
 }

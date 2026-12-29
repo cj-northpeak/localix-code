@@ -19,16 +19,17 @@ import type { Idea } from './idea.ts'
 import { keepIdea } from './idea-kept.ts'
 import { chatOfTalk } from './spot-chat.ts'
 import type { KeptTalk } from './spot-kept.ts'
-import { answers, choosesIn, putsIn, stillAsked, talkAt } from './spot-kept.ts'
-import { chipOf, hasSomething } from './spot-scope.ts'
-import type { Look, SpotHow, SpotNow, SpotPort, SpotTold } from './spot-port.ts'
+import { answers, others, putsIn, stillAsked, talkAt, touch } from './spot-kept.ts'
+import { chipOf } from './spot-scope.ts'
+import type { Look, SpotHow, SpotHears, SpotNow, SpotPort, SpotTold } from './spot-port.ts'
 import { Folded } from './spot-folded.ts'
 import type { Hold } from './spot-holds.ts'
 import { SpotHolds } from './spot-holds.ts'
 import type { Later } from './spot-session.ts'
 import { later, SpotSessions } from './spot-session.ts'
 import type { SpotState, Work } from './spot-state.ts'
-import { NOTHING } from './spot-state.ts'
+import { NOTHING, overIn } from './spot-state.ts'
+import { SpotVoice } from './spot-voice.ts'
 import { hasBegun } from './result.ts'
 import { deedOf, PICTURED, pictureOf, spotViews } from './spot-view.ts'
 
@@ -38,7 +39,6 @@ const STARTS_MS = 30_000
 /** The chip's address for the person's own words; a deed's is its id. */
 const OWN = 'own'
 
-type Told = { readonly [K in SpotTold['kind']]: (what: Extract<SpotTold, { kind: K }>) => void }
 type Mine = { readonly [T in Intent['type']]?: (intent: Extract<Intent, { type: T }>) => void }
 
 export class SpotTalk {
@@ -49,6 +49,7 @@ export class SpotTalk {
   private kept: readonly KeptTalk[] = []
   private readonly holds: SpotHolds
   private readonly folded: Folded
+  readonly voice: SpotVoice
   /** Asked, and its agent has not begun yet: with how much the talk held as it was asked. */
   private readonly starting = new Map<SessionId, number>()
   /** The window as something was last asked in it: it may be left before the message goes. */
@@ -67,6 +68,7 @@ export class SpotTalk {
   ) {
     this.views = spotViews(port, languages)
     this.folded = new Folded(wait, (next) => this.set(next))
+    this.voice = new SpotVoice(wait, (next) => this.set(next))
     this.holds = new SpotHolds(port.release)
     this.sessions = new SpotSessions(store, () => {
       this.kept = this.kept.filter(({ session }) => this.sessions.has(session))
@@ -155,6 +157,8 @@ export class SpotTalk {
 
   /** Keeps what the window is at for its app; the stack then, that talk in it. */
   private stow(): readonly Work[] {
+    // First: what was said until now is a message that was begun here.
+    this.voice.keep()
     const { session, asked, look, desk, works } = this.now
     this.pending = null
     if (desk === null) return works
@@ -164,7 +168,7 @@ export class SpotTalk {
     if (talked) {
       // Words that were not sent are of this app too.
       this.sessions.used()
-      this.kept = [{ session, asked, look }, ...this.others(session)]
+      this.kept = [{ session, asked, look }, ...others(this.kept, session)]
     }
     if (session !== null && hold === null) this.drop(session)
     if (desk !== hold?.desk) this.port.release(desk)
@@ -236,10 +240,6 @@ export class SpotTalk {
     this.sessions.open(now, null)
   }
 
-  private others(session: SessionId): readonly KeptTalk[] {
-    return this.kept.filter((each) => each.session !== session)
-  }
-
   private isWritten(id: SessionId): boolean {
     const { text, parts } = this.store.host.readDraft(id)
     return text.trim() !== '' || parts.length > 0
@@ -267,11 +267,8 @@ export class SpotTalk {
     // What the hands ask goes with the turn that asked: over or stopped, it needs no answer.
     for (const id of this.holds.all()) if (!this.isBusy(id)) dropHandsAsk(id)
     this.holds.settle(this.isBusy)
-    const done = this.now.works.filter(({ ended, session }) => !ended && !this.isBusy(session))
-    if (done.length === 0) return
-    const works = this.now.works.map((work) =>
-      done.includes(work) ? { ...work, ended: true } : work,
-    )
+    const works = overIn(this.now.works, this.isBusy)
+    if (works === null) return
     this.set({ works })
     if (this.now.stage === 'gone') this.folded.ended()
   }
@@ -290,7 +287,7 @@ export class SpotTalk {
     const isNews = asked?.seen === false
     const whole = goes && (isNews || this.isBusy(talk.session) || answers(talk, look))
     // An agent at work goes on in the hold it began in, whose parts it has read.
-    if (goes) this.kept = this.others(talk.session)
+    if (goes) this.kept = others(this.kept, talk.session)
     this.set({
       ...NOTHING,
       stage: 'open',
@@ -299,6 +296,7 @@ export class SpotTalk {
       look,
       now,
       asked: whole ? talk.asked : null,
+      held: this.now.held,
       starting: goes && this.starting.has(talk.session),
       session: this.sessions.current(),
       works: works.filter((each) => !goes || each.session !== talk.session),
@@ -308,21 +306,23 @@ export class SpotTalk {
 
   /** The person did something in the app under the open window. What they have chosen there is what is
    *  asked about; else they have gone on with their own work, or the agent is at its, and the window
-   *  goes out of the way. */
+   *  goes out of the way. Never while they speak: they point at what they speak of. */
   private async touched(desk: number): Promise<void> {
     const { stage, session, asked, look, turn } = this.now
     if (stage !== 'open' || desk !== this.now.desk || look === null) return
-    if (session !== null && this.isBusy(session)) return this.leave()
-    const waits = putsIn(asked)
-    const next = await this.port.again(desk, !waits)
-    if (next === null || turn !== this.now.turn || (waits && !hasSomething(next))) return
-    const writes = session !== null && this.isWritten(session)
-    if (!waits && !writes && !choosesIn(next, look, asked)) return this.leave()
+    // An agent at work has its app to itself: only who speaks to it still points at something there.
+    if (session !== null && this.isBusy(session)) return this.now.speaks ? undefined : this.leave()
+    const next = await this.port.again(desk, !putsIn(asked))
+    if (next === null || turn !== this.now.turn) return
+    const begun = this.now.speaks || (session !== null && this.isWritten(session))
+    const does = touch(next, { look, asked }, begun)
+    if (does === 'leaves') this.leave()
+    if (does !== 'takes') return
     this.set({ look: next, asked: stillAsked({ session, asked, look }, next), note: null })
     this.sight(next)
   }
 
-  private readonly told: Told = {
+  private readonly told: SpotHears = {
     opened: (opened) => this.open(opened),
     touched: ({ desk }) => {
       this.touched(desk).catch((error: unknown) =>
@@ -338,6 +338,7 @@ export class SpotTalk {
       this.set({ ...NOTHING, stage: 'refused', turn: turn + 1, why, works })
     },
     pointed: ({ is }) => this.folded.pointed(is),
+    held: ({ is }) => this.set({ held: is }),
     closed: this.leave,
   }
 
@@ -380,7 +381,7 @@ export class SpotTalk {
       this.begun(session)
       this.follow()
     }, STARTS_MS)
-    this.set({ asked: at, starting: true, note: null, kept: null })
+    this.set({ asked: at, starting: true, note: null, fell: null, kept: null })
     this.sent = this.now
     const all = [...parts, ...pictureOf(picture)]
     this.store.host.post({ type: 'prompt', session, key: newPromptKey(), parts: all })

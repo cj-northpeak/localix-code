@@ -75,6 +75,7 @@ const now: Decoder<SpotNow> = fields({
 const opened = fields({ desk: number, from: orNull(number), look, now })
 const touched = fields({ desk: number })
 const pointed = fields({ is: boolean })
+const held = fields({ is: boolean })
 const refused = fields({ why: oneOf(SPOT_REFUSALS) })
 const around: Decoder<Around> = fields({ before: string, after: string, page: string })
 const commands = fields({
@@ -103,6 +104,10 @@ const TOLD: { readonly [K in SpotTold['kind']]: (payload: unknown) => SpotTold |
   pointed: (payload) => {
     const read = pointed(payload)
     return read && { kind: 'pointed', ...read }
+  },
+  held: (payload) => {
+    const read = held(payload)
+    return read && { kind: 'held', ...read }
   },
   refused: (payload) => {
     const read = refused(payload)
@@ -198,6 +203,7 @@ export function tauriSpot(shell: ShellCalls, warn: (text: string) => void): Spot
     bring: (desk) => tell('anywhere_bring', { desk }),
     chat: (text) => tell('write_chat', { text }),
     allow: (what) => tell('write_allow', { what }),
+    voices: () => tell('anywhere_voices'),
     keep: async (project, idea, from) => {
       const page = isAddress(from) ? from : ''
       const place = page === '' ? from : new URL(page).host

@@ -285,6 +285,8 @@ pub(crate) fn wing_allow(what: localix_desk::Leave) {
     match what {
         localix_desk::Leave::Reads => Order::AllowReads.post(),
         localix_desk::Leave::Sees => Order::AllowSees.post(),
+        // Wing's own page asks for it, as the microphone is first pressed there.
+        localix_desk::Leave::Hears => {}
     }
 }
 

@@ -10,6 +10,11 @@
   end to end encrypted, and nothing is kept. In the extensions the computer's own microphone listens, for now on a Mac.
 - The languages are yours to pick, 78 of them, about 35 MB a download: once as you start, and any time in
   Settings › Voice. The one you speak is told from the others by itself.
+- Speak to Localix Wing in any app. Hold ⌃⌥F and talk: Wing opens at once, your words come up as you say them, and when you let go they
+  stand in its field to read over and send. A short press opens and folds it as before. The microphone is also the last button
+  in Wing's window, under an answer and while your agent works too. Click in the app as you talk to show what you mean:
+  Wing stays. If it folds, what you said is kept.
+- Wing's window no longer goes blank when you open its line before the agent has said anything.
 - Localix Wing's window is made anew. While your agent works it is one line that says what the agent is doing,
   with Stop; press it, or just start typing, to see the whole talk and add to it. A long answer opens at its
   beginning, with the reply field and the buttons in one row under it, and the steps stay out of the way until you want them.

@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 pub(crate) use app::Wing;
-pub(super) use app::send;
+pub(super) use app::{send, voices};
 pub(super) use door::Door;
 
 /// The id of its bundle.
@@ -32,6 +32,8 @@ const SAID: &str = "ai.localix.wing.said";
 const CHAT: &str = "ai.localix.code://wing";
 /// Its section of Localix Code's Settings.
 const SETTINGS: &str = "ai.localix.code://settings/wing";
+/// The section with the languages that can be spoken.
+const VOICES: &str = "ai.localix.code://settings/voice";
 
 /// What Localix Code asks of it, a word each.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

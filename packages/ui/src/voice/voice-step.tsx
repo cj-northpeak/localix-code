@@ -12,6 +12,7 @@ import { Dialog } from '../controls/dialog.tsx'
 import { usePageFlag } from '../flags.tsx'
 import { askSettings } from '../home/settings-at.ts'
 import { useHost } from '../host.tsx'
+import { useSlots } from '../slots.tsx'
 import { LanguageRows, PackComing, packsComing, useLanguageChoice } from './language-choice.tsx'
 import { megabytes } from './languages.ts'
 import type { VoiceHere } from './voice-context.tsx'
@@ -22,6 +23,9 @@ const VOICE_FLAG = 'voice-step'
 
 const WHAT =
   'Say a message instead of typing it. Your computer turns speech into text itself; the recording never leaves your devices.'
+
+const READY =
+  'Press the microphone in the message field and speak. Press it and hold to talk only while it is held.'
 
 /** The choice of languages, and the ask that brings them. */
 function useBringing(view: VoiceView) {
@@ -68,15 +72,18 @@ function WelcomeBody({ view }: { readonly view: VoiceView }) {
 
 function Asking({ here, close }: { readonly here: VoiceHere; readonly close: () => void }) {
   const { view } = here
+  const { small } = useSlots()
+  const settings = small?.settings ?? (() => askSettings('voice'))
+  const ready = small?.ready ?? READY
   const { choice, bring: ask } = useBringing(view)
   const coming = packsComing(view)
   const [asked, setAsked] = useState(false)
-  const ready = asked && coming.length === 0 && view.languages.length > 0
+  const isReady = asked && coming.length === 0 && view.languages.length > 0
   const bring = (): void => {
     ask()
     setAsked(true)
   }
-  if (ready)
+  if (isReady)
     return (
       <Dialog
         open
@@ -84,7 +91,7 @@ function Asking({ here, close }: { readonly here: VoiceHere; readonly close: () 
         tone="neutral"
         icon="mic"
         title="Voice Is Ready"
-        detail="Press the microphone in the message field and speak. Press it and hold to talk only while it is held."
+        detail={ready}
         yes="Done"
         onYes={close}
         onClose={close}
@@ -113,7 +120,7 @@ function Asking({ here, close }: { readonly here: VoiceHere; readonly close: () 
               className="lx-link-button lx-voice-others"
               onClick={() => {
                 close()
-                askSettings('voice')
+                settings()
               }}
             >
               Other languages

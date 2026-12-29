@@ -27,7 +27,8 @@ import type { FieldRef } from './use-draft.ts'
 import { SuggestPopup } from './suggest-popup.tsx'
 import { Toolbar } from './toolbar.tsx'
 import { useComposer } from './use-composer.ts'
-import type { Dictate } from '../voice/use-dictation.ts'
+import type { Dictate } from '../voice/dictation.ts'
+import { useVoiceAround } from '../voice/voice-around.ts'
 import { offerCaret } from '../lib/caret.ts'
 import { useCoarse } from '../lib/screen.ts'
 import { entersSend } from './composer-keys.ts'
@@ -184,7 +185,7 @@ function Foot({
   // The picker opens over its chip, so the chip has to stand before it does, in the same frame.
   const [stood, setStood] = useState(!says)
   useLayoutEffect(() => setStood(!says), [says])
-  if (says) return small.foot(() => setModelOpen(true), restore)
+  if (says) return small.foot(() => setModelOpen(true), restore, dictate)
   return <Toolbar {...tools} voice={dictate} modelOpen={modelOpen && stood} />
 }
 
@@ -207,6 +208,7 @@ export function Composer(props: ComposerProps) {
   )
   const restore = useOncePanelGone(useCallback(() => offerCaret(c.field.current?.node), [c.field]))
   const write = useRestoreOnClear(Boolean(stands), c.field)
+  useVoiceAround(c.voice, Boolean(stands))
   useComposerHandle({
     write,
     mention: c.mention,
@@ -221,7 +223,7 @@ export function Composer(props: ComposerProps) {
     return (
       <Instead head={head} later={later}>
         {stands}
-        {small?.foot(() => setModelOpen(true), restore)}
+        {small?.foot(() => setModelOpen(true), restore, c.voice)}
       </Instead>
     )
   }
