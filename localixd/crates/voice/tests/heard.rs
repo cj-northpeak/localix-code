@@ -249,7 +249,8 @@ fn a_word_that_was_seen_is_the_text() {
     let Some(files) = files() else { return };
     let mut rig = Rig::over(&files);
     rig.order(asked(1, &["en", "ru"], PACK));
-    let sound = [vec![0; 12_800], sentence(&files, "da"), vec![0; 24_000]];
+    // After ten seconds of nobody's voice, as who waits for a word hears it.
+    let sound = [vec![0; 320_000], sentence(&files, "da"), vec![0; 24_000]];
     rig.sound(1, &sound.concat());
     rig.order(Order::Finish(1));
     let Said::Finished { text, .. } = rig.last(1).0 else {

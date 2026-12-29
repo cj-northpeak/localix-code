@@ -31,14 +31,14 @@ fn bare(text: &str) -> String {
 }
 
 impl Voice<'_> {
-    /// The language `sound` is a word in; `likeliest`, where that tells nothing.
+    /// The language `sound` is a word in; none, where it is a word in none.
     pub(crate) fn answers<'s>(
         &'s self,
         sound: &[f32],
         likeliest: &'s Spoken,
-    ) -> Result<&'s Spoken, Fell> {
+    ) -> Result<Option<&'s Spoken>, Fell> {
         let phrases = &self.asked.phrases;
-        let mut best = (stands("", phrases, true), likeliest);
+        let mut best = (stands("", phrases, true), None);
         let others = self
             .asked
             .languages
@@ -51,7 +51,7 @@ impl Voice<'_> {
             let text = words.end(session.finish());
             let stood = stands(&text, phrases, spoken == likeliest);
             if stood > best.0 {
-                best = (stood, spoken);
+                best = (stood, Some(spoken));
             }
         }
         Ok(best.1)

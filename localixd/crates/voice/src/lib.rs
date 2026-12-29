@@ -14,6 +14,7 @@ mod hearing;
 mod models;
 mod os;
 mod short;
+mod start;
 mod voices;
 mod words;
 
