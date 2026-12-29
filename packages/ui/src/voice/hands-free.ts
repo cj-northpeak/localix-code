@@ -18,10 +18,11 @@ import { useByHand } from './by-hand.ts'
 import { useInFront } from './in-front.ts'
 import { usePause } from './pause.ts'
 import type { SpokenCommand } from './spoken-words.ts'
-import { commandIn } from './spoken-words.ts'
+import { commandIn, EXPECTED } from './spoken-words.ts'
 import type { Said } from './use-dictation.ts'
 import type { VoiceAsks } from './voice-answer.ts'
 import { useVoice } from './voice-context.tsx'
+import { textOf } from './words.ts'
 
 /** The sessions with something the person has not been listened to after: an answer, a question. */
 const owed = new Set<SessionId>()
@@ -114,19 +115,17 @@ function useOwes(
     if (opens.current || isNextOwed) owed.add(session)
     isNextOwed = false
   }, [session])
+  // A question that is answered leaves the agent at work: what it ends with is listened after too.
+  const id = asks?.id
   useEffect(() => {
-    if (busy || sent > 0) owed.add(session)
-  }, [session, busy, sent])
+    if (busy || sent > 0 || id !== undefined) owed.add(session)
+  }, [session, busy, sent, id])
   // They have just chosen to talk: they are heard at once.
   const chose = useRef(byVoice)
   useEffect(() => {
     if (byVoice && !chose.current) owed.add(session)
     chose.current = byVoice
   }, [session, byVoice])
-  const id = asks?.id
-  useEffect(() => {
-    if (id !== undefined) owed.add(session)
-  }, [session, id])
 }
 
 /** The question that stands, how a card puts it there, and whether the person talks by voice. */
@@ -153,17 +152,22 @@ export function useHandsFree(free: Free): HandsFree {
   usePause(voice, byVoice && small?.held !== true)
   useByHand(voice, covered)
 
+  const relisten = (): void => {
+    owed.add(session)
+    setAgain(again + 1)
+  }
   const answers = (text: string): 'taken' => {
     const heard = asks?.hears(text)
     setMissed(heard === 'none' ? (asks?.id ?? null) : null)
-    if (heard !== 'answer' && byVoice) {
-      owed.add(session)
-      setAgain(again + 1)
-    }
+    if (heard !== 'answer' && byVoice) relisten()
     return 'taken'
   }
   const takes = (text: string): 'message' | 'taken' => {
-    if (text.trim() === '') return 'message'
+    if (text.trim() === '') {
+      // They spoke, and it came to nothing: they say it again.
+      if (byVoice && textOf(voice.dictation.now().words) !== '') relisten()
+      return 'message'
+    }
     if (covered && asks !== null) return answers(text)
     if (!byVoice || covered) return 'message'
     const command = commandIn(text)
@@ -173,6 +177,9 @@ export function useHandsFree(free: Free): HandsFree {
   }
   useLayoutEffect(() => {
     said.current = takes
+    // An agent asks in plain words too, and a yes is the whole of the next message.
+    const talks = byVoice ? EXPECTED.yesOrNo : []
+    voice.expects.current = covered ? (asks?.expects ?? []) : talks
   })
 
   const awaits = useAwaits(free)

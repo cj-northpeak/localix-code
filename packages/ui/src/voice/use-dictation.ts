@@ -23,7 +23,7 @@ import { openMicrophone, refusalOf } from './page-microphone.ts'
 import { isTyped } from './by-hand.ts'
 import { useVoice } from './voice-context.tsx'
 import { sayEnd } from './voice-ends.ts'
-import { spaced, textOf } from './words.ts'
+import { likelyOf, spaced, textOf } from './words.ts'
 
 interface Run {
   readonly id: string
@@ -184,6 +184,7 @@ export function useDictation(
   const { dictation, run, source } = around
   const likely = useRef(phrases)
   likely.current = phrases
+  const expects = useRef<readonly string[]>([])
   const [asks, setAsks] = useState(false)
   const knows = (useVoice()?.view.languages.length ?? 0) > 0
   const phase = useSyncExternalStore(dictation.subscribe, () => dictation.now().phase)
@@ -197,9 +198,10 @@ export function useDictation(
     return {
       dictation,
       phase,
+      expects,
       start: (alone = false) => {
         if (run.current !== null || source === null) return
-        if (knows) begin(around, likely.current(), alone)
+        if (knows) begin(around, likelyOf([...expects.current, ...likely.current()]), alone)
         else if (!alone) setAsks(true)
       },
       finish,

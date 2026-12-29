@@ -9,7 +9,7 @@ import type { Ask, FieldType, FieldValue, FormField } from '@localix-code/contra
 import type { QuestionStep } from '../lib/question-steps.ts'
 import { choiceIn, choicesIn, numberIn } from '../voice/spoken-choice.ts'
 import type { SpokenStep } from '../voice/spoken-words.ts'
-import { answerIn, bare, isAlways, stepIn } from '../voice/spoken-words.ts'
+import { answerIn, bare, EXPECTED, isAlways, stepIn } from '../voice/spoken-words.ts'
 import type { VoiceAnswer } from '../voice/voice-answer.ts'
 
 type Options = Extract<Ask, { kind: 'permission' }>['options']
@@ -38,6 +38,7 @@ export function permissionAloud(
   }
   return {
     hints: [always < 0 ? 'Say “yes” or “no”' : 'Say “yes”, “no” or “always”', 'Or say its number'],
+    expects: [...EXPECTED.yesOrNo, ...EXPECTED.always, ...EXPECTED.numbers],
     leans: (text) => {
       const place = answerIn(text) === false ? at('reject_once') : placeOf(text)
       if (place !== null && place >= 0) acts.mark(place)
@@ -85,6 +86,7 @@ export function questionAloud(
     hints: step.many
       ? [`Say the answers, then “${last ? 'send' : 'next'}”`, ...own, 'Say “skip” to pass']
       : ['Say an answer or its number', ...own, 'Say “skip” to pass'],
+    expects: [...labels, ...EXPECTED.numbers, ...EXPECTED.steps, ...EXPECTED.yesOrNo],
     leans: (text) => {
       const [place] = (step.many ? choicesIn(text, labels) : one(choiceIn(text, labels))) ?? []
       if (place !== undefined) acts.mark(place)
@@ -186,6 +188,12 @@ export function formAloud(
   const more = ready ? ['Or say “send”'] : ['Say “skip” to pass']
   return {
     hints: now === undefined ? rest : [`Say a value for “${now.title}”`, ...more],
+    expects: [
+      ...(now === undefined ? [] : labelsOf(now)),
+      ...said.map(({ title }) => title),
+      ...EXPECTED.steps,
+      ...EXPECTED.yesOrNo,
+    ],
     hears: (text) => {
       const goes = stepIn(text)
       if (goes !== null) return steps[goes]()

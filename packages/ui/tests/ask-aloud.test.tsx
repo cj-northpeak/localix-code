@@ -59,6 +59,7 @@ async function asked(ask: object, inTab = false) {
     lit: () => document.querySelector('.lx-choice[data-marked] .lx-choice-label')?.textContent,
     leans: (text: string) => act(async () => now?.leans?.(text)),
     hint: () => now?.hints[0],
+    expects: () => now?.expects,
     says: async (text: string) => {
       let heard: string | undefined
       await act(async () => {
@@ -160,6 +161,22 @@ test('questions are answered one after another, with a way back, and any other w
       values: { store_own: 'Redis on the old box', parts: ['api', 'docs'] },
     },
   ])
+})
+
+test('the voice is told the answers of the question that stands, each in its turn', async () => {
+  const run = await asked(RUN)
+  expect(run.expects()).toEqual(expect.arrayContaining(['yes', 'нет', 'всегда', 'второй']))
+  await act(async () => root?.unmount())
+  const card = await asked(
+    form(
+      field('store', 'choice', { choices: choices('Postgres', 'SQLite') }),
+      field('host', 'choice', { choices: choices('Mac', 'Server') }),
+    ),
+  )
+  expect(card.expects()).toEqual(expect.arrayContaining(['Postgres', 'SQLite', 'skip']))
+  await card.says('SQLite')
+  expect(card.expects()).toEqual(expect.arrayContaining(['Mac', 'Server']))
+  expect(card.expects()).not.toContain('Postgres')
 })
 
 test('one question is skipped by a word', async () => {

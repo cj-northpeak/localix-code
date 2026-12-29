@@ -4,7 +4,7 @@
  */
 import { createContext, useContext, useEffect, useId, useRef } from 'react'
 
-import { answerIn } from './spoken-words.ts'
+import { answerIn, EXPECTED } from './spoken-words.ts'
 
 /** What an utterance was to the question: its answer; a part of it, with more to come; nothing. */
 type Heard = 'answer' | 'more' | 'none'
@@ -12,6 +12,8 @@ type Heard = 'answer' | 'more' | 'none'
 export interface VoiceAnswer {
   /** What to say, to a person; the first is enough alone. */
   readonly hints: readonly string[]
+  /** The answers it may have, which are then heard the surer. */
+  readonly expects: readonly string[]
   readonly hears: (text: string) => Heard
   /** Shows which answer it would be, while it is still being said. */
   readonly leans?: (text: string) => void
@@ -33,15 +35,17 @@ export function useVoiceAnswer(answer: VoiceAnswer | null): void {
   const latest = useRef(answer)
   latest.current = answer
   const hints = answer?.hints.join('\n') ?? null
+  const expects = answer?.expects.join('\n') ?? ''
   useEffect(() => {
     if (put === null || hints === null) return
     put({
       id,
       hints: hints.split('\n'),
+      expects: expects.split('\n'),
       hears: (text) => latest.current?.hears(text) ?? 'none',
       leans: (text) => latest.current?.leans?.(text),
     })
-  }, [put, id, hints])
+  }, [put, id, hints, expects])
   useEffect(() => {
     if (put === null || hints === null) return undefined
     return () => put(null)
@@ -53,6 +57,7 @@ export function useVoiceAnswer(answer: VoiceAnswer | null): void {
 /** One that a yes or a no is enough for. */
 export const yesOrNo = (yes: () => void, no: () => void): VoiceAnswer => ({
   hints: ['Say “yes” or “no”'],
+  expects: EXPECTED.yesOrNo,
   hears: (text) => {
     const said = answerIn(text)
     if (said === null) return 'none'

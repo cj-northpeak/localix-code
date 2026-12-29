@@ -29,6 +29,7 @@ export function LinkAskCard({ ask, session, place }: AskViewProps<LinkAsk>) {
   // A browser opens a page for a press alone: a yes that is said there would open nothing.
   const pressed: VoiceAnswer = {
     hints: ['Press Open, or say “no”'],
+    expects: aloud.expects,
     hears: (text) => (answerIn(text) === true ? 'none' : aloud.hears(text)),
   }
   useVoiceAnswer(inTab ? pressed : aloud)

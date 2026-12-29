@@ -2,6 +2,7 @@
  * One composer's voice as a small store beside React: the words and the loudness change many times
  * a second, and only what draws them hears of it, never the whole composer.
  */
+import type { RefObject } from 'react'
 import { useSyncExternalStore } from 'react'
 
 import type { HeardWords } from './words.ts'
@@ -42,6 +43,8 @@ export interface Dictate {
   readonly cancel: () => void
   /** Ends it at once, and what was heard until then stays in the message. */
   readonly keep: () => void
+  /** What is likely to be said just now, beside the names there are here: the answers to a question. */
+  readonly expects: RefObject<readonly string[]>
   /** It was begun with no language here yet: which to bring is to be asked. */
   readonly asks: boolean
   readonly asked: () => void

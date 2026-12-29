@@ -11,6 +11,7 @@ export const QUIET: Dictate = {
   finish: nothing,
   cancel: nothing,
   keep: nothing,
+  expects: { current: [] },
   asks: false,
   asked: nothing,
   waits: () => false,

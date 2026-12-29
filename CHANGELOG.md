@@ -18,7 +18,7 @@
   microphone opens again by itself, in every chat and in Wing, whether you spoke the last message or typed it. If you were in another app when the answer came, it
   listens as you come back. A light round the field shows it is your turn, and the field tells what you can say. Type, press a button or stay silent and it stops listening; the keyboard works as ever.
 - Answer your agent's questions aloud: “yes”, “no” or “always” to a permission, an answer's number or its words to a question, an answer of your own, a form value by value. A line
-  under the question says what to say, and the answer lights up as you say it. In Wing it works while the window is folded too, and “insert” puts the text where you are.
+  under the question says what to say, and the answer lights up as you say it. One short word is enough. In Wing it works while the window is folded too, and “insert” puts the text where you are.
 - Wing keeps one session for each project, in whatever app you open it: ask it to open an app, then say the next step there. A new one begins only
   when you press New Session. Wing's title, with its arrow, lists the sessions before (or press ⇧⌘A, or say “previous session”), and any of them goes on with a
   press. They are there after a restart too.

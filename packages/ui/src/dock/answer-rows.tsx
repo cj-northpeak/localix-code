@@ -2,9 +2,10 @@
  * Answers as a list the keyboard runs, for every kind of question: a row per answer with its
  * number key, its label and, under it and faint, what it means; the marked row is lit, a picked
  * one shows a filled key. `role` says whether it is one answer (radio), several (checkbox) or an
- * action each (button: a permission's options). Pointing at a row marks it. While a row has the
+ * action each (button: a permission's options). The pointer marks a row as it moves over it. While a row has the
  * focus it moves with the mark, so the row lit is always the one Return gives.
  */
+import type { MouseEvent } from 'react'
 import { useEffect, useRef } from 'react'
 
 import { Key } from '../controls/button.tsx'
@@ -29,11 +30,23 @@ export interface AnswerRowsProps {
   readonly pick: (id: string) => void
 }
 
+/** Whether the hand has moved over the rows: those that come up under a pointer at rest are not pointed at, and
+ *  Return must not give the one that happened to be there. */
+function useMoved(): (event: MouseEvent) => boolean {
+  const last = useRef<string | null>(null)
+  return ({ clientX, clientY }) => {
+    const [was, at] = [last.current, `${clientX} ${clientY}`]
+    last.current = at
+    return was !== null && was !== at
+  }
+}
+
 const GROUP = { radio: 'radiogroup', checkbox: 'group', button: 'group' } as const
 
 export function AnswerRows(props: AnswerRowsProps) {
   const { label, rows, role, picked, marked, setMarked, pick } = props
   const list = useRef<HTMLDivElement>(null)
+  const moved = useMoved()
   useEffect(() => {
     const row = list.current?.children[marked]
     if (list.current?.contains(document.activeElement) && row instanceof HTMLElement) row.focus()
@@ -51,7 +64,9 @@ export function AnswerRows(props: AnswerRowsProps) {
           data-quiet={row.quiet || undefined}
           aria-label={row.name}
           className="lx-choice"
-          onMouseEnter={() => setMarked(index)}
+          onMouseMove={(event) => {
+            if (moved(event) && index !== marked) setMarked(index)
+          }}
           onFocus={() => setMarked(index)}
           onClick={() => pick(row.id)}
         >

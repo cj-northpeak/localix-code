@@ -72,6 +72,14 @@ const COMMANDS: { readonly [C in SpokenCommand]: ReadonlySet<string> } = {
   stop: wordsOf('stop|cancel', 'стоп|остановись|останови|хватит|отмена|зупинись'),
 }
 
+/** Short answers as they are most often said: told to the computer ahead, it hears one word better. */
+export const EXPECTED = {
+  yesOrNo: ['yes', 'no', 'да', 'нет', 'не надо'],
+  always: ['always', 'always allow', 'всегда', 'разрешай всегда'],
+  numbers: ['one', 'two', 'three', 'the second one', 'первый', 'второй', 'третий', 'четвертый'],
+  steps: ['next', 'send', 'skip', 'back', 'дальше', 'готово', 'отправь', 'пропусти', 'назад'],
+} as const
+
 /** Null, it is neither. */
 export function answerIn(text: string): boolean | null {
   const said = bare(text)

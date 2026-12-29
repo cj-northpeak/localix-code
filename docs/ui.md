@@ -1137,14 +1137,14 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   a pause sends what was said (longer after a word nobody ends with), and after every answer, to a spoken message or a typed one, the
   microphone opens again by itself, until nobody has said a word for eight seconds. It opens with Wing's window and with a new chat too. It listens once
   for an answer, in the chat in front alone (`voice/in-front.ts`): one that came while the person was in another app, behind a tab or
-  under a dialog is listened after as they are back. While it only waits, the microphone is quiet on a veil and all the buttons are
+  under a dialog is listened after as they are back. What the agent does after a question it asked is listened after too, and words that came to nothing are listened for again. While it only waits, the microphone is quiet on a veil and all the buttons are
   there; any key typed, press or paste shuts it, and the keyboard does all it ever did. It never listens while the agent works. "New session",
   "thanks" and "stop" are the window's own; in Wing so are "previous session" and "insert".
 - **Every question of an agent is answered aloud as well as by hand** (`dock/ask-voice.ts`, `voice/voice-asked.tsx`), in a chat, in Wing and in its folded stack. A line under the
   question says what to say and shows what is heard; when nobody spoke, the microphone stays there to press. A permission takes yes (for this once), no, always, a number or
   an answer's words; questions the same step by step, any other words as the person's own answer where there is a field for one, and "next", "back", "skip"; a
   form value by value, or a field's name and its value. Only the whole of what was said counts, and what fits two answers, or may mean the opposite,
-  answers nothing and is listened for again. A secret is typed and never said, and what guards the computer itself (a device let in, a thing deleted for good) is
+  answers nothing and is listened for again. The computer is told the answers ahead (`expects`), so a word alone is heard. A secret is typed and never said, and what guards the computer itself (a device let in, a thing deleted for good) is
   pressed. Over a question Return and Escape are the voice's while somebody speaks, and the question's again after. A question that comes in the middle of
   a spoken message waits over the field, as it does for a typed one. One place listens at a time.
 - **It grows by what it holds**, up to a height it scrolls from, and never past its page. On the Mac a large change

@@ -46,12 +46,13 @@ const PAUSE_MS = 1400
 const said: string[] = []
 const fell: string[] = []
 function Question() {
-  useVoiceAnswer(
-    yesOrNo(
+  useVoiceAnswer({
+    ...yesOrNo(
       () => void said.push('yes'),
       () => void said.push('no'),
     ),
-  )
+    expects: ['yes', 'Postgres'],
+  })
   return null
 }
 
@@ -137,6 +138,9 @@ async function small(listens: boolean, isChat = false) {
   return {
     draws,
     starts: () => starts().length,
+    /** What the last voice was told is likely to be said. */
+    likely: () =>
+      posted.flatMap((it) => (it.type === 'voice.start' ? [it.phrases] : [])).at(-1) ?? [],
     types: () => posted.map(({ type }) => type),
     prompts: () => posted.flatMap((it) => (it.type === 'prompt' ? [it.parts] : [])),
     hears: (text: string) => tells({ at: 'heard', settled: '', open: text, level: 0.5 }),
@@ -147,6 +151,7 @@ async function small(listens: boolean, isChat = false) {
       expect(posted.at(-1)?.type).toBe('voice.finish')
       await tells({ at: 'finished', text })
     },
+    comesToNothing: () => tells({ at: 'finished', text: '' }),
     ends: () => tells({ at: 'ended', why: 'silent' }),
   }
 }
@@ -170,6 +175,25 @@ test('a yes answers the question that stands, and other words are asked again', 
   expect([said, chat.starts()]).toEqual([[], 3])
   await chat.says('Yes.')
   expect([said, chat.prompts()]).toEqual([['yes'], []])
+})
+
+test('the answers to a question are told to the voice while it stands, and not after', async () => {
+  const chat = await small(true)
+  expect(chat.likely()).toEqual(['yes', 'no', 'да', 'нет', 'не надо'])
+  await chat.draws('running', true)
+  expect(chat.likely()).toContain('Postgres')
+  await chat.says('Yes.')
+  await chat.draws('running')
+  await chat.draws('idle')
+  expect([chat.starts(), chat.likely().includes('Postgres')]).toEqual([3, false])
+})
+
+test('what was heard and came to nothing is listened for again', async () => {
+  const chat = await small(true)
+  await chat.hears('Hm')
+  await act(async () => Bun.sleep(PAUSE_MS))
+  await chat.comesToNothing()
+  expect([chat.starts(), chat.prompts()]).toEqual([2, []])
 })
 
 test('a word for the window is no message', async () => {
