@@ -88,6 +88,9 @@ pub enum Input {
     /// The machine's own component's word on using the computer (LXD-043), through the system
     /// port: who it is, a permit begun or ended, a person's touch.
     Computer(crate::io::ComputerEvent),
+    /// What came of an [`Effect::Voice`](crate::Effect::Voice): bytes, a file whole, what
+    /// was heard of a voice, its end.
+    Voice(crate::io::VoiceEvent),
     /// A message a harness posted to the MCP bridge: a client's `acp` server reached as the
     /// daemon's loopback `http` one. Answered exactly once by an [`Effect::Mcp`](crate::Effect::Mcp)
     /// with its id.

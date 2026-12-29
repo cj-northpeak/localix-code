@@ -19,17 +19,18 @@ use crate::host::Host;
 use crate::index::Index;
 use crate::input::{ClientEvent, Input};
 use crate::io::WatchEvent;
-use crate::machine::{Caller, Machine, Reply, Waiting};
+use crate::machine::{Caller, Reply, Waiting};
 use crate::models::Models;
 use crate::prefs::Prefs;
 use crate::projects::Projects;
 use crate::protocol::Protocol;
 use crate::queue::Queues;
-use crate::route::{Call, Note};
+use crate::route::Call;
 use crate::screens::Screens;
 use crate::sessions::Sessions;
 use crate::terminals::Terminals;
 use crate::usage::Usage;
+use crate::voice::Voice;
 use crate::work::Work;
 use crate::world::{Dest, World};
 use crate::{Boot, ConnId, Effect, Level, Log, Peer, harnesses};
@@ -63,9 +64,10 @@ pub struct Core {
     daemon: Daemon,
     account: Account,
     screens: Screens,
+    voice: Voice,
     held: BTreeMap<HoldId, (Caller, Call)>,
     /// [`Input::Retire`] was heard: the daemon shuts down once no turn is in flight (D6), no
-    /// queue goes on and no terminal runs a program.
+    /// queue goes on, no terminal runs a program and nobody speaks.
     retiring: bool,
     exited: bool,
 }
@@ -104,6 +106,7 @@ impl Core {
             daemon: Daemon::default(),
             account: Account,
             screens: Screens::default(),
+            voice: Voice::default(),
             held: BTreeMap::new(),
             retiring: false,
             exited: false,
@@ -120,8 +123,10 @@ impl Core {
         // program was replaced has until its work is done, and what waits in a queue is part of it.
         self.settle_queues(self.daemon.restarting());
         // Either ends once the step left no turn in flight and none of a queue to come; never twice.
-        // Nobody asked a retiring one to end, so it waits for the terminals' programs too.
-        let leaving = self.daemon.restarting() || self.retiring && self.terminals.running() == 0;
+        // Nobody asked a retiring one to end, so it waits for the terminals' programs and for who
+        // speaks too.
+        let idle = self.terminals.running() == 0 && !self.voice.speaks();
+        let leaving = self.daemon.restarting() || self.retiring && idle;
         let waited = self.sessions.turning() || self.queues.sending();
         if leaving && !self.world.shutting_down() && !waited {
             self.world.shut_down();
@@ -229,6 +234,7 @@ impl Core {
             Input::Grants(grants) => self.regranted(&grants),
             Input::Terminal(id, event) => self.terminals.heard(&mut self.world, &id, event),
             Input::Computer(event) => self.computer.heard(&mut self.world, event),
+            Input::Voice(event) => self.voice.heard(&mut self.world, event),
             Input::Mcp(call) => self.sessions.mcp(&mut self.world, call),
             Input::Due => {
                 while let Some(due) = self.world.deadlines.take_due(self.world.now) {
@@ -280,14 +286,7 @@ impl Core {
                 Ok(call) => self.call(Caller { conn, req }, call),
                 Err(error) => self.world.answer(conn, req, Err(error)),
             },
-            ClientEvent::Notified(Ok(note)) => match note {
-                Note::Sessions(note) => self.sessions.note(&mut self.world, conn, note),
-                Note::Cancel(cancel) => {
-                    if let Some(req) = cancel.req() {
-                        self.world.cancel_passed(Caller { conn, req });
-                    }
-                }
-            },
+            ClientEvent::Notified(Ok(note)) => self.noted(conn, note),
             ClientEvent::Notified(Err(error)) => self.unparsed("client", &error),
             ClientEvent::Ignored => {}
             ClientEvent::Answered { ask, result } => {

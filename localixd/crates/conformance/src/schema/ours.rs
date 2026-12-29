@@ -1,6 +1,7 @@
 //! The daemon's own contract, `ai.localix.schema.json` (`crates/contracts/tests/fixtures/`), in
 //! the form ACP's schema has: `x-methods` grouped by the side that handles a message, `agent` (the
-//! methods named `_ai.localix/*` a client calls, the daemon answers) and `client` (the one the
+//! methods named `_ai.localix/*` a client calls, the daemon answers, and the notifications a client
+//! sends) and `client` (the one the
 //! daemon calls on a client, and the notifications it sends), each entry naming its `request` and
 //! `result` or its `notification` by a `$defs` reference; and the shape under each `ai.localix/*`
 //! key of a `_meta` (`x-meta`, any of the places a key is used).
@@ -44,7 +45,7 @@ impl Ours {
                     let answer = (answers, "Response", name);
                     by_method.insert(answer, named(&entry["result"]));
                 } else {
-                    let note = (Direction::FromDaemon, "Notification", name);
+                    let note = (asks, "Notification", name);
                     by_method.insert(note, named(&entry["notification"]));
                 }
             }
@@ -203,6 +204,7 @@ mod tests {
             sender("_ai.localix/files/changed"),
             Some(Direction::FromDaemon)
         );
+        assert_eq!(sender("_ai.localix/voice/audio"), Some(Direction::ToDaemon));
         let usage = "_ai.localix/usage/list";
         let good = json!({ "usage": [] });
         assert_eq!(

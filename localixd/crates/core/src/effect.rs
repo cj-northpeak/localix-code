@@ -62,6 +62,9 @@ pub enum Effect {
     /// Asks the machine's own component to begin or end a permit to use the computer (LXD-043);
     /// its word comes back as [`Input::Computer`](crate::Input::Computer). No other ask exists.
     Computer(crate::io::ComputerCall),
+    /// Files of speaking brought or deleted, or an order to what hears a voice
+    /// (`_ai.localix/voice/*`); what comes of it is [`Input::Voice`](crate::Input::Voice).
+    Voice(crate::io::VoiceCall),
     /// The answer to a message posted to the MCP bridge ([`Input::Mcp`](crate::Input::Mcp)).
     Mcp(McpCallId, McpReply),
     /// Every line the daemon's logger writes from now on told back as

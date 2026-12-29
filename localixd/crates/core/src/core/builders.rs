@@ -108,6 +108,14 @@ impl Core {
         self
     }
 
+    /// The same, speaking with what the shell found of it on this machine: the packs of languages
+    /// that are here and those there are to bring. Without it, there is nothing to speak with.
+    #[must_use]
+    pub fn with_voice(mut self, found: crate::io::VoiceFound) -> Self {
+        self.voice = crate::voice::Voice::new(found);
+        self
+    }
+
     /// The same, with the shell's MCP bridge at `base` (`http://127.0.0.1:<port>/mcp/<secret>`):
     /// `initialize` offers `session.mcp.acp`, and each `acp` server a client names reaches its
     /// harness as an `http` one under it (`bridge.rs`). None (the default), no bridge.

@@ -43,6 +43,12 @@ opaque!(
     TerminalId
 );
 
+opaque!(
+    /// A voice being heard (`_ai.localix/voice/*`): made by the daemon, its connection's alone,
+    /// never reused, and gone with that connection.
+    VoiceId
+);
+
 /// Lowercase letters, digits and dashes, starting with a letter.
 fn harness_id(text: &str) -> Option<&str> {
     let (first, rest) = text.as_bytes().split_first()?;

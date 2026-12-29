@@ -662,6 +662,29 @@ export type {
   ScreensOpenParams,
   ScreensOpenResult,
   ScreensChangedNotification,
+  VoiceFault,
+  VoiceStand,
+  VoiceLanguage,
+  VoicePack,
+  VoiceState,
+  VoiceReadParams,
+  VoiceReadResult,
+  VoiceAddParams,
+  VoiceAddResult,
+  VoiceRemoveParams,
+  VoiceRemoveResult,
+  VoiceLanguagesParams,
+  VoiceLanguagesResult,
+  VoiceStartParams,
+  VoiceStartResult,
+  VoiceFinishParams,
+  VoiceFinishResult,
+  VoiceCancelParams,
+  VoiceCancelResult,
+  VoiceAudioNotification,
+  VoiceChangedNotification,
+  VoiceHeardNotification,
+  VoiceEndedNotification,
 } from "./types.js";
 export type {
   AgentRequests,
@@ -704,6 +727,7 @@ export type {
   KnownLogEntry,
   KnownWorkEntryResource,
   KnownWorkEntryActor,
+  KnownVoiceStand,
 } from "./protocol.js";
 export {
   protocol,
@@ -735,6 +759,7 @@ export {
   isKnownLogEntry,
   isKnownWorkEntryResource,
   isKnownWorkEntryActor,
+  isKnownVoiceStand,
 } from "./protocol.js";
 export {
   decoders,

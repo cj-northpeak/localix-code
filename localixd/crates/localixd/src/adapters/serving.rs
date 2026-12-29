@@ -81,6 +81,23 @@ impl Adapters {
         self.screens.serve(twin);
     }
 
+    /// Speaks with what `start` gives from now on (`localixd serve`): it is told where to post what
+    /// comes of the core's calls.
+    pub fn serve_voice(
+        &mut self,
+        start: impl FnOnce(
+            tokio::sync::mpsc::Sender<localixd_core::VoiceEvent>,
+        ) -> (Option<crate::voice::Voice>, localixd_core::VoiceFound),
+    ) {
+        self.voice.serve(start);
+    }
+
+    /// What there is to speak with, for the core as it starts.
+    #[must_use]
+    pub fn voice_found(&self) -> localixd_core::VoiceFound {
+        self.voice.found()
+    }
+
     /// Keeps each harness's process group with `groups` from now on (`crate::groups`).
     pub fn keep_groups(&mut self, groups: crate::groups::Keeper) {
         self.groups = groups;

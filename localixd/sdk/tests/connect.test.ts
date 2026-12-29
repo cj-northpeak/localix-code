@@ -48,6 +48,19 @@ const outcome = (asked: Promise<unknown>): Promise<string> =>
     () => 'failed',
   )
 
+describe("the extension's face", () => {
+  test("sends the one notification of a client's: a voice's sound", async () => {
+    const daemon = daemonAnswering({ result: recordedInitializeAnswer() })
+    const conn = await connect({ transport: daemon.transport, client, handlers })
+    conn.localix?.notify('_ai.localix/voice/audio', { voice: 'v-1', data: 'AAA=' })
+    expect(daemon.sent.at(-1)).toEqual({
+      jsonrpc: '2.0',
+      method: '_ai.localix/voice/audio',
+      params: { voice: 'v-1', data: 'AAA=' },
+    })
+  })
+})
+
 describe('connect', () => {
   test('advertises the extension and keeps the client capabilities', async () => {
     const daemon = daemonAnswering({ result: recordedInitializeAnswer() })

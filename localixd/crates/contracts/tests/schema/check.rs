@@ -138,6 +138,7 @@ pub(crate) struct Check {
     pub(crate) methods: Vec<String>,
     pub(crate) client_methods: Vec<String>,
     pub(crate) notifications: Vec<String>,
+    pub(crate) client_notifications: Vec<String>,
     pub(crate) meta: Vec<(String, String)>,
     pub(crate) errors: Vec<(String, String)>,
     pub(crate) failures: Vec<String>,
@@ -234,6 +235,13 @@ impl Visit for Check {
         assert!(entry.is_object(), "x-methods.client has no {}", N::NAME);
         self.hold::<N::Params>(&def_named(&entry["notification"]));
         self.notifications.push(N::NAME.to_owned());
+    }
+
+    fn client_notification<N: Notify>(&mut self) {
+        let entry = self.doc["x-methods"]["agent"][N::NAME].clone();
+        assert!(entry.is_object(), "x-methods.agent has no {}", N::NAME);
+        self.hold::<N::Params>(&def_named(&entry["notification"]));
+        self.client_notifications.push(N::NAME.to_owned());
     }
 
     fn meta<T: Shape>(&mut self, key: MetaKey, def: &'static str) {

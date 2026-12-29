@@ -8,6 +8,7 @@ mod harness;
 #[path = "reads.rs"]
 mod reads;
 
+pub(crate) use harness::Asked;
 use harness::entry;
 
 use std::collections::BTreeMap;
@@ -21,16 +22,6 @@ use localixd_core::{
     Boot, ClientEvent, ConnId, Core, Effect, HarnessConn, HarnessEntry, Input, Print, ReadCall,
 };
 use serde_json::{Value, json};
-
-/// A request the harness was sent and not answered yet.
-#[derive(Debug, Clone)]
-pub(crate) struct Asked {
-    /// The harness process it was sent to.
-    pub(crate) conn: HarnessConn,
-    pub(crate) ask: AskId,
-    pub(crate) method: &'static str,
-    pub(crate) params: Value,
-}
 
 /// What [`Rig::answer_to`] says of a request never answered.
 pub(crate) const NO_ANSWER: i32 = i32::MIN;
@@ -279,6 +270,7 @@ impl Rig {
                 | Effect::Terminal(_)
                 | Effect::Devices(..)
                 | Effect::Screens(..)
+                | Effect::Voice(_)
                 | Effect::Account(..)
                 | Effect::Watch(_)
                 | Effect::Listing(_)

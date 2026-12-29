@@ -91,14 +91,15 @@ impl FakeWorld {
         }
         match effect {
             Effect::Client(conn, frame) => self.sent_client(conn, frame, open),
-            // The simulation runs no terminal's PTY, no MCP bridge, no logger and no search: it
-            // opens none, posts nothing, hears none and keeps no listing, and no line written
+            // The simulation runs no terminal's PTY, no MCP bridge, no logger, no search and
+            // nothing that hears a voice: it opens none, posts nothing, hears none and keeps no listing, and no line written
             // comes back to be followed; no file of its folders changes.
             Effect::CloseClient(_)
             | Effect::Log(_)
             | Effect::Listing(_)
             | Effect::Terminal(_)
             | Effect::Computer(_)
+            | Effect::Voice(_)
             | Effect::Mcp(..)
             | Effect::FollowLog(_)
             | Effect::Watch(WatchCall::FollowFiles { .. } | WatchCall::UnfollowFiles { .. }) => {}

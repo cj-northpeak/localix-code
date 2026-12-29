@@ -128,6 +128,7 @@ fn settle(
                 | Effect::Listing(_)
                 | Effect::Terminal(_)
                 | Effect::Computer(_)
+                | Effect::Voice(_)
                 | Effect::Log(_)
                 | Effect::Exit
                 | Effect::Devices(..)

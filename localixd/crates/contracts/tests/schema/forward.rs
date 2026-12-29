@@ -199,6 +199,10 @@ impl Visit for Readers {
         self.entry("client", N::NAME, "notification", read_as::<N::Params>);
     }
 
+    fn client_notification<N: Notify>(&mut self) {
+        self.entry("agent", N::NAME, "notification", read_as::<N::Params>);
+    }
+
     fn meta<T: Shape>(&mut self, _: MetaKey, def: &'static str) {
         self.read.insert(def.to_owned(), read_as::<T>);
     }

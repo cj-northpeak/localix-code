@@ -102,6 +102,7 @@ impl Rig {
                 | Effect::Exit
                 | Effect::Devices(..)
                 | Effect::Screens(..)
+                | Effect::Voice(_)
                 | Effect::Account(..)
                 | Effect::Terminal(_)
                 | Effect::Computer(_)
@@ -115,8 +116,7 @@ impl Rig {
         let conn = ConnId::new(self.conns);
         self.feed(Input::Client(conn, ClientEvent::Opened(Box::new(grant))));
         let caps = json!({ "_meta": localixd_contracts::meta::advertisement() });
-        let hello = json!({ "protocolVersion": 2, "capabilities": caps,
-                            "info": { "name": "t", "version": "0" } });
+        let hello = json!({ "protocolVersion": 2, "capabilities": caps, "info": { "name": "t", "version": "0" } });
         self.request(conn, "initialize", hello);
         conn
     }

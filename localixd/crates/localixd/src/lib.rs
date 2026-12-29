@@ -62,5 +62,6 @@ pub mod store;
 pub mod trust;
 pub mod twin;
 pub mod versions;
+pub mod voice;
 pub mod warm;
 pub mod watch;

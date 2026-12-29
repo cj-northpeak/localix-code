@@ -224,7 +224,10 @@ jobs:
         run: |
           set -euo pipefail
           for bin in target/aarch64-apple-darwin/release/localixd; do
+            # The microphone (a voice's `source: machine`): the hardened runtime keeps it from a
+            # program without the entitlement, and macOS asks with the reason inside the program.
             codesign --force --options runtime --timestamp --identifier ai.localix.localixd \
+              --entitlements crates/localixd/macos/localixd.entitlements \
               --sign "$APPLE_SIGNING_IDENTITY" "$bin"
             codesign --verify --strict --verbose=2 "$bin"
             signed="$(codesign -dv "$bin" 2>&1)"
@@ -232,6 +235,11 @@ jobs:
               { echo "$bin is not signed by team $APPLE_TEAM_ID" >&2; exit 1; }
             grep -q 'flags=.*runtime' <<< "$signed" ||
               { echo "$bin has no hardened runtime" >&2; exit 1; }
+            grep -q '^Info.plist entries=' <<< "$signed" ||
+              { echo "$bin does not say why it asks for the microphone" >&2; exit 1; }
+            entitled="$(codesign -d --entitlements - --xml "$bin" 2>/dev/null)"
+            grep -q 'com.apple.security.device.audio-input' <<< "$entitled" ||
+              { echo "$bin is not entitled to the microphone" >&2; exit 1; }
           done
       # notarytool's exit status is not the verdict: the JSON's `status` is, and on anything but
       # Accepted the submission's log says why.

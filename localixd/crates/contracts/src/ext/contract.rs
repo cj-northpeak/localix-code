@@ -5,6 +5,7 @@
 
 use crate::access::{ACCESS_REFUSED, AccessRefusal, Decision, DeviceGrant};
 use crate::ext::account::{AuthAttempt, AuthEnded, LocalixAccount};
+use crate::ext::asked::AccessAsk;
 use crate::ext::browser::{BrowserRefusal, NO_BROWSER};
 use crate::ext::computer::{COMPUTER_REFUSED, ComputerRefusal};
 use crate::ext::daemon::LogEntry;
@@ -12,8 +13,8 @@ use crate::ext::git::{GIT_REFUSED, GitRefusal};
 use crate::ext::harnesses::{HarnessDetail, HarnessSummary};
 use crate::ext::machines::AccountMachine;
 use crate::ext::manage::RegistryAgent;
-use crate::ext::methods::{AccessAsk, Call, Shape, each_method};
-use crate::ext::notifications::{Notify, each_notification};
+use crate::ext::methods::{Call, Shape, each_method};
+use crate::ext::notifications::{Notify, VoiceAudioNote, each_notification};
 use crate::ext::projects::Project;
 use crate::ext::queue::{Queue, QueueError, QueueHeld, QueuedPrompt, QueuedState};
 use crate::ext::screens::ScreenDevice;
@@ -33,6 +34,7 @@ use crate::ext::terminals::{
 };
 use crate::ext::trust::{TrustDevice, TrustEnrollKey, TrustJoining, TrustRequest, TrustState};
 use crate::ext::usage::HarnessUsage;
+use crate::ext::voice::{VoiceFault, VoiceLanguage, VoicePack, VoiceStand, VoiceState};
 use crate::ext::work::{
     WORK_CONFLICT, WorkActor, WorkColumn, WorkConflict, WorkEntry, WorkGone, WorkProject,
     WorkResource, WorkStepEntry,
@@ -54,6 +56,8 @@ pub trait Visit {
     fn client_method<M: Call>(&mut self);
     /// A notification the daemon sends.
     fn notification<N: Notify>(&mut self);
+    /// A notification a client sends the daemon.
+    fn client_notification<N: Notify>(&mut self);
     /// The shape `T`, named `def`, under the `_meta` key `key`.
     fn meta<T: Shape>(&mut self, key: MetaKey, def: &'static str);
     /// A shape named on its own, `def`, that others refer to.
@@ -134,9 +138,15 @@ pub fn visit(visit: &mut impl Visit) {
     visit.shape::<TrustJoining>("TrustJoining");
     visit.shape::<TrustState>("TrustState");
     visit.shape::<TrustRequest>("TrustRequest");
+    visit.shape::<Open<VoiceFault>>("VoiceFault");
+    visit.shape::<OpenKind<VoiceStand>>("VoiceStand");
+    visit.shape::<VoiceLanguage>("VoiceLanguage");
+    visit.shape::<VoicePack>("VoicePack");
+    visit.shape::<VoiceState>("VoiceState");
     each_method(visit);
     visit.client_method::<AccessAsk>();
     each_notification(visit);
+    visit.client_notification::<VoiceAudioNote>();
     each_meta(visit);
     visit.error::<AccessRefusal>(ACCESS_REFUSED, "AccessRefusal");
     visit.error::<GitRefusal>(GIT_REFUSED, "GitRefusal");

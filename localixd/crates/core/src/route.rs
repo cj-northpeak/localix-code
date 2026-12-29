@@ -13,7 +13,7 @@ use serde_json::Value;
 
 use crate::{
     access, account, auth, cancel, computer, daemon, files, git, host, index, models, prefs,
-    projects, protocol, queue, screens, sessions, terminals, usage, work,
+    projects, protocol, queue, screens, sessions, terminals, usage, voice, work,
 };
 
 /// A family's reading of a frame: its own (parsed, or the error it is answered with), or not
@@ -148,6 +148,8 @@ families!(
         Account(account::Call),
         /// The machine's devices with a screen: `_ai.localix/screens/*`.
         Screens(screens::Call),
+        /// Speaking in place of typing: `_ai.localix/voice/*`.
+        Voice(voice::Call),
     }
 );
 
@@ -156,6 +158,8 @@ families!(
 pub enum Note {
     /// The sessions'.
     Sessions(sessions::Note),
+    /// Speaking's: a voice's sound.
+    Voice(voice::Note),
     /// `$/cancel_request`: a call of the client's own cancelled (`cancel.rs`).
     Cancel(cancel::Cancel),
 }
@@ -167,6 +171,10 @@ impl Note {
     pub fn parse(method: &str, params: Value) -> Option<Result<Self, Error>> {
         let params = match sessions::Note::parse(method, params) {
             Parsed::Mine(parsed) => return Some(parsed.map(Self::Sessions)),
+            Parsed::Other(params) => params,
+        };
+        let params = match voice::Note::parse(method, params) {
+            Parsed::Mine(parsed) => return Some(parsed.map(Self::Voice)),
             Parsed::Other(params) => params,
         };
         match cancel::Cancel::parse(method, params) {

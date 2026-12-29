@@ -22,4 +22,7 @@ The same release installs without Node:
 curl -fsSL https://dl.localix.ai/install.sh | sh
 ```
 
+This package is a launcher under the MIT License. The executable it runs is under the GNU General
+Public License, version 3 or later; `localixd licenses` prints its licences and where its source is.
+
 Documentation: https://github.com/localixai/localix-code/tree/main/localixd

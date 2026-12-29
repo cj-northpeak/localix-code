@@ -91,6 +91,7 @@ pub(crate) async fn core(
         .with_home(Native::home(env).map(str::to_owned))
         .with_mcp_bridge(adapters.serve_mcp().await)
         .with_restart(restart)
+        .with_voice(adapters.voice_found())
         .on_machine(machine(home))
 }
 

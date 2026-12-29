@@ -75,6 +75,7 @@ pub(super) const MODULES: &[(&str, May)] = &[
     ),
     ("terminals", FAMILY),
     ("usage", FAMILY),
+    ("voice", FAMILY),
     ("work", FAMILY),
     ("core", May::All),
 ];

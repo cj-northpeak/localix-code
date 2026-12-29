@@ -11855,3 +11855,207 @@ export type ScreensChangedNotification = {
   };
   [key: string]: unknown;
 };
+
+/**
+ * Why a part of speaking is not here, or cannot be used. offline: the network, or what it was asked of, did not answer, to try again; damaged: what came is not what was asked for; space: the disk has no room for it; unsupported: there is none for this kind of machine; broken: anything else. One a client does not know is read as broken.
+ */
+export type VoiceFault = "offline" | "damaged" | "space" | "unsupported" | "broken" | string;
+
+/**
+ * Where a pack of languages, or the files every pack needs, stand on this machine: absent; coming, the bytes that came and those there are; ready; failed, and why: adding a pack tries again. One of a kind a client does not know is read as absent.
+ */
+export type VoiceStand = {
+  at: "absent";
+  [key: string]: unknown;
+} | {
+  at: "coming";
+  /** The bytes that came. */
+  got: number;
+  /** The bytes there are. */
+  size: number;
+  [key: string]: unknown;
+} | {
+  at: "ready";
+  [key: string]: unknown;
+} | {
+  at: "failed";
+  why: VoiceFault;
+  [key: string]: unknown;
+} | {
+  at: string;
+  [key: string]: unknown;
+};
+
+/**
+ * A language of a pack.
+ */
+export type VoiceLanguage = {
+  /** Its code (ISO 639). */
+  code: string;
+  /** Its name in English. */
+  name: string;
+  [key: string]: unknown;
+};
+
+/**
+ * A pack of languages: one file, brought and removed whole. A language may be in several.
+ */
+export type VoicePack = {
+  /** Its name, which a client asks for it by: its languages' codes joined by dashes. */
+  id: string;
+  /** What may be spoken with it. */
+  languages: VoiceLanguage[];
+  /** How many bytes it is to download. */
+  size: number;
+  state: VoiceStand;
+  [key: string]: unknown;
+};
+
+/**
+ * Speaking on this machine, whole: `engine` is the files every pack needs, brought with the first; failed and unsupported where the daemon was built without hearing. Sent whole at every change.
+ */
+export type VoiceState = {
+  engine: VoiceStand;
+  /** Every pack there is, in the list's own order. */
+  packs: VoicePack[];
+  /** The languages the person speaks, each of a pack that is ready. */
+  languages: string[];
+  /** Whether this machine can record the voice itself (`machine` of `voice/start`). */
+  microphone: boolean;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type VoiceReadParams = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type VoiceReadResult = VoiceState;
+
+export type VoiceAddParams = {
+  /** The pack to bring. */
+  pack: string;
+  /** Which of its languages the person speaks: on once it is ready. */
+  languages: [string, ...string[]];
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type VoiceAddResult = VoiceState;
+
+export type VoiceRemoveParams = {
+  /** The pack to delete, or to bring no further. */
+  pack: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type VoiceRemoveResult = VoiceState;
+
+export type VoiceLanguagesParams = {
+  /** Every language the person speaks from now on, each of a pack that is ready. */
+  languages: [string, ...string[]];
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type VoiceLanguagesResult = VoiceState;
+
+export type VoiceStartParams = {
+  /** Who records the voice: the client, which sends its sound as `voice/audio`, or this machine's own microphone, for a client on this machine alone. */
+  source: "client" | "machine";
+  /** Names likely to be said, so they are heard as they are written. */
+  phrases?: string[];
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type VoiceStartResult = {
+  /** The voice, this connection's alone. */
+  voice: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type VoiceFinishParams = {
+  /** The voice, as `voice/start` named it. */
+  voice: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type VoiceFinishResult = {
+  /** All the words; empty when nothing was said. */
+  text: string;
+  /** The language they were heard in; null where none was. */
+  language: string | null;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type VoiceCancelParams = {
+  /** The voice, as `voice/start` named it. */
+  voice: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type VoiceCancelResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type VoiceAudioNotification = {
+  /** The voice, as `voice/start` named it. */
+  voice: string;
+  /** Whole samples, mono, 16 bits each with the low byte first, 16 kHz, as base64: at most 32 KiB of them, which is a second. */
+  data: string;
+  [key: string]: unknown;
+};
+
+export type VoiceChangedNotification = VoiceState;
+
+export type VoiceHeardNotification = {
+  /** The voice, as `voice/start` named it. */
+  voice: string;
+  /** Words that stay as they are: said again only with more after them. */
+  settled: string;
+  /** Words after them that may still change: in place of the last. */
+  open: string;
+  /** How loud it is now, for a voice this machine records. */
+  level: number;
+  /** The language it is heard in; null while none is known. */
+  language: string | null;
+  [key: string]: unknown;
+};
+
+export type VoiceEndedNotification = {
+  /** The voice, as `voice/start` named it. */
+  voice: string;
+  /** Why. broken: it could not be heard further; silent: nothing was said; microphone-refused: the system does not let the microphone be used; no-microphone: there is none, or it went away; too-long: past ten minutes; the rest as `VoiceFault`. One a client does not know is read as broken. */
+  why: "offline" | "damaged" | "space" | "unsupported" | "broken" | "silent" | "microphone-refused" | "no-microphone" | "too-long" | string;
+  [key: string]: unknown;
+};

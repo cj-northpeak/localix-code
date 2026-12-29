@@ -221,6 +221,38 @@ impl From<Percent> for f64 {
     }
 }
 
+/// A share of a whole, `0` to `1`, fractions included.
+#[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Serialize, Deserialize)]
+#[serde(try_from = "f64", into = "f64")]
+pub struct Share(f64);
+
+impl Share {
+    /// `value`, or the end of the range it is past; none of it for what is no number.
+    #[must_use]
+    pub const fn capped(value: f64) -> Self {
+        // `max` gives the other when one is no number.
+        Self(value.max(0.0).min(1.0))
+    }
+}
+
+impl TryFrom<f64> for Share {
+    type Error = WireError;
+
+    fn try_from(value: f64) -> Result<Self, Self::Error> {
+        if (0.0..=1.0).contains(&value) {
+            Ok(Self(value))
+        } else {
+            Err(WireError::new("a share", &value))
+        }
+    }
+}
+
+impl From<Share> for f64 {
+    fn from(value: Share) -> Self {
+        value.0
+    }
+}
+
 /// A field that is only ever `true` when it is there: absent is its other state, so `false` is
 /// refused rather than kept as a third.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -258,13 +290,20 @@ literal!(False, false);
 
 #[cfg(test)]
 mod tests {
-    use super::{Count, MAX_SAFE, NonNegative, Whole};
+    use super::{Count, MAX_SAFE, NonNegative, Share, Whole};
 
     #[test]
     fn a_number_past_its_range_is_capped_to_the_end_it_is_past() {
         assert_eq!(Count::capped(7).get(), 7);
         assert_eq!(Count::capped(u64::MAX).get(), MAX_SAFE);
         assert_eq!(Whole::<2, 5>::capped(1).get(), 2);
+    }
+
+    #[test]
+    fn a_share_past_its_whole_is_capped_and_no_number_is_none_of_it() {
+        for (given, kept) in [(0.25, 0.25), (-3.0, 0.0), (9.0, 1.0), (f64::NAN, 0.0)] {
+            assert_eq!(Share::capped(given), Share::try_from(kept).unwrap());
+        }
     }
 
     #[test]

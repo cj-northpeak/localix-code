@@ -1,0 +1,210 @@
+//! Speaking through the shell (`docs/protocol.md`, "`_ai.localix/voice/*`"): the real core,
+//! adapters and keeper of the files, a pack from a server of the test's, and a fake behind the port
+//! a voice is heard by (`voice/fake.rs`). A pack is brought, heard and finished; a download is
+//! damaged, or let go halfway; a voice falls or stands still; a connection is lost mid-voice. How
+//! long the models are kept is the core's test (`crates/core/tests/voice/spoken.rs`), whose clock is
+//! the test's; what hears is `localixd-voice`'s, and the whole daemon with it `heard.rs`'s.
+
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    reason = "test code: a broken fixture is the test's failure"
+)]
+
+#[path = "voice/fake.rs"]
+mod fake;
+#[path = "voice/rig.rs"]
+mod rig;
+#[path = "voice/server.rs"]
+mod server;
+#[path = "work_sync/wire.rs"]
+#[allow(
+    dead_code,
+    reason = "shared by several test targets, each using part of it"
+)]
+mod wire;
+
+use std::time::Duration;
+
+use rig::{Rig, sound};
+use serde_json::{Value, json};
+use wire::Client;
+
+/// Far longer than any answer takes: a failure is a missing answer, never a slow machine.
+const WITHIN: Duration = Duration::from_secs(30);
+const CHANGED: &str = "_ai.localix/voice/changed";
+const HEARD: &str = "_ai.localix/voice/heard";
+const ENDED: &str = "_ai.localix/voice/ended";
+
+async fn ask(client: &mut Client, what: &str, params: Value) -> Value {
+    let method = format!("_ai.localix/voice/{what}");
+    client.result(&method, &params).await
+}
+
+/// Waits until where speaking stands, as `client` is told it, is what `wanted` takes.
+async fn until(client: &mut Client, wanted: impl Fn(&Value) -> bool) -> Value {
+    loop {
+        let state = client.told(CHANGED).await;
+        if wanted(&state) {
+            return state;
+        }
+    }
+}
+
+fn pack(state: &Value) -> &Value {
+    &state["packs"][0]["state"]
+}
+
+/// Brings the one pack and waits until all of it is ready.
+async fn bring(client: &mut Client) -> Value {
+    let add = json!({ "pack": "en-ru", "languages": ["en"] });
+    ask(client, "add", add).await;
+    let ready = json!({ "at": "ready" });
+    until(client, |state| {
+        *pack(state) == ready && state["engine"] == ready && state["languages"] == json!(["en"])
+    })
+    .await
+}
+
+async fn begin(client: &mut Client, phrases: &[&str]) -> Value {
+    let start = json!({ "source": "client", "phrases": phrases });
+    ask(client, "start", start).await["voice"].clone()
+}
+
+async fn speak(client: &mut Client, voice: &Value, samples: usize) {
+    let audio = json!({ "voice": voice, "data": sound(samples) });
+    client.note("_ai.localix/voice/audio", &audio).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_pack_is_brought_and_a_voice_heard_word_by_word() {
+    let mut rig = Rig::start().await;
+    let mut me = rig.client().await;
+    let state = ask(&mut me, "read", json!({})).await;
+    let away = json!({ "at": "absent" });
+    assert_eq!((&state["engine"], pack(&state)), (&away, &away));
+    bring(&mut me).await;
+    rig.holds(&["en-ru.tzf", "kept.json", "shared.bin"]).await;
+    #[cfg(unix)]
+    assert_eq!(rig.mode(), 0o700, "S4");
+    assert_eq!(rig.file("en-ru.tzf"), server::PACK, "kept unpacked");
+
+    let voice = begin(&mut me, &["pelican", "heron"]).await;
+    speak(&mut me, &voice, 1600).await;
+    speak(&mut me, &voice, 1600).await;
+    for came in ["1600", "3200"] {
+        let heard = me.told(HEARD).await;
+        let wanted = json!({ "voice": voice, "settled": "pelican heron", "open": came,
+                             "level": 0.5, "language": "en" });
+        assert_eq!(heard, wanted);
+    }
+    let finished = ask(&mut me, "finish", json!({ "voice": voice })).await;
+    assert_eq!(
+        finished,
+        json!({ "text": "pelican heron 3200", "language": "en" })
+    );
+    // This machine has no microphone, as the fake said.
+    let state = ask(&mut me, "read", json!({})).await;
+    assert_eq!(state["microphone"], false);
+
+    // A daemon started again finds all of it here, and what was chosen.
+    rig.restart().await;
+    let mut me = rig.client().await;
+    let state = ask(&mut me, "read", json!({})).await;
+    let ready = json!({ "at": "ready" });
+    assert_eq!((&state["engine"], pack(&state)), (&ready, &ready));
+    assert_eq!(state["languages"], json!(["en"]));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn two_speak_at_once_and_one_that_leaves_takes_only_its_own_voice() {
+    let rig = Rig::start().await;
+    let (mut one, mut two) = (rig.client().await, rig.client().await);
+    bring(&mut one).await;
+    let first = begin(&mut one, &["pelican"]).await;
+    let second = begin(&mut two, &["heron"]).await;
+    speak(&mut one, &first, 100).await;
+    speak(&mut two, &second, 200).await;
+    assert_eq!(one.told(HEARD).await["settled"], "pelican");
+    assert_eq!(two.told(HEARD).await["settled"], "heron");
+    drop(one);
+    speak(&mut two, &second, 200).await;
+    assert_eq!(two.told(HEARD).await["open"], "400");
+    let finished = ask(&mut two, "finish", json!({ "voice": second })).await;
+    assert_eq!(finished["text"], "heron 400");
+    let voice = begin(&mut two, &[]).await;
+    ask(&mut two, "cancel", json!({ "voice": voice })).await;
+    begin(&mut two, &[]).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_voice_that_falls_or_stands_still_is_told_and_the_next_is_heard() {
+    let rig = Rig::start().await;
+    let mut me = rig.client().await;
+    bring(&mut me).await;
+    for (word, why) in [("falls", "no-microphone"), ("still", "broken")] {
+        let voice = begin(&mut me, &[word]).await;
+        speak(&mut me, &voice, 100).await;
+        let ended = me.told(ENDED).await;
+        assert_eq!(ended, json!({ "voice": voice, "why": why }), "{word}");
+    }
+    let voice = begin(&mut me, &["heron"]).await;
+    speak(&mut me, &voice, 100).await;
+    assert_eq!(me.told(HEARD).await["voice"], voice);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_damaged_download_leaves_nothing_and_may_be_asked_again() {
+    let rig = Rig::start().await;
+    let mut me = rig.client().await;
+    rig.server.damage(true);
+    let add = json!({ "pack": "en-ru", "languages": ["ru"] });
+    ask(&mut me, "add", add).await;
+    let failed = json!({ "at": "failed", "why": "damaged" });
+    let state = until(&mut me, |state| *pack(state) == failed).await;
+    assert_eq!(state["languages"], json!([]));
+    assert!(!rig.files().contains(&"en-ru.tzf".to_owned()));
+    rig.server.damage(false);
+    bring(&mut me).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_pack_removed_while_it_comes_never_appears() {
+    let rig = Rig::start().await;
+    let mut me = rig.client().await;
+    rig.server.hold(true);
+    let add = json!({ "pack": "en-ru", "languages": ["ru"] });
+    ask(&mut me, "add", add).await;
+    let coming = |state: &Value| pack(state)["got"].as_u64().is_some_and(|got| got > 0);
+    until(&mut me, coming).await;
+    let state = ask(&mut me, "remove", json!({ "pack": "en-ru" })).await;
+    let away = json!({ "at": "absent" });
+    assert_eq!(pack(&state), &away);
+    rig.server.hold(false);
+    rig.nothing_coming().await;
+    assert!(!rig.files().contains(&"en-ru.tzf".to_owned()));
+    let state = bring(&mut me).await;
+    assert_eq!(
+        state["languages"],
+        json!(["en"]),
+        "what was let go chose nothing"
+    );
+    ask(&mut me, "remove", json!({ "pack": "en-ru" })).await;
+    let state = ask(&mut me, "read", json!({})).await;
+    assert_eq!((pack(&state), &state["languages"]), (&away, &json!([])));
+    rig.gone("en-ru.tzf").await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_daemon_built_without_hearing_says_so_and_brings_nothing() {
+    let rig = Rig::deaf().await;
+    let mut me = rig.client().await;
+    let add = json!({ "pack": "en-ru", "languages": ["en"] });
+    let state = ask(&mut me, "add", add).await;
+    let unsupported = json!({ "at": "failed", "why": "unsupported" });
+    assert_eq!(state["engine"], unsupported);
+    assert_eq!(pack(&state), &json!({ "at": "absent" }));
+    assert_eq!(rig.files(), Vec::<String>::new());
+}

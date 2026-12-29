@@ -7,7 +7,7 @@
 #   1  pure        sans-IO state machines and parsers, each knowing only `contracts`:
 #                  core, link, e2e, files, git, registry, harness, config, acp1, mcp
 #   2  adapters    one vendor each behind a port, each knowing only `contracts` (and `os`):
-#                  acp (the JSON-RPC edge), transport, store, fs, process, http
+#                  acp (the JSON-RPC edge), transport, store, fs, process, http, voice
 #      system      `os`: private files, the person's places, their shell, one implementation per
 #                  system; with each adapter's own `os` module, the one place a system is named (R6)
 #   3  app         `localixd`: the command line, the shell that drives the core, the assembly
@@ -22,7 +22,7 @@ members = ["crates/*", "benches"]
 exclude = ["fuzz", "sdk-rust"]
 
 [workspace.package]
-version = "0.21.0"
+version = "0.22.0"
 edition = "2024"
 # The toolchain is pinned in rust-toolchain.toml; MSRV is that toolchain (D7: fresh, exact).
 rust-version = "1.100"
@@ -57,6 +57,19 @@ serde_json = "=1.0.157"
 # (macOS) and holds it to the sha256 the crate pins, or builds it from the pinned source with Zig
 # 0.17 (Linux, as the release's build does). An exact version: its C ABI is the release's.
 ghostty-vt-sys = "=0.9.0"
+# What hears a voice (`localixd-voice` only, LXD-066, 2026-12-29): one language model over a whole
+# recogniser, pure Rust with no dependency, streaming, so words come as they are said; 38 MB a pack
+# of languages, faster than the voice on two cores with no graphics chip. By revision: it has no
+# release. GPL-3.0-or-later, so the program that links it is given away under that licence
+# (README.md, "License"); a build without the feature `voice` links none of it. Lost: a program of
+# its own beside the daemon, spoken to over its pipes (a second release, a second signature, a
+# stream to frame and bound); whisper.cpp (whole seconds at a time, a C++ build, hundreds of MB for
+# the same words); sherpa-onnx (an ONNX runtime of tens of MB for each system).
+tinyasr = { git = "https://github.com/dkaraush/tinyasr", rev = "39021c5372df3d311c9968583c60331e03ab097b" }
+# A Mac's microphone (`localixd-voice`'s `src/os/macos.rs`, R6, P5): Core Audio behind a safe API.
+# Lost: `coreaudio-rs` alone, which cpal is over (`unsafe` for the device it opens and its errors);
+# an AVFoundation recorder (`unsafe` calls, and an Objective-C block for every piece of sound).
+cpal = { version = "=0.18.2", default-features = false }
 # The marks of a frame a program holds back, looked for in every read of its output.
 memchr = "=2.8.3"
 thiserror = "=2.0.21"

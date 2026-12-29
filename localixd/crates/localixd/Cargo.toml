@@ -11,6 +11,14 @@ publish.workspace = true
 name = "localixd"
 path = "src/main.rs"
 
+[features]
+default = ["voice"]
+# Speaking in place of typing heard by the daemon itself (`localixd-voice`). It links `tinyasr`,
+# GPL-3.0-or-later, so a daemon built with it is given away under that licence (README.md,
+# "License"); one built without (`--no-default-features`) links nothing of it and says that
+# speaking is unsupported.
+voice = ["dep:localixd-voice"]
+
 # The composition root (R4): it may know every crate; each wave adds the ones it wires.
 [dependencies]
 localixd-acp = { path = "../acp" }
@@ -32,6 +40,7 @@ localixd-process = { path = "../process" }
 localixd-registry = { path = "../registry" }
 localixd-store = { path = "../store" }
 localixd-transport = { path = "../transport" }
+localixd-voice = { path = "../voice", optional = true }
 # Devices: a browser key's fingerprint and pairing codes (`devices`, `devices_command`).
 localixd-e2e = { path = "../e2e" }
 localixd-channels = { path = "../channels" }
@@ -58,6 +67,8 @@ tokio = { workspace = true, features = [
 localixd-bench = { path = "../../benches" }
 localixd-conformance = { path = "../conformance" }
 localixd-testkit = { path = "../testkit" }
+# What a test's server gives as a voice's files (`tests/voice.rs`).
+flate2.workspace = true
 proptest.workspace = true
 serde_json.workspace = true
 # The digest a test's registry pins for the archive it serves.

@@ -1,6 +1,6 @@
-//! What only `serve` keeps besides the core: the daemon's keys, the person's sign-in, and while
-//! the relay is on, the remote access switch, the link, the account's trust log and the relay's
-//! client (`docs/link.md`, "The machine's side").
+//! What only `serve` keeps besides the core: the daemon's keys, the person's sign-in, what
+//! speaking needs, and while the relay is on, the remote access switch, the link, the account's
+//! trust log and the relay's client (`docs/link.md`, "The machine's side").
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -36,6 +36,14 @@ pub(super) async fn keep(
     (seed, settings): (u64, &DaemonSettings),
 ) -> Result<Kept, RunError> {
     adapters.serve_screens(crate::twin::Twin::new(env.clone(), home.to_path_buf()));
+    adapters.serve_voice(|events| {
+        let lines = crate::voice::Lines::new(move |line| log.write(line));
+        crate::voice::Voice::start(
+            (home, crate::voice::LIST, lines),
+            crate::voice::ears,
+            events,
+        )
+    });
     let keys = |error: crate::identity::IdentityError| RunError::Link(error.to_string());
     let identity = Arc::new(crate::identity::ensure(home).map_err(keys)?);
     let device = Arc::new(crate::identity::ensure_device(home).map_err(keys)?);

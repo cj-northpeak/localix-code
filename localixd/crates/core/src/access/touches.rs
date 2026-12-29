@@ -242,6 +242,7 @@ impl Touches for Call {
             Self::Daemon(call) => call.touches(),
             Self::Account(call) => call.touches(),
             Self::Screens(call) => call.touches(),
+            Self::Voice(call) => call.touches(),
         }
     }
 
@@ -265,7 +266,8 @@ impl Touches for Call {
             | Self::Computer(_)
             | Self::Daemon(_)
             | Self::Account(_)
-            | Self::Screens(_) => Ok(()),
+            | Self::Screens(_)
+            | Self::Voice(_) => Ok(()),
         }
     }
 }

@@ -16,6 +16,7 @@ use crate::ids::{BROWSER_DEVICE, LOCAL_DEVICE};
 
 mod agent;
 mod terminals;
+mod voice;
 
 pub use agent::AGENT_ACCESS_V2;
 
@@ -34,10 +35,10 @@ const ONLY_STOPS: MethodAccess = MethodAccess::Free("only stops what this connec
 /// A session's queue is its prompts: read, changed and let go on by who may prompt there.
 const QUEUE: MethodAccess = needs(SessionsPrompt, Target::Session);
 
-/// What each method of ours needs, in groups: the terminals' and the rest.
-pub const EXTENSION_ACCESS: &[&[(&str, MethodAccess)]] = &[OWN, terminals::TERMINALS];
+/// What each method of ours needs, in groups: the terminals', speaking's and the rest.
+pub const EXTENSION_ACCESS: &[&[(&str, MethodAccess)]] = &[OWN, terminals::TERMINALS, voice::VOICE];
 
-/// Every method of ours but the terminals'.
+/// Every method of ours but the terminals' and speaking's.
 const OWN: &[(&str, MethodAccess)] = &[
     (
         "_ai.localix/harnesses/list",

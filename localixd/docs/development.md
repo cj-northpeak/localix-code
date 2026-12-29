@@ -28,6 +28,7 @@ crates/
   fs           2  bounded reads, private atomic writes, FSEvents, inotify or Windows watches, one hub
   process      2  process trees, terminals and the process table; git and version probes
   http         2  the relay's machines and log, the registry, npm packages and the issuer over HTTPS
+  voice        2  a voice heard: the recogniser, its models, a Mac's microphone (feature `voice`)
   os           2  the system under the adapters: private files, the person's places, their shell
   localixd     3  the command line, the shell that drives the core, the assembly
   testkit      -  deterministic simulation and fakes (tests only)
@@ -46,7 +47,7 @@ Which system the daemon runs on is decided at the bottom alone (R6). A port name
 needs of the system and has one implementation per system, chosen once where the port is
 composed: `os` holds those every adapter shares (`PrivateFiles`, `CheckedPaths`, `Places`, `Shell`), and an
 adapter keeps its own in an `os` module beside its code (`process`: `ProcessTree`, `Processes`,
-`Pty`; `transport`: `Endpoint`; `fs`: what its watch backend does). There are two: Unix (macOS and
+`Pty`; `transport`: `Endpoint`; `fs`: what its watch backend does; `voice`: `Microphone`). There are two: Unix (macOS and
 Linux) and Windows. On Windows the daemon's files and folders are its owner's alone by an access
 list that names only them; a process tree is a job object (a child starts suspended, is put in its
 job, then runs; it is asked to end by a Ctrl-Break to its process group and ended with the job,
@@ -225,11 +226,13 @@ scripts/npm-pack 0.1.0 <release-folder> <out> && scripts/npm-smoke 0.1.0 <out>
 | File                                | What                                                                                    |
 | ----------------------------------- | --------------------------------------------------------------------------------------- |
 | `localixd-<version>-<os>-<arch>.gz` | the executable, `gzip -n`, for `darwin-arm64`, `linux-arm64`, `linux-x64` |
-| `THIRD_PARTY_NOTICES.txt`           | the licence of every crate the executable links                                         |
+| `THIRD_PARTY_NOTICES.txt`           | the executable's own licence, where its source is, and that of every crate it links     |
 | `SHA256SUMS`, `SHA256SUMS.sig`      | every file's SHA-256, signed with the release key                                       |
 
 The macOS executable is built for Apple silicon alone (no Intel build since 2026-12-21), signed
-with the Developer ID with the hardened runtime, and notarized; a bare executable holds no stapled ticket, so
+with the Developer ID with the hardened runtime and the one entitlement it needs, the microphone
+(`crates/localixd/macos/localixd.entitlements`; the reason macOS shows is inside the executable,
+`macos/Info.plist`, put there by `build.rs`), and notarized; a bare executable holds no stapled ticket, so
 Gatekeeper checks the notarization online. The Linux ones are linked statically against musl,
 cross-compiled with cargo-zigbuild, so one file runs on any Linux, one job per target side by
 side, each on an x64 machine of GitHub's with no crate, toolchain or object of another job's.
@@ -263,5 +266,7 @@ gh attestation verify localixd-0.6.1-linux-x64.gz --repo localixai/localixd   # 
 `THIRD_PARTY_NOTICES.txt` is written from the cargo graph by cargo-about 0.9.3 (`about.toml`, the
 template `notices.tpl`) with `scripts/notices`: the `localixd` crate's dependencies for all four
 targets, build and dev dependencies left out. The licences it may name are `deny.toml`'s
-`[licenses] allow`, which `about.toml`'s `accepted` must repeat. A change to the dependencies runs
+`[licenses] allow`, which `about.toml`'s `accepted` must repeat, and one exception by its crate's
+name, `tinyasr` (GPL-3.0-or-later): it makes the executable's licence GPL-3.0-or-later, ours staying
+MIT, and `scripts/check`'s `deny` holds a build without the feature `voice` clear of it. A change to the dependencies runs
 `scripts/notices` and commits the file with it.

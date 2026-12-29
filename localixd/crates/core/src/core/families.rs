@@ -1,4 +1,4 @@
-//! Each client's call, answer and due moment handed to the family it belongs to: one match per
+//! Each client's call and notification, answer and due moment handed to the family it belongs to: one match per
 //! kind over the closed families, so a new family is a line in each and nothing else.
 
 use super::Core;
@@ -8,10 +8,23 @@ use serde_json::json;
 
 use crate::access::{HoldId, hidden};
 use crate::machine::{Caller, Due, Machine, Reply, Waiting};
-use crate::route::Call;
-use crate::{harnesses, sessions};
+use crate::route::{Call, Note};
+use crate::{ConnId, harnesses, sessions};
 
 impl Core {
+    /// A client's notification to the family that takes it.
+    pub(super) fn noted(&mut self, conn: ConnId, note: Note) {
+        match note {
+            Note::Sessions(note) => self.sessions.note(&mut self.world, conn, note),
+            Note::Voice(note) => self.voice.note(&mut self.world, conn, note),
+            Note::Cancel(cancel) => {
+                if let Some(req) = cancel.req() {
+                    self.world.cancel_passed(Caller { conn, req });
+                }
+            }
+        }
+    }
+
     /// A client's call to the family that serves it, past the gate.
     pub(super) fn dispatch(&mut self, from: Caller, call: Call) {
         match call {
@@ -61,6 +74,7 @@ impl Core {
             Call::Daemon(call) => self.daemon.call(&mut self.world, from, call),
             Call::Account(call) => self.account.call(&mut self.world, from, call),
             Call::Screens(call) => self.screens.call(&mut self.world, from, call),
+            Call::Voice(call) => self.voice.call(&mut self.world, from, call),
         }
     }
 
@@ -149,6 +163,7 @@ impl Core {
             Due::Terminals(due) => self.terminals.due(&mut self.world, due),
             Due::Daemon(due) => self.daemon.due(&mut self.world, due),
             Due::Computer(due) => self.computer.due(&mut self.world, due),
+            Due::Voice(due) => self.voice.due(&mut self.world, due),
         }
     }
 }

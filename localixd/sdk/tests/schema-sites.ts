@@ -117,8 +117,12 @@ export function sides(schema: Schema): { received: Set<string>; sent: Set<string
   const sent: string[] = []
   const methods = schema.doc['x-methods'] as Record<string, Record<string, Node>>
   for (const entry of Object.values(methods['agent'] ?? {})) {
-    sent.push(named(entry['request']))
-    received.push(named(entry['result']))
+    if (entry['request'] === undefined) {
+      sent.push(named(entry['notification']))
+    } else {
+      sent.push(named(entry['request']))
+      received.push(named(entry['result']))
+    }
   }
   for (const entry of Object.values(methods['client'] ?? {})) {
     if (entry['request'] === undefined) {

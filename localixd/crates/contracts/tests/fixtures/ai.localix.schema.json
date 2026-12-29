@@ -613,6 +613,45 @@
         "request": "#/$defs/ScreensOpenParams",
         "result": "#/$defs/ScreensOpenResult",
         "description": "The live screen of a running device for a client on this machine: an address of the loopback, good for one connection. A client elsewhere opens a `screen` channel instead (docs/channels.md) and is refused `not-here`."
+      },
+      "_ai.localix/voice/read": {
+        "request": "#/$defs/VoiceReadParams",
+        "result": "#/$defs/VoiceReadResult",
+        "description": "Speaking on this machine: the files every pack needs, the packs of languages, the languages the person speaks. This connection is told every change after (`voice/changed`)."
+      },
+      "_ai.localix/voice/add": {
+        "request": "#/$defs/VoiceAddParams",
+        "result": "#/$defs/VoiceAddResult",
+        "description": "Brings a pack of languages, with the files every pack needs where they are not here, and turns `languages` on once it is ready. Answers at once with the pack coming; its bytes and its end are told as `voice/changed`. A pack that is here only has its languages turned on. Needs daemon.update."
+      },
+      "_ai.localix/voice/remove": {
+        "request": "#/$defs/VoiceRemoveParams",
+        "result": "#/$defs/VoiceRemoveResult",
+        "description": "Deletes a pack, or brings it no further where it is coming; its languages are the person's no more unless another pack has them. Needs daemon.update."
+      },
+      "_ai.localix/voice/languages": {
+        "request": "#/$defs/VoiceLanguagesParams",
+        "result": "#/$defs/VoiceLanguagesResult",
+        "description": "Sets the languages the person speaks, all of them. `-32602` for one no pack that is ready has. Needs sessions.prompt."
+      },
+      "_ai.localix/voice/start": {
+        "request": "#/$defs/VoiceStartParams",
+        "result": "#/$defs/VoiceStartResult",
+        "description": "Begins a voice of this connection: one at a time, four on a machine, ten minutes at most. Its words are told as `voice/heard` to this connection alone. `-32600` when no language is ready or there are too many voices. Needs sessions.prompt; the machine's own microphone is for a client on this machine alone (`not-here`)."
+      },
+      "_ai.localix/voice/finish": {
+        "request": "#/$defs/VoiceFinishParams",
+        "result": "#/$defs/VoiceFinishResult",
+        "description": "Ends a voice of this connection and answers its final words; `-32600` for one that ended by itself."
+      },
+      "_ai.localix/voice/cancel": {
+        "request": "#/$defs/VoiceCancelParams",
+        "result": "#/$defs/VoiceCancelResult",
+        "description": "Forgets a voice of this connection; one that is gone is no error."
+      },
+      "_ai.localix/voice/audio": {
+        "notification": "#/$defs/VoiceAudioNotification",
+        "description": "The next of a voice's sound, from the client that records it, every tenth of a second. Sound for a voice that is not this connection's, or that is over, is passed by."
       }
     },
     "client": {
@@ -760,6 +799,18 @@
       "_ai.localix/screens/changed": {
         "notification": "#/$defs/ScreensChangedNotification",
         "description": "A device was started or stopped by a client: the devices as `screens/list` answers them. Sent to every client whose device may use them (terminals.shell). A device started by other means is seen at the next list."
+      },
+      "_ai.localix/voice/changed": {
+        "notification": "#/$defs/VoiceChangedNotification",
+        "description": "Speaking on this machine changed: all of it now. Sent to every client that read it."
+      },
+      "_ai.localix/voice/heard": {
+        "notification": "#/$defs/VoiceHeardNotification",
+        "description": "The words of a voice so far, to the connection it belongs to alone."
+      },
+      "_ai.localix/voice/ended": {
+        "notification": "#/$defs/VoiceEndedNotification",
+        "description": "A voice ended by itself, to the connection it belongs to alone. A `voice/finish` that waits is answered `-32600` after it."
       }
     }
   },
@@ -12973,6 +13024,572 @@
       "required": ["devices", "twin"],
       "x-side": "client",
       "x-method": "_ai.localix/screens/changed"
+    },
+    "VoiceFault": {
+      "description": "Why a part of speaking is not here, or cannot be used. offline: the network, or what it was asked of, did not answer, to try again; damaged: what came is not what was asked for; space: the disk has no room for it; unsupported: there is none for this kind of machine; broken: anything else. One a client does not know is read as broken.",
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "offline"
+        },
+        {
+          "type": "string",
+          "const": "damaged"
+        },
+        {
+          "type": "string",
+          "const": "space"
+        },
+        {
+          "type": "string",
+          "const": "unsupported"
+        },
+        {
+          "type": "string",
+          "const": "broken"
+        },
+        {
+          "title": "other",
+          "type": "string",
+          "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+        }
+      ]
+    },
+    "VoiceStand": {
+      "description": "Where a pack of languages, or the files every pack needs, stand on this machine: absent; coming, the bytes that came and those there are; ready; failed, and why: adding a pack tries again. One of a kind a client does not know is read as absent.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "at": {
+              "const": "absent"
+            }
+          },
+          "required": ["at"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "at": {
+              "const": "coming"
+            },
+            "got": {
+              "description": "The bytes that came.",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "size": {
+              "description": "The bytes there are.",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["at", "got", "size"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "at": {
+              "const": "ready"
+            }
+          },
+          "required": ["at"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "at": {
+              "const": "failed"
+            },
+            "why": {
+              "$ref": "#/$defs/VoiceFault"
+            }
+          },
+          "required": ["at", "why"]
+        },
+        {
+          "title": "other",
+          "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions.",
+          "type": "object",
+          "properties": {
+            "at": {
+              "type": "string"
+            }
+          },
+          "required": ["at"],
+          "not": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "at": {
+                    "const": "absent"
+                  }
+                },
+                "required": ["at"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "at": {
+                    "const": "coming"
+                  }
+                },
+                "required": ["at"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "at": {
+                    "const": "ready"
+                  }
+                },
+                "required": ["at"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "at": {
+                    "const": "failed"
+                  }
+                },
+                "required": ["at"]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "VoiceLanguage": {
+      "description": "A language of a pack.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "Its code (ISO 639).",
+          "type": "string",
+          "pattern": "^[a-z]{2,3}$"
+        },
+        "name": {
+          "description": "Its name in English.",
+          "type": "string"
+        }
+      },
+      "required": ["code", "name"]
+    },
+    "VoicePack": {
+      "description": "A pack of languages: one file, brought and removed whole. A language may be in several.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Its name, which a client asks for it by: its languages' codes joined by dashes.",
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-z]{2,3}(-[a-z]{2,3})*$"
+        },
+        "languages": {
+          "description": "What may be spoken with it.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/VoiceLanguage"
+          }
+        },
+        "size": {
+          "description": "How many bytes it is to download.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "state": {
+          "$ref": "#/$defs/VoiceStand"
+        }
+      },
+      "required": ["id", "languages", "size", "state"]
+    },
+    "VoiceState": {
+      "description": "Speaking on this machine, whole: `engine` is the files every pack needs, brought with the first; failed and unsupported where the daemon was built without hearing. Sent whole at every change.",
+      "type": "object",
+      "properties": {
+        "engine": {
+          "$ref": "#/$defs/VoiceStand"
+        },
+        "packs": {
+          "description": "Every pack there is, in the list's own order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/VoicePack"
+          }
+        },
+        "languages": {
+          "description": "The languages the person speaks, each of a pack that is ready.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}$"
+          }
+        },
+        "microphone": {
+          "description": "Whether this machine can record the voice itself (`machine` of `voice/start`).",
+          "type": "boolean"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["engine", "packs", "languages", "microphone"]
+    },
+    "VoiceReadParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/voice/read"
+    },
+    "VoiceReadResult": {
+      "$ref": "#/$defs/VoiceState",
+      "x-side": "agent",
+      "x-method": "_ai.localix/voice/read"
+    },
+    "VoiceAddParams": {
+      "type": "object",
+      "properties": {
+        "pack": {
+          "description": "The pack to bring.",
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-z]{2,3}(-[a-z]{2,3})*$"
+        },
+        "languages": {
+          "description": "Which of its languages the person speaks: on once it is ready.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}$"
+          }
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["pack", "languages"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/voice/add"
+    },
+    "VoiceAddResult": {
+      "$ref": "#/$defs/VoiceState",
+      "x-side": "agent",
+      "x-method": "_ai.localix/voice/add"
+    },
+    "VoiceRemoveParams": {
+      "type": "object",
+      "properties": {
+        "pack": {
+          "description": "The pack to delete, or to bring no further.",
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-z]{2,3}(-[a-z]{2,3})*$"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["pack"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/voice/remove"
+    },
+    "VoiceRemoveResult": {
+      "$ref": "#/$defs/VoiceState",
+      "x-side": "agent",
+      "x-method": "_ai.localix/voice/remove"
+    },
+    "VoiceLanguagesParams": {
+      "type": "object",
+      "properties": {
+        "languages": {
+          "description": "Every language the person speaks from now on, each of a pack that is ready.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}$"
+          }
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["languages"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/voice/languages"
+    },
+    "VoiceLanguagesResult": {
+      "$ref": "#/$defs/VoiceState",
+      "x-side": "agent",
+      "x-method": "_ai.localix/voice/languages"
+    },
+    "VoiceStartParams": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "description": "Who records the voice: the client, which sends its sound as `voice/audio`, or this machine's own microphone, for a client on this machine alone.",
+          "type": "string",
+          "enum": ["client", "machine"]
+        },
+        "phrases": {
+          "description": "Names likely to be said, so they are heard as they are written.",
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["source"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/voice/start"
+    },
+    "VoiceStartResult": {
+      "type": "object",
+      "properties": {
+        "voice": {
+          "description": "The voice, this connection's alone.",
+          "type": "string"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["voice"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/voice/start"
+    },
+    "VoiceFinishParams": {
+      "type": "object",
+      "properties": {
+        "voice": {
+          "description": "The voice, as `voice/start` named it.",
+          "type": "string"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["voice"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/voice/finish"
+    },
+    "VoiceFinishResult": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "description": "All the words; empty when nothing was said.",
+          "type": "string"
+        },
+        "language": {
+          "description": "The language they were heard in; null where none was.",
+          "type": ["string", "null"],
+          "pattern": "^[a-z]{2,3}$"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["text", "language"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/voice/finish"
+    },
+    "VoiceCancelParams": {
+      "type": "object",
+      "properties": {
+        "voice": {
+          "description": "The voice, as `voice/start` named it.",
+          "type": "string"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["voice"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/voice/cancel"
+    },
+    "VoiceCancelResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/voice/cancel"
+    },
+    "VoiceAudioNotification": {
+      "type": "object",
+      "properties": {
+        "voice": {
+          "description": "The voice, as `voice/start` named it.",
+          "type": "string"
+        },
+        "data": {
+          "description": "Whole samples, mono, 16 bits each with the low byte first, 16 kHz, as base64: at most 32 KiB of them, which is a second.",
+          "type": "string",
+          "maxLength": 43692,
+          "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/][AQgw]==|[A-Za-z0-9+/]{2}[AEIMQUYcgkosw048]=)?$"
+        }
+      },
+      "required": ["voice", "data"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/voice/audio"
+    },
+    "VoiceChangedNotification": {
+      "$ref": "#/$defs/VoiceState",
+      "x-side": "client",
+      "x-method": "_ai.localix/voice/changed"
+    },
+    "VoiceHeardNotification": {
+      "type": "object",
+      "properties": {
+        "voice": {
+          "description": "The voice, as `voice/start` named it.",
+          "type": "string"
+        },
+        "settled": {
+          "description": "Words that stay as they are: said again only with more after them.",
+          "type": "string"
+        },
+        "open": {
+          "description": "Words after them that may still change: in place of the last.",
+          "type": "string"
+        },
+        "level": {
+          "description": "How loud it is now, for a voice this machine records.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "language": {
+          "description": "The language it is heard in; null while none is known.",
+          "type": ["string", "null"],
+          "pattern": "^[a-z]{2,3}$"
+        }
+      },
+      "required": ["voice", "settled", "open", "level", "language"],
+      "x-side": "client",
+      "x-method": "_ai.localix/voice/heard"
+    },
+    "VoiceEndedNotification": {
+      "type": "object",
+      "properties": {
+        "voice": {
+          "description": "The voice, as `voice/start` named it.",
+          "type": "string"
+        },
+        "why": {
+          "description": "Why. broken: it could not be heard further; silent: nothing was said; microphone-refused: the system does not let the microphone be used; no-microphone: there is none, or it went away; too-long: past ten minutes; the rest as `VoiceFault`. One a client does not know is read as broken.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "offline"
+            },
+            {
+              "type": "string",
+              "const": "damaged"
+            },
+            {
+              "type": "string",
+              "const": "space"
+            },
+            {
+              "type": "string",
+              "const": "unsupported"
+            },
+            {
+              "type": "string",
+              "const": "broken"
+            },
+            {
+              "type": "string",
+              "const": "silent"
+            },
+            {
+              "type": "string",
+              "const": "microphone-refused"
+            },
+            {
+              "type": "string",
+              "const": "no-microphone"
+            },
+            {
+              "type": "string",
+              "const": "too-long"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        }
+      },
+      "required": ["voice", "why"],
+      "x-side": "client",
+      "x-method": "_ai.localix/voice/ended"
     }
   }
 }

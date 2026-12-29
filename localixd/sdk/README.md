@@ -96,15 +96,15 @@ daemon does not have does not compile, an extension method is not on `acp` and A
 
 ### The connection
 
-| Field             | What it is                                                                                                               |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `acp`             | plain ACP v2: `request` and `notify` for every agent method but the extension's                                          |
-| `localix`         | the extension's methods with `protocol` and `daemon`, or `null` when the daemon did not advertise it                     |
-| `protocolVersion` | `2`                                                                                                                      |
-| `agent`           | the daemon's whole `initialize` answer                                                                                   |
-| `daemon`          | what the daemon said of itself and this device (`ai.localix/daemon`), or `null`                                          |
-| `ended`           | settles when the transport has ended, with the reason when it is known ([Ownership and the end](#ownership-and-the-end)) |
-| `close()`         | ends the connection: requests in flight fail and the transport closes                                                    |
+| Field             | What it is                                                                                                                  |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `acp`             | plain ACP v2: `request` and `notify` for every agent method but the extension's                                             |
+| `localix`         | the extension: `request`, `notify` (`voice/audio`), `protocol` and `daemon`, or `null` when the daemon did not advertise it |
+| `protocolVersion` | `2`                                                                                                                         |
+| `agent`           | the daemon's whole `initialize` answer                                                                                      |
+| `daemon`          | what the daemon said of itself and this device (`ai.localix/daemon`), or `null`                                             |
+| `ended`           | settles when the transport has ended, with the reason when it is known ([Ownership and the end](#ownership-and-the-end))    |
+| `close()`         | ends the connection: requests in flight fail and the transport closes                                                       |
 
 ### Why it rejects
 

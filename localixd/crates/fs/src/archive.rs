@@ -4,13 +4,14 @@
 //! link. Every folder on a member's way is one the unpack made or found as a folder (never a
 //! link), every file is made new, and the links are made last, once every other member is
 //! written, so whatever an archive holds, nothing is written outside its folder. The tree on disk
-//! is checked once more after (`builds::contained_in`). Synchronous: the shell runs these off the
+//! is checked once more after (`builds::contained_in`). One file packed alone is [`gunzip`]'s.
+//! Synchronous: the shell runs these off the
 //! async threads.
 
 mod read;
 
 use std::fs::{self, OpenOptions};
-use std::io::{self, Read};
+use std::io::{self, Read, Write as _};
 use std::path::{Component, Path, PathBuf};
 
 use localixd_contracts::archive::{Member, MemberKind};
@@ -133,6 +134,45 @@ fn file(
     if wrote > room {
         return Err(Unpacked::TooLarge(limit));
     }
+    unfinished.keep();
+    Ok(wrote)
+}
+
+/// Unpacks the one gzipped file at `packed` to the new file `to`, its owner's alone, at most `limit`
+/// bytes, all of it on the disk once this returns; the bytes written. On any failure `to` is
+/// removed.
+///
+/// # Errors
+/// [`Unpacked::Unreadable`] for what is no whole gzip; [`Unpacked::TooLarge`]; [`Unpacked::Io`].
+pub fn gunzip(packed: &Path, to: &Path, limit: u64) -> Result<u64, Unpacked> {
+    let io = |path: &Path| {
+        let path = path.to_owned();
+        move |source| Unpacked::Io { path, source }
+    };
+    let opened = fs::File::open(packed).map_err(io(packed))?;
+    let bytes = flate2::read::MultiGzDecoder::new(io::BufReader::new(opened));
+    let mut bytes = bytes.take(limit.saturating_add(1));
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    let mut made = Native::open_private(&mut options, to).map_err(io(to))?;
+    let unfinished = RemoveOnDrop::new(to, |path| fs::remove_file(path));
+    let mut wrote = 0u64;
+    let mut chunk = vec![0u8; 64 * 1024];
+    loop {
+        // What cannot be read is told from what cannot be written: the first is the file's fault.
+        let read =
+            (bytes.read(&mut chunk)).map_err(|error| Unpacked::Unreadable(error.to_string()))?;
+        if read == 0 {
+            break;
+        }
+        wrote = wrote.saturating_add(read as u64);
+        if wrote > limit {
+            return Err(Unpacked::TooLarge(limit));
+        }
+        made.write_all(chunk.get(..read).unwrap_or_default())
+            .map_err(io(to))?;
+    }
+    made.sync_all().map_err(io(to))?;
     unfinished.keep();
     Ok(wrote)
 }

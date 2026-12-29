@@ -6,7 +6,7 @@
   "bugs": {
     "url": "https://github.com/localixai/localix-code/issues"
   },
-  "license": "MIT",
+  "license": "GPL-3.0-or-later",
   "author": "Localix Lab (https://localix.ai)",
   "repository": {
     "type": "git",
@@ -21,6 +21,7 @@
   ],
   "files": [
     "bin/localixd",
+    "LICENSE-MIT",
     "THIRD_PARTY_NOTICES.txt"
   ],
   "preferUnplugged": true,

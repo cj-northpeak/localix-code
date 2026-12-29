@@ -1,11 +1,13 @@
 //! A build's archive as the adapter reads it: a tar plain, gzipped or bzipped lists the same
 //! members, kinds and link targets; a listing stops one member past its bounds; an unpack makes
-//! the links last and refuses a member over its bytes.
+//! the links last and refuses a member over its bytes. One file gzipped alone is unpacked whole or
+//! not at all.
 
 use std::io::Write as _;
 
 use localixd_contracts::archive::{Member, MemberKind};
-use localixd_fs::archive::{Bounds, Packing, members, unpack};
+use localixd_fs::archive::{Bounds, Packing, gunzip, members, unpack};
+use localixd_fs::builds::Unpacked;
 
 const WIDE: Bounds = Bounds {
     entries: 100,
@@ -151,4 +153,26 @@ fn drive_like_member_after_dot_slash_is_refused() {
     std::fs::create_dir(&out).unwrap();
     let err = unpack(Packing::Tar, &file, &out, WIDE).unwrap_err();
     assert!(err.to_string().contains("outside its folder"), "{err}");
+}
+
+#[test]
+fn one_file_is_unpacked_whole_or_not_at_all() {
+    let folder = tempfile::tempdir().unwrap();
+    let (packed, to) = (folder.path().join("a.gz"), folder.path().join("a"));
+    let bytes = vec![7; 100_000];
+    let whole = gzipped(&bytes);
+    std::fs::write(&packed, &whole).unwrap();
+    assert_eq!(gunzip(&packed, &to, 100_000).unwrap(), 100_000);
+    assert_eq!(std::fs::read(&to).unwrap(), bytes);
+    let over_a_file = gunzip(&packed, &to, 100_000).unwrap_err();
+    assert!(matches!(over_a_file, Unpacked::Io { .. }), "{over_a_file}");
+    std::fs::remove_file(&to).unwrap();
+    let large = gunzip(&packed, &to, 99_999).unwrap_err();
+    assert!(matches!(large, Unpacked::TooLarge(99_999)), "{large}");
+    for damaged in [&whole[..whole.len() - 4], b"no gzip at all"] {
+        std::fs::write(&packed, damaged).unwrap();
+        let refused = gunzip(&packed, &to, 1 << 20).unwrap_err();
+        assert!(matches!(refused, Unpacked::Unreadable(_)), "{refused}");
+    }
+    assert!(!to.exists(), "nothing of a refused one is left");
 }

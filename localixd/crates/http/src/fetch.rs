@@ -88,7 +88,8 @@ impl Client {
     }
 
     /// [`Client::download`], telling `seen` the bytes so far and the size the server declared
-    /// after each chunk, from the thread that reads them: what a person watching is shown.
+    /// after each chunk, from the thread that reads them: what a person watching is shown. Let go
+    /// of before it is whole (its future dropped), it stops at the next chunk and `to` is removed.
     ///
     /// # Errors
     /// What [`Client::download`] fails with.
@@ -102,13 +103,23 @@ impl Client {
     ) -> Result<u64, HttpError> {
         let (agent, deadline) = (self.agent.clone(), self.deadline);
         let (url, pinned, to) = (url.to_owned(), pinned.clone(), to.to_owned());
-        tokio::task::spawn_blocking(move || {
-            download(&agent, deadline, &url, &pinned, limit, &to, &*seen)
+        // A blocking thread is not stopped by its waiter's end: it looks whether one waits still.
+        let waits = Arc::new(());
+        let waited = Arc::downgrade(&waits);
+        let seen = move |so_far, declared| {
+            seen(so_far, declared);
+            waited.strong_count() > 0
+        };
+        let done = tokio::task::spawn_blocking(move || {
+            download(&agent, deadline, &url, &pinned, limit, &to, &seen)
         })
-        .await?
+        .await?;
+        drop(waits);
+        done
     }
 }
 
+/// Writes the body to `to`, `seen` told each chunk; false of it, nobody waits and it stops.
 fn download(
     agent: &ureq::Agent,
     deadline: Duration,
@@ -116,7 +127,7 @@ fn download(
     pinned: &Pinned,
     limit: u64,
     to: &Path,
-    seen: &(dyn Fn(u64, Option<u64>) + Send + Sync),
+    seen: &dyn Fn(u64, Option<u64>) -> bool,
 ) -> Result<u64, HttpError> {
     let (address, response) = open(agent, url, deadline)?;
     let declared = declared_length(&response);
@@ -134,8 +145,11 @@ fn download(
         hasher.update(chunk);
         file.write_all(chunk)?;
         so_far = so_far.saturating_add(chunk.len() as u64);
-        seen(so_far, declared);
-        Ok(())
+        if seen(so_far, declared) {
+            Ok(())
+        } else {
+            Err(std::io::Error::other("nobody waits for it"))
+        }
     })
     .map_err(|failure| match failure {
         Failure::Sink(source) => failed(source),

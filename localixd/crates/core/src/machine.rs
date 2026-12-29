@@ -17,7 +17,7 @@ use crate::io::{GitAnswer, ReadAnswer};
 use crate::{
     ConnId, HarnessConn, World, access, account, auth, bridge, computer, daemon, files, git,
     harnesses, host, index, models, prefs, projects, queue, screens, sessions, terminals, usage,
-    work,
+    voice, work,
 };
 
 /// Who sent a client request: its connection and the adapter's number for it.
@@ -242,6 +242,8 @@ pub enum Due {
     Daemon(daemon::Due),
     /// Using the computer's (a permit's start deadline and last moment).
     Computer(computer::Due),
+    /// Speaking's (the program's first word and last minute, a voice's length and last words).
+    Voice(voice::Due),
 }
 
 /// What one machine raised for the others, by the family that raised it.

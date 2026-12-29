@@ -208,7 +208,7 @@ and a new value of an enum a client receives (every one is open) raise no number
 client must follow raises it, the daemon keeps serving the clients of the release before, and the
 daemon's version rises with any change to the contract (`scripts/version-check`). A client that puts it in its own request is sent the
 extension's notifications (`_ai.localix/sessions/changed`, `sessions/pending`, `harnesses/changed`,
-`harnesses/preparing`, `usage/changed`, `models/favorites_changed`, `prefs/changed`, `projects/changed`, `work/changed`, `work/deleted`, `work/projectChanged`, `files/changed`, `session/gap`, `queue/changed`, `access/changed`) and, if its device may manage
+`harnesses/preparing`, `usage/changed`, `models/favorites_changed`, `prefs/changed`, `projects/changed`, `work/changed`, `work/deleted`, `work/projectChanged`, `files/changed`, `session/gap`, `queue/changed`, `voice/changed`, `voice/heard`, `voice/ended`, `access/changed`) and, if its device may manage
 devices, the `_ai.localix/access/ask` requests. A client without it gets plain ACP only;
 `_ai.localix/session/terminal` and `_ai.localix/session/state` go by their own markers,
 `ai.localix/terminals` and `ai.localix/state`, to a v1 client. Any client
@@ -1866,6 +1866,58 @@ What the program refuses is `-32600` with its own words as the reason; a daemon 
 (`acp --embedded`) answers `-32603`. Each start and stop is told as
 `_ai.localix/screens/changed` ([below](#notifications-of-the-extension)).
 
+### `_ai.localix/voice/read`, `voice/add`, `voice/remove`, `voice/languages`, `voice/start`, `voice/finish`, `voice/cancel`
+
+Speaking in place of typing. The daemon itself turns the sound into words, with packs of languages
+downloaded when a client adds one, and nothing before. No sound and no word leaves the machine, is
+written to a file or to the log.
+
+- `read` answers where speaking stands, and tells the connection each change of it from then on
+  (`voice/changed`, [below](#notifications-of-the-extension)): `engine`, the files every pack
+  needs, and each of `packs`, each `absent`, `coming` (`got` of `size` bytes), `ready` or
+  `failed` with `why`: `offline`, `damaged` (what came is not what was pinned), `space`, `unsupported`
+  (this daemon was built without hearing) or `broken`. `packs` has every pack there is, with its
+  languages and its `size` to download. `languages` are the codes the person speaks, always of packs
+  that are ready; `microphone` is whether this machine can record a voice itself, found as the
+  daemon starts: a Mac with a microphone. Free.
+- `add` brings a pack, and the files every pack needs where they are not here, and answers at once; `languages`, at least
+  one of the pack's, are turned on when it is ready. Asked for again after a failure, it is brought
+  again. Where `engine` is `unsupported` nothing is brought.
+- `remove` stops a pack's download, or deletes the pack, and turns off the languages no other pack has.
+- `languages` sets which languages are spoken, in order, each of a ready pack and at least one: a
+  voice's language is told among these alone. It needs `sessions.prompt`; `add` and `remove` need
+  `daemon.update`, as installing an agent does.
+- `start` begins a voice and answers its id. `source` is `client`, whose sound the client sends as
+  `voice/audio`, or `machine`: this machine's own microphone, for a client on the machine alone (any
+  other is refused `-32003` with `not-here`). `phrases`, at most 64 of 64 characters, are names likely
+  to be said. It needs `sessions.prompt`: who may not write to an agent may not speak to one.
+- `finish` ends a voice and answers its final words, `text`, and the `language` they were taken for,
+  `null` where it could not be told; the client puts them where the person was typing.
+- `cancel` forgets a voice; one that is over already is no error. `finish` and `cancel` are free: only
+  the connection that began a voice can name it.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":71,"method":"_ai.localix/voice/read","params":{}}
+{"jsonrpc":"2.0","id":71,"result":{"engine":{"at":"ready"},"packs":[{"id":"en-ru-uk","languages":[{"code":"en","name":"English"},{"code":"ru","name":"Russian"},{"code":"uk","name":"Ukrainian"}],"size":33400935,"state":{"at":"ready"}},{"id":"fr-de","languages":[{"code":"fr","name":"French"},{"code":"de","name":"German"}],"size":32274593,"state":{"at":"absent"}}],"languages":["en"],"microphone":true}}
+{"jsonrpc":"2.0","id":72,"method":"_ai.localix/voice/start","params":{"source":"client","phrases":["localixd"]}}
+{"jsonrpc":"2.0","id":72,"result":{"voice":"v-0f3c5a7e9b1d2c4f"}}
+{"jsonrpc":"2.0","method":"_ai.localix/voice/audio","params":{"voice":"v-0f3c5a7e9b1d2c4f","data":"AAD//wEA"}}
+{"jsonrpc":"2.0","method":"_ai.localix/voice/heard","params":{"voice":"v-0f3c5a7e9b1d2c4f","settled":"open the","open":"door","level":0.4,"language":"en"}}
+{"jsonrpc":"2.0","id":73,"method":"_ai.localix/voice/finish","params":{"voice":"v-0f3c5a7e9b1d2c4f"}}
+{"jsonrpc":"2.0","id":73,"result":{"text":"Open the door.","language":"en"}}
+```
+
+`_ai.localix/voice/audio` is the one notification of the extension a client sends: `data` is base64 of
+mono 16-bit little-endian samples at 16 kHz, whole samples and at most 32 KiB of them, best every
+100 ms. Sound of a voice that is over, and what is no whole samples, is passed by.
+
+A voice belongs to its connection and ends with it. A connection has one at a time and the machine
+four; a `start` past either, or while no language is ready, is `-32600` with the reason, as is a
+`finish` of a voice that is over. A voice is ten minutes long at most, and its
+final words come within 30 seconds of `finish` or it ends `broken`. The models are read into memory by
+the first voice and let go 60 seconds after the last. A daemon that serves on its own
+(`acp --embedded`) hears no voice: its `engine` is `failed`, `unsupported`.
+
 ### `_ai.localix/trust/*`
 
 The account's trust log as this machine holds it ([trust.md](trust.md)): `state` reads it, free
@@ -2543,6 +2595,19 @@ now, as `screens/list` answers. Told as the program's bytes come, as the steps o
 it, to every client whose device may use them (`terminals.shell`). A device started by other means is
 seen at the next list.
 
+`_ai.localix/voice/changed`: where speaking stands changed, whole, as `voice/read` answers it. Sent to the
+connections that asked any of `voice/read`, `add`, `remove` and `languages`; the bytes of a download at
+most four times a second.
+
+`_ai.localix/voice/heard`: what was heard of a voice so far, to its connection alone. `settled` is what
+will not change any more, and only grows; `open` is what is still being decided; `level` is how loud
+it is, from 0 to 1; `language` is the one it is taken for, `null` until that is known.
+
+`_ai.localix/voice/ended`: a voice ended by itself, to its connection alone, with `why`: `silent`,
+`too-long`, `microphone-refused` (the system lets the daemon record nothing), `no-microphone`, or `broken`: it
+could not be heard further, which ends that voice alone. No more is told of it, and what was heard so far is the
+client's to keep. A voice its client finished or cancelled is not told.
+
 `_ai.localix/computer/changed`: where using the computer stands changed, as `computer/status`
 answers it; only to a client that named the computer protocol.
 
@@ -3098,7 +3163,8 @@ way. A client in another language can generate its types, method tables and deco
 two files together; [the SDK](sdk.md) is that, done for TypeScript.
 
 `x-methods` lists the methods by the side that handles them. `agent` holds what a client calls
-and the daemon answers: every method in [Methods of the extension](#methods-of-the-extension).
+and the daemon answers: every method in [Methods of the extension](#methods-of-the-extension), and the
+one notification a client sends, `_ai.localix/voice/audio`.
 `client` holds what the daemon sends a client: the request `_ai.localix/access/ask` and every
 notification in [Notifications of the extension](#notifications-of-the-extension). An entry names
 its shapes by reference, `request` and `result` for a request, `notification` for a notification:

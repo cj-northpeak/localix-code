@@ -169,6 +169,7 @@ impl Rig {
                 | Effect::Exit
                 | Effect::Devices(..)
                 | Effect::Screens(..)
+                | Effect::Voice(_)
                 | Effect::Account(..)
                 | Effect::Terminal(_)
                 | Effect::Computer(_)

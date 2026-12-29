@@ -6,7 +6,6 @@
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use crate::access::{AccessAskParams, AccessAskResult};
 use crate::ext::Bare;
 use crate::ext::account::{
     AuthBeginParams, AuthBeginResult, AuthCancelParams, AuthSignOutResult, AuthStatusResult,
@@ -77,6 +76,10 @@ use crate::ext::trust::{
     TrustRequestsResult, TrustState,
 };
 use crate::ext::usage::UsageListResult;
+use crate::ext::voice::{
+    VoiceAddParams, VoiceFinishResult, VoiceLanguagesParams, VoiceParams, VoiceRemoveParams,
+    VoiceStartParams, VoiceStartResult, VoiceState,
+};
 use crate::ext::work::{
     WorkCreateParams, WorkDeleteParams, WorkDeleteResult, WorkExportParams, WorkExportResult,
     WorkGetParams, WorkLimitParams, WorkLimitResult, WorkListParams, WorkListResult, WorkResult,
@@ -461,15 +464,18 @@ methods! {
     ScreensMend = "_ai.localix/screens/mend": ScreensMendParams => Bare;
     /// The live screen of one for a client on this machine: an address for one connection.
     ScreensOpen = "_ai.localix/screens/open": ScreenParams => ScreensOpenResult;
-}
-
-/// `_ai.localix/access/ask`, the one method the daemon calls on a client (one that manages
-/// devices): whether another device may do what its grant says to ask about.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct AccessAsk;
-
-impl Call for AccessAsk {
-    const NAME: &'static str = "_ai.localix/access/ask";
-    type Params = AccessAskParams;
-    type Result = AccessAskResult;
+    /// Speaking on this machine, told to this connection at every change from now on.
+    VoiceRead = "_ai.localix/voice/read": Bare => VoiceState;
+    /// Brings a pack of languages, with the files every pack needs, and turns some of them on.
+    VoiceAdd = "_ai.localix/voice/add": VoiceAddParams => VoiceState;
+    /// Deletes a pack of languages, or brings it no further.
+    VoiceRemove = "_ai.localix/voice/remove": VoiceRemoveParams => VoiceState;
+    /// Sets the languages the person speaks.
+    VoiceLanguages = "_ai.localix/voice/languages": VoiceLanguagesParams => VoiceState;
+    /// Begins a voice of this connection.
+    VoiceStart = "_ai.localix/voice/start": VoiceStartParams => VoiceStartResult;
+    /// Ends a voice; answers its final words.
+    VoiceFinish = "_ai.localix/voice/finish": VoiceParams => VoiceFinishResult;
+    /// Forgets a voice.
+    VoiceCancel = "_ai.localix/voice/cancel": VoiceParams => Bare;
 }

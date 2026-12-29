@@ -11,7 +11,8 @@
 //!   how the daemon stands to every piece of ACP v2.
 //! - [`ids`], [`wire`], [`time`]: newtypes parsed once at the edge (api-parse-dont-validate,
 //!   type-newtype-ids), and the one clock value the core is given (P1).
-//! - [`archive`]: a build's archive as its members are listed before any is written.
+//! - [`archive`]: a build's archive as its members are listed before any is written;
+//!   [`hearing`]: the port a voice is heard by, and what crosses it.
 //! - [`store`]: the store port and its records; [`frame`]: one ACP message as it crosses between
 //!   the `acp` adapter and the core, its envelope taken off; [`json`]: a value written once, what
 //!   many clients are told.
@@ -28,6 +29,7 @@ pub mod access;
 pub mod archive;
 pub mod ext;
 pub mod frame;
+pub mod hearing;
 pub mod ids;
 pub mod json;
 pub mod link_e2e;

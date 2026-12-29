@@ -1,4 +1,5 @@
-//! What the daemon sends a client that watches: each a marker whose [`Notify`] names its params.
+//! What the daemon sends a client that watches, and the one thing a client tells the daemon with no
+//! answer to it ([`VoiceAudioNote`]): each a marker whose [`Notify`] names its params.
 
 use crate::access::AccessChanged;
 use crate::ext::account::AuthSnapshot;
@@ -21,6 +22,7 @@ use crate::ext::terminal_frame::TerminalFrame;
 use crate::ext::terminals::{TerminalExited, TerminalSecret};
 use crate::ext::trust::{TrustRequestNote, TrustState};
 use crate::ext::usage::UsageChanged;
+use crate::ext::voice::{VoiceAudio, VoiceEnded, VoiceHeard, VoiceState};
 use crate::ext::work::{WorkChanged, WorkDeleted, WorkProjectChanged};
 use crate::stream::SessionGap;
 
@@ -123,4 +125,19 @@ notifications! {
     TrustRequestNoteOf = "_ai.localix/trust/request": TrustRequestNote;
     /// The account's trust log changed here: all of it now.
     TrustChangedNote = "_ai.localix/trust/changed": TrustState;
+    /// Speaking on this machine changed: all of it now, to every client that read it.
+    VoiceChangedNote = "_ai.localix/voice/changed": VoiceState;
+    /// The words of a voice so far, to its own connection alone.
+    VoiceHeardNote = "_ai.localix/voice/heard": VoiceHeard;
+    /// A voice ended by itself, to its own connection alone.
+    VoiceEndedNote = "_ai.localix/voice/ended": VoiceEnded;
+}
+
+/// The next of a voice's sound, which the client that records it sends the daemon.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct VoiceAudioNote;
+
+impl Notify for VoiceAudioNote {
+    const NAME: &'static str = "_ai.localix/voice/audio";
+    type Params = VoiceAudio;
 }

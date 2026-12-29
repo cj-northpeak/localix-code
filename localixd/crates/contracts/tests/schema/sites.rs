@@ -164,8 +164,12 @@ pub(crate) fn sides(doc: &Value) -> (BTreeSet<String>, BTreeSet<String>) {
     };
     let (mut received, mut sent) = (Vec::new(), Vec::new());
     for entry in doc["x-methods"]["agent"].as_object().unwrap().values() {
-        sent.push(named(&entry["request"]));
-        received.push(named(&entry["result"]));
+        if entry.get("request").is_some() {
+            sent.push(named(&entry["request"]));
+            received.push(named(&entry["result"]));
+        } else {
+            sent.push(named(&entry["notification"]));
+        }
     }
     for entry in doc["x-methods"]["client"].as_object().unwrap().values() {
         if entry.get("request").is_some() {

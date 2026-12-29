@@ -6,6 +6,24 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+### Added
+
+- You can speak in place of typing. A client sends the sound of its microphone, or, on this machine, asks
+  for the machine's own, and gets the words back as they are said (`_ai.localix/voice/*`). localixd
+  hears them itself, on this machine, with packs of languages: you choose which to add, they are
+  downloaded then and checked, and can be removed. No sound and no word leaves the machine, is written to
+  a file or to the log. Who may write to an agent may speak to one; adding and removing packs needs what
+  updating localixd needs. On a Mac the system asks once whether localixd may use the microphone.
+- `@localix-ai/localixd-sdk` has the types of all of it, and of the first notification a client sends the
+  daemon.
+
+### Changed
+
+- The localixd executable is now under the GNU General Public License, version 3 or later, for it links
+  the code that hears a voice. localixd's own code and the client SDKs stay under the MIT License, and
+  `cargo build --release -p localixd --no-default-features` builds a daemon that links none of the GPL
+  code and hears no voice. `localixd licenses` says so and prints every licence.
+
 ## [0.21.0] - 2026-12-28
 
 ### Added

@@ -128,6 +128,7 @@ fn run(core: &mut Core, input: Input, answers: &mut Vec<(ReqId, Result<Value, i3
             | Effect::Exit
             | Effect::Devices(..)
             | Effect::Screens(..)
+            | Effect::Voice(_)
             | Effect::Account(..)
             | Effect::Mcp(..)
             | Effect::FollowLog(_) => continue,

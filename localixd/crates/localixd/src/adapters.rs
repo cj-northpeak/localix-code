@@ -14,6 +14,7 @@ use tokio::sync::{Notify, mpsc, oneshot};
 use tokio::task::JoinSet;
 
 mod client;
+mod ending;
 mod harness;
 mod lane;
 mod owed;
@@ -23,6 +24,7 @@ mod serving;
 mod tasks;
 mod terminals;
 mod toward;
+mod voice;
 mod wire;
 
 pub use toward::{LATEST, MOST_BEHIND, STANDS_STILL};
@@ -137,6 +139,9 @@ pub struct Adapters {
     /// The program that runs the machine's devices with a screen (`Adapters::serve_screens`); none,
     /// as for `acp --embedded`, and every screens call says the daemon runs none.
     screens: screens::ScreensLink,
+    /// What speaking needs (`Adapters::serve_voice`); none, as for
+    /// `acp --embedded`, and there is nothing to speak with.
+    voice: voice::VoiceLink,
     /// The terminals' PTYs.
     terminals: TerminalsLink,
     /// Where the core's replies to the MCP bridge go (`Adapters::serve_mcp`); none before it
@@ -156,6 +161,7 @@ impl Adapters {
             devices: crate::devices::DevicesLink::new(mailbox.clone(), log),
             account: crate::account::AccountLink::new(mailbox.clone()),
             screens: screens::ScreensLink::new(mailbox.clone(), log),
+            voice: voice::VoiceLink::new(),
             terminals: TerminalsLink::new(from_terminals.post.clone(), log),
             mailbox,
             from_harnesses: Lane::new(),
@@ -176,23 +182,6 @@ impl Adapters {
             mcp: None,
             itself: None,
         }
-    }
-
-    /// Once the shell has ended: flushes client connections, closes open terminals and drains
-    /// background tasks so PTY process groups and harness-group files clean up before runtime
-    /// shutdown (S3, S6, D3), then closes the store.
-    pub async fn flush(&mut self) {
-        client::flush(self.clients.values_mut(), &mut self.connections).await;
-        self.terminals.close_all();
-        self.tasks.abort_all();
-        drop(
-            tokio::time::timeout(std::time::Duration::from_secs(2), async {
-                while self.tasks.join_next().await.is_some() {}
-            })
-            .await,
-        );
-        self.groups.close().await;
-        self.store.close().await;
     }
 }
 
@@ -246,6 +235,7 @@ impl Executor for Adapters {
             Effect::Account(ask, call) => self.account.call(&mut self.tasks, ask, call),
             Effect::Screens(ask, call) => self.screens.call(&mut self.tasks, ask, call),
             Effect::Terminal(call) => self.terminals.call(&mut self.tasks, call),
+            Effect::Voice(call) => self.voice.call(&mut self.tasks, call),
             // No component of the machine is built in yet (LXD-043 A, B4): the core lets none in
             // without the OS user, which this shell never gives, so no ask reaches here; one
             // that did is dropped and said, never acted on.
@@ -301,6 +291,7 @@ impl Executor for Adapters {
             }
             let mail = tokio::select! {
                 input = self.store.answered() => return input,
+                input = self.voice.next() => return input,
                 mail = self.from_harnesses.next() => mail,
                 mail = self.from_terminals.next() => mail,
                 () = self.terminals.flush() => continue,
@@ -348,6 +339,7 @@ impl Executor for Adapters {
             Input::Client(..)
             | Input::Terminal(..)
             | Input::Computer(_)
+            | Input::Voice(_)
             | Input::Harness(..)
             | Input::Store(..)
             | Input::Read(..)

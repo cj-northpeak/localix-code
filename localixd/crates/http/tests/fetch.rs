@@ -1,7 +1,7 @@
 //! The adapter against a fake server on this machine, fetches and a build's download: bodies cut
 //! at their cap, declared or not; a status that is not success said with its code; redirects
 //! followed and held to the rule; a build's download checked against its pinned SHA-256, a wrong
-//! one refused and its file gone.
+//! one refused and its file gone; one nobody waits for stopped.
 
 #![allow(clippy::unwrap_used, clippy::panic, reason = "test code")]
 
@@ -10,6 +10,8 @@ mod server;
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Barrier};
 use std::time::Duration;
 
 use localixd_http::{Client, HttpError, Pinned};
@@ -179,4 +181,37 @@ async fn a_failed_download_never_deletes_a_preexisting_file_at_target() {
         "{err}"
     );
     assert_eq!(std::fs::read(&existing).unwrap(), b"original-data");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_download_let_go_stops_and_leaves_nothing() {
+    let build = vec![7u8; 4 << 20];
+    let base = serve([("/big", ok(build.clone()))].into()).await.base;
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("download");
+    let (chunk, mut chunks) = tokio::sync::mpsc::channel(64);
+    let let_go = Arc::new(Barrier::new(2));
+    let download = tokio::spawn({
+        let (file, let_go, first) = (file.clone(), Arc::clone(&let_go), AtomicBool::new(true));
+        async move {
+            // The first chunk is held until the download was let go.
+            let seen = move |so_far, _total| {
+                chunk.try_send(so_far).unwrap();
+                if first.swap(false, Ordering::SeqCst) {
+                    let_go.wait();
+                }
+            };
+            let url = format!("{base}/big");
+            (client().download_seen(&url, &digest(&build), 8 << 20, &file, Arc::new(seen))).await
+        }
+    });
+    chunks.recv().await.unwrap();
+    download.abort();
+    assert!(download.await.unwrap_err().is_cancelled());
+    tokio::task::spawn_blocking(move || let_go.wait())
+        .await
+        .unwrap();
+    // Its thread is over once what it told is dropped, and it told no chunk more.
+    assert_eq!(chunks.recv().await, None);
+    assert!(!file.exists());
 }

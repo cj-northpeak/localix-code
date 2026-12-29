@@ -137,6 +137,7 @@ impl Rig {
                 | Effect::FollowLog(_)
                 | Effect::Devices(..)
                 | Effect::Screens(..)
+                | Effect::Voice(_)
                 | Effect::Terminal(_)
                 | Effect::Computer(_)
                 | Effect::Mcp(..) => {}

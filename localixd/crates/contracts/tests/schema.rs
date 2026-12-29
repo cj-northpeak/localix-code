@@ -62,19 +62,27 @@ fn the_rust_contract_is_the_zod_contract_both_ways() {
     );
     assert_eq!(
         check.methods,
-        keys(agent),
+        entries_with(agent, "request"),
         "the methods, in the contract's order"
+    );
+    assert_eq!(
+        check.client_notifications,
+        entries_with(agent, "notification")
+    );
+    assert_eq!(
+        keys(agent).len(),
+        check.methods.len() + check.client_notifications.len(),
+        "an agent entry is a request or a notification, nothing else"
     );
     let all: Vec<String> = Method::ALL
         .iter()
         .map(|method| method.name().to_owned())
         .collect();
     assert_eq!(check.methods, all, "Method::ALL is every method visited");
-    let entries_with = |field: &str| client_entries(client, field);
-    assert_eq!(check.client_methods, entries_with("request"));
+    assert_eq!(check.client_methods, entries_with(client, "request"));
     assert_eq!(
         sorted(check.notifications.clone()),
-        sorted(entries_with("notification"))
+        sorted(entries_with(client, "notification"))
     );
     assert_eq!(
         keys(client).len(),
@@ -112,9 +120,9 @@ fn the_rust_contract_is_the_zod_contract_both_ways() {
     );
 }
 
-/// The entries of `x-methods.client` that have `field` (`request` or `notification`), in order.
-fn client_entries(client: &Value, field: &str) -> Vec<String> {
-    let entries = client.as_object().unwrap().iter();
+/// The entries of a side of `x-methods` that have `field` (`request` or `notification`), in order.
+fn entries_with(side: &Value, field: &str) -> Vec<String> {
+    let entries = side.as_object().unwrap().iter();
     let with = entries.filter(|(_, entry)| entry.get(field).is_some());
     with.map(|(name, _)| name.clone()).collect()
 }

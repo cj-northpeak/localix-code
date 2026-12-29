@@ -45,6 +45,12 @@ export async function wrongCalls(): Promise<void> {
   const recent: { path: string; pinned: boolean; repo: boolean; openedAt: string } = opened
   // @ts-expect-error -- `pinned` is a flag, not a place.
   recent.pinned = 1
+  // @ts-expect-error -- a voice's sound is the extension's notification, not plain ACP's.
+  acp.notify('_ai.localix/voice/audio', { voice: 'v-1', data: '' })
+  // @ts-expect-error -- and it names its voice.
+  localix.notify('_ai.localix/voice/audio', { data: '' })
+  // @ts-expect-error -- what the daemon tells is not a client's to send.
+  localix.notify('_ai.localix/voice/changed', {})
   // @ts-expect-error -- `session/new` needs its params.
   await acp.request('session/new')
   // @ts-expect-error -- `cwd` is a string.

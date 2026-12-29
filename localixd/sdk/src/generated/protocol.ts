@@ -774,6 +774,34 @@ export interface AgentRequests {
    * The live screen of a running device for a client on this machine: an address of the loopback, good for one connection. A client elsewhere opens a `screen` channel instead (docs/channels.md) and is refused `not-here`.
    */
   "_ai.localix/screens/open": { params: T.ScreensOpenParams; result: T.ScreensOpenResult };
+  /**
+   * Speaking on this machine: the files every pack needs, the packs of languages, the languages the person speaks. This connection is told every change after (`voice/changed`).
+   */
+  "_ai.localix/voice/read": { params?: T.VoiceReadParams; result: T.VoiceReadResult };
+  /**
+   * Brings a pack of languages, with the files every pack needs where they are not here, and turns `languages` on once it is ready. Answers at once with the pack coming; its bytes and its end are told as `voice/changed`. A pack that is here only has its languages turned on. Needs daemon.update.
+   */
+  "_ai.localix/voice/add": { params: T.VoiceAddParams; result: T.VoiceAddResult };
+  /**
+   * Deletes a pack, or brings it no further where it is coming; its languages are the person's no more unless another pack has them. Needs daemon.update.
+   */
+  "_ai.localix/voice/remove": { params: T.VoiceRemoveParams; result: T.VoiceRemoveResult };
+  /**
+   * Sets the languages the person speaks, all of them. `-32602` for one no pack that is ready has. Needs sessions.prompt.
+   */
+  "_ai.localix/voice/languages": { params: T.VoiceLanguagesParams; result: T.VoiceLanguagesResult };
+  /**
+   * Begins a voice of this connection: one at a time, four on a machine, ten minutes at most. Its words are told as `voice/heard` to this connection alone. `-32600` when no language is ready or there are too many voices. Needs sessions.prompt; the machine's own microphone is for a client on this machine alone (`not-here`).
+   */
+  "_ai.localix/voice/start": { params: T.VoiceStartParams; result: T.VoiceStartResult };
+  /**
+   * Ends a voice of this connection and answers its final words; `-32600` for one that ended by itself.
+   */
+  "_ai.localix/voice/finish": { params: T.VoiceFinishParams; result: T.VoiceFinishResult };
+  /**
+   * Forgets a voice of this connection; one that is gone is no error.
+   */
+  "_ai.localix/voice/cancel": { params: T.VoiceCancelParams; result: T.VoiceCancelResult };
 }
 
 /** The notifications the `agent` side takes: each by its method to its params. */
@@ -794,6 +822,10 @@ export interface AgentNotifications {
    * See protocol docs: [Cancellation](https://agentclientprotocol.com/protocol/v2/draft/prompt-lifecycle#cancellation)
    */
   "session/cancel": T.CancelSessionNotification;
+  /**
+   * The next of a voice's sound, from the client that records it, every tenth of a second. Sound for a voice that is not this connection's, or that is over, is passed by.
+   */
+  "_ai.localix/voice/audio": T.VoiceAudioNotification;
 }
 
 /** The requests the `client` side handles: each by its method to its params and result. */
@@ -1011,6 +1043,18 @@ export interface ClientNotifications {
    * A device was started or stopped by a client: the devices as `screens/list` answers them. Sent to every client whose device may use them (terminals.shell). A device started by other means is seen at the next list.
    */
   "_ai.localix/screens/changed": T.ScreensChangedNotification;
+  /**
+   * Speaking on this machine changed: all of it now. Sent to every client that read it.
+   */
+  "_ai.localix/voice/changed": T.VoiceChangedNotification;
+  /**
+   * The words of a voice so far, to the connection it belongs to alone.
+   */
+  "_ai.localix/voice/heard": T.VoiceHeardNotification;
+  /**
+   * A voice ended by itself, to the connection it belongs to alone. A `voice/finish` that waits is answered `-32600` after it.
+   */
+  "_ai.localix/voice/ended": T.VoiceEndedNotification;
 }
 
 /** The requests the `proxy` side handles: each by its method to its params and result. */
@@ -1685,6 +1729,21 @@ export function isKnownWorkEntryActor(value: T.WorkEntryActor): value is KnownWo
 
 const knownWorkEntryActor: ReadonlySet<string> = new Set(["person", "agent", "worker"]);
 
+/**
+ * `VoiceStand` without its catch-all: the variants the protocol names, each by its `at`, which
+ * a `switch` narrows. `VoiceStand` stays the type of what arrives.
+ */
+export type KnownVoiceStand = Extract<T.VoiceStand, { "at": "absent" | "coming" | "ready" | "failed" }>;
+
+/**
+ * Whether a `VoiceStand` is one of the variants the protocol names.
+ */
+export function isKnownVoiceStand(value: T.VoiceStand): value is KnownVoiceStand {
+  return knownVoiceStand.has(value["at"]);
+}
+
+const knownVoiceStand: ReadonlySet<string> = new Set(["absent", "coming", "ready", "failed"]);
+
 /** Every table of the protocol, as the peer reads them. */
 export interface ProtocolTables {
   sides: {
@@ -1704,7 +1763,7 @@ export interface ProtocolTables {
 export const protocol: ProtocolDescriptor = {
   cancel: { method: "$/cancel_request", id: "requestId", code: -32800 },
   notifications: {
-    "client": ["auth/status_update", "elicitation/complete", "session/update", "$/cancel_request", "_ai.localix/access/changed", "_ai.localix/devices/changed", "_ai.localix/daemon/log", "_ai.localix/files/changed", "_ai.localix/harnesses/changed", "_ai.localix/harnesses/preparing", "_ai.localix/queue/changed", "_ai.localix/session/gap", "_ai.localix/session/state", "_ai.localix/session/terminal", "_ai.localix/sessions/changed", "_ai.localix/sessions/pending", "_ai.localix/terminals/bell", "_ai.localix/terminals/clipboard", "_ai.localix/terminals/exited", "_ai.localix/terminals/folder", "_ai.localix/terminals/frame", "_ai.localix/terminals/notice", "_ai.localix/terminals/secret", "_ai.localix/terminals/status", "_ai.localix/terminals/step", "_ai.localix/terminals/title", "_ai.localix/terminals/foreground", "_ai.localix/usage/changed", "_ai.localix/work/changed", "_ai.localix/work/deleted", "_ai.localix/computer/changed", "_ai.localix/models/favorites_changed", "_ai.localix/prefs/changed", "_ai.localix/projects/changed", "_ai.localix/auth/changed", "_ai.localix/trust/changed", "_ai.localix/trust/request", "_ai.localix/work/projectChanged", "_ai.localix/screens/changed"],
+    "client": ["auth/status_update", "elicitation/complete", "session/update", "$/cancel_request", "_ai.localix/access/changed", "_ai.localix/devices/changed", "_ai.localix/daemon/log", "_ai.localix/files/changed", "_ai.localix/harnesses/changed", "_ai.localix/harnesses/preparing", "_ai.localix/queue/changed", "_ai.localix/session/gap", "_ai.localix/session/state", "_ai.localix/session/terminal", "_ai.localix/sessions/changed", "_ai.localix/sessions/pending", "_ai.localix/terminals/bell", "_ai.localix/terminals/clipboard", "_ai.localix/terminals/exited", "_ai.localix/terminals/folder", "_ai.localix/terminals/frame", "_ai.localix/terminals/notice", "_ai.localix/terminals/secret", "_ai.localix/terminals/status", "_ai.localix/terminals/step", "_ai.localix/terminals/title", "_ai.localix/terminals/foreground", "_ai.localix/usage/changed", "_ai.localix/work/changed", "_ai.localix/work/deleted", "_ai.localix/computer/changed", "_ai.localix/models/favorites_changed", "_ai.localix/prefs/changed", "_ai.localix/projects/changed", "_ai.localix/auth/changed", "_ai.localix/trust/changed", "_ai.localix/trust/request", "_ai.localix/work/projectChanged", "_ai.localix/screens/changed", "_ai.localix/voice/changed", "_ai.localix/voice/heard", "_ai.localix/voice/ended"],
   },
 };
 

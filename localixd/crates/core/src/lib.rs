@@ -14,7 +14,7 @@
 //! kept warm while held), [`models`] (the models they starred), [`prefs`] (the settings their
 //! clients keep), [`files`], [`git`], [`terminals`], [`computer`] (the screen used from a turn),
 //! [`usage`] (each harness's usage, as it says it in its `_meta` by its `limits`), [`host`] (the
-//! machine and its harnesses), [`screens`] (the machine's devices with a screen), [`daemon`] (the daemon about itself), and the harness pool
+//! machine and its harnesses), [`screens`] (the machine's devices with a screen), [`voice`] (speaking in place of typing), [`daemon`] (the daemon about itself), and the harness pool
 //! ([`harnesses`], part of the world).
 //! `README.md` says which helper owns which module and how one plugs in.
 
@@ -56,6 +56,7 @@ pub mod screens;
 pub mod sessions;
 pub mod terminals;
 pub mod usage;
+pub mod voice;
 pub mod work;
 
 pub use clock::Deadlines;
@@ -80,6 +81,7 @@ pub use io::{
 pub use io::{FindAsk, Found};
 pub use io::{McpCall, McpCallId, McpReply};
 pub use io::{ScreensAnswer, ScreensAsk};
+pub use io::{VoiceCall, VoiceEvent, VoiceFound, VoiceItem, VoicePackFound, VoicePiece};
 pub use localixd_contracts::access::DeviceGrant;
 pub use machine::{Caller, Due, Event, HarnessCaller, Machine, Reply, Unfilled, Waiting};
 pub use peers::{Peer, Peers, Speaks, Takes};

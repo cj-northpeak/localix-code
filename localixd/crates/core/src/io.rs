@@ -1,5 +1,5 @@
 //! The I/O the core asks for and hears about beyond clients, harnesses and the store: bounded reads,
-//! git, the files' changes, terminals, watches, the account, the devices, the MCP bridge and a
+//! git, the files' changes, terminals, watches, the account, the devices, speaking, the MCP bridge and a
 //! harness's program asked for its usage. Each family's calls and answers are a file here, carried
 //! by [`Input`](crate::Input) and [`Effect`](crate::Effect).
 
@@ -18,6 +18,7 @@ mod machine_facts;
 mod mcp;
 mod screens;
 mod terminal;
+mod voice;
 mod watch;
 
 pub use account::{AccountAnswer, AccountAsk, TrustAsk};
@@ -36,4 +37,5 @@ pub use mcp::{McpCall, McpCallId, McpReply};
 pub use screens::{ScreensAnswer, ScreensAsk};
 pub use terminal::Typing;
 pub use terminal::{Bytes, Foreground, TerminalCall, TerminalEvent, TerminalOpen, TerminalSize};
+pub use voice::{VoiceCall, VoiceEvent, VoiceFound, VoiceItem, VoicePackFound, VoicePiece};
 pub use watch::{ListingCall, WatchCall, WatchEvent};

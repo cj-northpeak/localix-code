@@ -89,11 +89,7 @@ pub(crate) fn patterned(rng: &mut Rng, pattern: &str, node: &Value) -> String {
         }
         // A path under a project's root: one to three parts of letters.
         "^[^/\\\\\\u0000-\\u001f\\u007f-\\u009f]+(/[^/\\\\\\u0000-\\u001f\\u007f-\\u009f]+)*$" => {
-            let parts = rng.between(1, 3);
-            (0..parts)
-                .map(|_| id(rng, b"abcxyz"))
-                .collect::<Vec<_>>()
-                .join("/")
+            joined(rng, 3, "/", |rng| id(rng, b"abcxyz"))
         }
         // A branch's name: one or two parts of letters, digits and dashes.
         "^[^-/ ~^:?*\\[\\\\\\u0000-\\u001f\\u007f-\\u009f][^ ~^:?*\\[\\\\\\u0000-\\u001f\\u007f-\\u009f]*$" => {
@@ -110,13 +106,10 @@ pub(crate) fn patterned(rng: &mut Rng, pattern: &str, node: &Value) -> String {
         }
         "^[a-z][a-z0-9-]*$" | "^[a-z0-9][a-z0-9-]{0,62}$" => id(rng, b"abc0-"),
         // A pref's key: one to three such segments, joined by dots (at most 41 bytes of 64).
-        "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)*$" => {
-            let segments = rng.between(1, 3);
-            (0..segments)
-                .map(|_| id(rng, b"abc0-"))
-                .collect::<Vec<_>>()
-                .join(".")
-        }
+        "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)*$" => joined(rng, 3, ".", |rng| id(rng, b"abc0-")),
+        // A language's code, and a pack's: such codes joined by dashes (at most 23 of 64).
+        "^[a-z]{2,3}$" => code(rng),
+        "^[a-z]{2,3}(-[a-z]{2,3})*$" => joined(rng, 6, "-", code),
         "^[a-z][a-z0-9_]*$" => id(rng, b"abc0_"),
         "^[A-Z_][A-Z0-9_]*$" => {
             let length = rng.between(0, 12);
@@ -132,6 +125,23 @@ pub(crate) fn patterned(rng: &mut Rng, pattern: &str, node: &Value) -> String {
         }
         _ => panic!("a pattern with no maker in sample.rs: {pattern}"),
     }
+}
+
+/// One to `most` of `part`, joined by `with`.
+fn joined(
+    rng: &mut Rng,
+    most: u64,
+    with: &str,
+    mut part: impl FnMut(&mut Rng) -> String,
+) -> String {
+    let parts = rng.between(1, most);
+    (0..parts).map(|_| part(rng)).collect::<Vec<_>>().join(with)
+}
+
+/// Two or three lowercase letters.
+fn code(rng: &mut Rng) -> String {
+    let length = rng.between(2, 3);
+    text(rng, LOWER, length)
 }
 
 /// A lowercase letter, then up to 12 of `rest`.

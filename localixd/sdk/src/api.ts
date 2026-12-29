@@ -54,7 +54,8 @@ export interface AcpApi
  * The daemon's extension, present only when its `initialize` answer advertised
  * `ai.localix/protocol` with the number this SDK speaks.
  */
-export interface LocalixApi extends Requester<OursOf<AgentRequests>> {
+export interface LocalixApi
+  extends Requester<OursOf<AgentRequests>>, Notifier<OursOf<AgentNotifications>> {
   /** The extension's protocol number the daemon and this SDK both speak. */
   readonly protocol: number
   /** What the daemon said of itself and this device in its `initialize` answer. */
@@ -95,5 +96,6 @@ export function acpOf(peer: ClientPeer): AcpApi {
 export function localixOf(peer: ClientPeer, protocol: number, daemon: DaemonMeta): LocalixApi {
   const untyped = peer as unknown as Untyped
   const request = (method: string, ...args: unknown[]) => untyped.request(method, ...args)
-  return { request: request as LocalixApi['request'], protocol, daemon }
+  const notify = (method: string, ...args: unknown[]) => untyped.notify(method, ...args)
+  return { request: request as LocalixApi['request'], notify, protocol, daemon }
 }

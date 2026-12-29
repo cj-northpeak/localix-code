@@ -57,5 +57,6 @@ impl Core {
         let held =
             (self.computer.permit_session().cloned()).and_then(|id| self.sessions.place(&id));
         self.computer.regranted(&mut self.world, held.as_ref());
+        self.voice.regranted(&mut self.world);
     }
 }

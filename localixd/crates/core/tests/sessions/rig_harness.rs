@@ -1,10 +1,23 @@
-//! The harnesses a test rig boots with: one that can run here, named by its id.
+//! The harnesses a test rig boots with, one that can run here, named by its id; and what one is
+//! asked.
 
 use std::collections::BTreeMap;
 
 use localixd_contracts::ext::harnesses::{HarnessSource, HarnessStateKind, HarnessSummary};
+use localixd_contracts::frame::AskId;
 use localixd_contracts::ids::HarnessId;
-use localixd_core::{HarnessEntry, Launch};
+use localixd_core::{HarnessConn, HarnessEntry, Launch};
+use serde_json::Value;
+
+/// A request the harness was sent and not answered yet.
+#[derive(Debug, Clone)]
+pub(crate) struct Asked {
+    /// The harness process it was sent to.
+    pub(crate) conn: HarnessConn,
+    pub(crate) ask: AskId,
+    pub(crate) method: &'static str,
+    pub(crate) params: Value,
+}
 
 pub(crate) fn harness_id(id: &str) -> HarnessId {
     HarnessId::try_from(id.to_owned()).unwrap()

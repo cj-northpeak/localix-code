@@ -10,7 +10,7 @@ The file has the form of ACP's own schema (`../../schema/acp-sdk/schema.unstable
 reader takes the whole protocol through one convention:
 
 - `x-methods` is `{ "agent": …, "client": … }`, by the side that handles the message: `agent` holds
-  what a client calls and the daemon answers, `client` what the daemon calls on a client and the
+  what a client calls and the daemon answers, and the notifications it sends the daemon, `client` what the daemon calls on a client and the
   notifications it sends. An entry is `{ "request", "result", "description" }` or
   `{ "notification", "description" }`; each reference is a plain string, `"#/$defs/<Name>"`.
 - Every shape an entry names has `x-side` (`agent` or `client`) and `x-method` (the method's

@@ -34,6 +34,7 @@ impl Core {
             daemon,
             account,
             screens,
+            voice,
             held: _,
             retiring: _,
             exited: _,
@@ -57,6 +58,7 @@ impl Core {
         daemon.event(world, event);
         account.event(world, event);
         screens.event(world, event);
+        voice.event(world, event);
     }
 
     /// A client's connection closed: every machine lets go of what it kept for it.
@@ -82,6 +84,7 @@ impl Core {
             daemon,
             account,
             screens,
+            voice,
             held: _,
             retiring: _,
             exited: _,
@@ -105,5 +108,6 @@ impl Core {
         daemon.closed(world, conn);
         account.closed(world, conn);
         screens.closed(world, conn);
+        voice.closed(world, conn);
     }
 }

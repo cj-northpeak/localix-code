@@ -1,0 +1,36 @@
+#!/bin/sh
+# What the tests of hearing hear with (crates/voice/tests/heard.rs, crates/localixd/tests/heard.rs):
+# the models at the revision of the list (crates/localixd/src/voice/manifest.json), each held to its
+# SHA-256, and two sentences said by this Mac's own voices, written to target/voice-files. Without
+# them those tests say that they were left out. Needs a Mac for the sentences, and the network once.
+set -eu
+cd "$(dirname "$0")/.."
+into=target/voice-files
+list=crates/localixd/src/voice/manifest.json
+mkdir -p "$into"
+
+# The gzipped file $1 of the list, whose address ends in it, unpacked.
+bring() {
+  [ -f "$into/$1" ] && return 0
+  url=$(jq -r --arg name "/$1.gz" '.shared[], .packs[] | select(.url | endswith($name)) | .url' "$list")
+  sum=$(jq -r --arg name "/$1.gz" '.shared[], .packs[] | select(.url | endswith($name)) | .sha256' "$list")
+  curl -fsSL "$url" -o "$into/$1.gz"
+  echo "$sum  $into/$1.gz" | shasum -a 256 -c - >/dev/null
+  gunzip "$into/$1.gz"
+}
+
+# $3 said by the voice $2: 16 kHz, 16 bits, mono, with no header.
+say_it() {
+  [ -f "$into/$1.pcm" ] && return 0
+  say -v "$2" -o "$into/$1.aiff" "$3"
+  afconvert -f WAVE -d LEI16@16000 -c 1 "$into/$1.aiff" "$into/$1.wav"
+  tail -c +4097 "$into/$1.wav" >"$into/$1.pcm"
+  rm "$into/$1.aiff" "$into/$1.wav"
+}
+
+bring en-ru-uk.tzf
+bring silero_vad.onnx
+bring tinylid.bin
+say_it ru Milena "Привет! Добавь, пожалуйста, голосовой ввод в композер. И проверь, что сборка TypeScript проходит, а потом сделай коммит в ветку next."
+say_it en Samantha "Please refactor the session store and add a test for the reconnect case. Then run the build."
+echo "voice-files: in $into"

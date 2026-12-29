@@ -166,6 +166,7 @@ impl Rig {
                 | Effect::Exit
                 | Effect::Devices(..)
                 | Effect::Screens(..)
+                | Effect::Voice(_)
                 | Effect::Account(..)
                 | Effect::Mcp(..)
                 | Effect::FollowLog(_) => None,
