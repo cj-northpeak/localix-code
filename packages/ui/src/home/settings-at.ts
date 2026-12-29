@@ -81,6 +81,13 @@ export const PLACE_WORDS: { readonly [P in SettingsPlace]: PlaceWords } = {
     group: 'App',
     words: 'theme dark light font size transparency',
   },
+  voice: {
+    label: 'Voice',
+    icon: 'mic',
+    lead: 'Speak a message instead of typing it. The computer turns it into text itself.',
+    group: 'App',
+    words: 'dictation speech microphone language speak talk download',
+  },
   terminal: {
     label: 'Terminal',
     icon: 'terminal',

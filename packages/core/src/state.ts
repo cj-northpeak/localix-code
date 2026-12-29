@@ -3,6 +3,7 @@
  * sent and not answered, the connection's own facts, and per open session what the view does not
  * hold (the last cursor, the history mark, prompts waiting for their echo, terminals, patches).
  */
+import type { VoiceRun, VoiceTag } from './voice-types.ts'
 import type {
   Answer,
   AgentAction,
@@ -89,6 +90,8 @@ export type Tag =
   | { readonly kind: 'account' }
   | { readonly kind: 'accountBegin' }
   | ListTag
+  /** The languages read or changed, and a voice's calls (`voice.ts`). */
+  | VoiceTag
   | ChangeTag
   | { readonly kind: 'accountAct'; readonly what: string }
   | { readonly kind: 'accountOut'; readonly what: string }
@@ -387,6 +390,8 @@ export interface CoreState {
   readonly looking: boolean
   /** In-flight scroll and resize coalescing per open terminal (`terminal-flow.ts`). */
   readonly termFlow: Readonly<Record<string, TermFlow>>
+  /** The voices pages began, by the pages' own ids (`voice.ts`). */
+  readonly voices: Readonly<Record<string, VoiceRun>>
   /** Latest open call sequence per pane, so superseded terminal opens are closed on arrival. */
   readonly paneOpens: Readonly<Record<string, number>>
   /** Resize requested while a pane was opening or recovering, applied once it is running. */

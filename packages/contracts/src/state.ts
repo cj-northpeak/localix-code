@@ -11,6 +11,7 @@ import type { ContextKind } from './context.ts'
 import type { Ask, CommandView, OptionView, SessionRow, SessionView } from './session.ts'
 import type { DevicesView, LogView, MachineView, SystemView } from './machine.ts'
 import type { LocalixAccountView } from './localix-account.ts'
+import type { VoiceView } from './voice.ts'
 
 export const PHASES = ['starting', 'ready', 'missing', 'failed', 'stopped'] as const
 /**
@@ -498,6 +499,9 @@ export interface ViewState {
   readonly account: LocalixAccountView
   /** The tasks of the projects a page follows, kept by localixd for every client (`tasks.ts`). */
   readonly tasks: TasksView
+  /** The languages the computer can hear (`voice.ts`); null until it says, and on one that hears
+   *  none. */
+  readonly voice: VoiceView | null
 }
 
 /** What a webview shows: the list and a new chat, or one session. */

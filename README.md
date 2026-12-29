@@ -82,6 +82,10 @@ Then open [code.localix.ai](https://code.localix.ai) or the Android app with the
 | Figma | A frame turned into code, or a screen drawn as real layers | [Figma](https://localix.ai/code/docs/figma) |
 | Chrome | Ask about the page in front of you, and let an agent work in it | [Chrome](https://localix.ai/code/docs/chrome) |
 
+In every one of them you can speak a message instead of typing it. Your computer turns the speech into text itself, in the
+languages you downloaded (78 to choose from), and neither the sound nor the words go anywhere else until you press Send. In the
+extensions this works on a Mac for now.
+
 In Obsidian the plugin talks only to `localixd` on your computer, has no telemetry and installs
 nothing. Your agent sends its provider what you attach and what it reads, may work outside the vault as
 it does in a terminal, and usually needs an account with that provider. The
@@ -125,6 +129,8 @@ Start with [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md); client
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). The `localixd` executable that comes with the apps, or that they download, also has a speech recognizer
+under GPL-3.0-or-later inside, so as an executable it is under that licence ([localixd's own word on it](localixd/README.md#license)).
+It is a program of its own, which the apps talk to.
 
 <sub>Made by [Localix Lab](https://localix.ai)</sub>

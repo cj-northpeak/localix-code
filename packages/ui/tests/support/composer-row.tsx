@@ -23,6 +23,7 @@ import type { UiHost } from '../../src/host.tsx'
 import type { MachinesSlot } from '../../src/machines/machine-list.ts'
 import { RemoteAccessProvider, remoteIn } from '../../src/machines/remote-access.tsx'
 import { SlotsProvider } from '../../src/slots.tsx'
+import { QUIET } from './quiet-voice.ts'
 
 export const SESSION = 'chat-1' as SessionId
 
@@ -143,6 +144,7 @@ function LiveRow({ options }: { readonly options: readonly OptionView[] }) {
       session={sessionOf(options)}
       harnesses={[]}
       settings={EMPTY_STATE.settings}
+      voice={QUIET}
       stop={false}
       ready={false}
       queues={false}

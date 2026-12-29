@@ -5,6 +5,8 @@
      views alone, and the app's own page is held to its CSP (`tauri.conf.json`). -->
 <plist version="1.0">
 <dict>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>To turn what you say into the message you send. The sound goes to your own computer and nowhere else.</string>
   <key>NSAppTransportSecurity</key>
   <dict>
     <key>NSAllowsArbitraryLoadsInWebContent</key>

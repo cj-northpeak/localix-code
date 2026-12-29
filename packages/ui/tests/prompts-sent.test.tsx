@@ -28,6 +28,7 @@ import { HistoryProvider } from '../src/home/history.tsx'
 import type { Draft, Signal, UiHost } from '../src/host.tsx'
 import { EMPTY_DRAFT, HostProvider } from '../src/host.tsx'
 import { openPage } from './support/page.ts'
+import { QUIET } from './support/quiet-voice.ts'
 
 const page = openPage()
 Object.assign(globalThis, {
@@ -106,6 +107,7 @@ test('Compact is a prompt too, where the agent has the command and there is a ch
       session={session}
       harnesses={[]}
       settings={EMPTY_STATE.settings}
+      voice={QUIET}
       stop={false}
       ready={false}
       queues={false}

@@ -3,6 +3,7 @@
  * tag, a request or a notification by its method, each through a registry typed over its union.
  * An answer to a request no longer waited for is logged; nothing is dropped unsaid.
  */
+import { onVoiceEnded, onVoiceHeard, onVoices, VOICE_ANSWERS } from './voice.ts'
 import { onElicitation, onElicitationComplete, onPermission, onWithdrawnAsk } from './asks.ts'
 import { onAccessAsk, onAccessWithdrawn } from './access-asks.ts'
 import { refused } from './errors.ts'
@@ -135,6 +136,7 @@ const ANSWERS: Answers = {
   ...AGENT_WORD_ANSWERS,
   ...DEVICE_ANSWERS,
   ...TASK_ANSWERS,
+  ...VOICE_ANSWERS,
 
   usage: {
     ok: (tx, _tag, result) => onUsage(tx, result, true),
@@ -262,6 +264,9 @@ const NOTIFICATIONS: Notes = {
     onPrefs(tx, params)
     syncDraftFromRecent(tx)
   },
+  '_ai.localix/voice/changed': (tx, params) => onVoices(tx, params),
+  '_ai.localix/voice/heard': (tx, params) => onVoiceHeard(tx, params),
+  '_ai.localix/voice/ended': (tx, params) => onVoiceEnded(tx, params),
   '_ai.localix/projects/changed': (tx, params) => onProjects(tx, params),
   ...TASK_NOTES,
   '_ai.localix/daemon/log': (tx, params) => onLogged(tx, params),

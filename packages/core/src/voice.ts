@@ -1,0 +1,197 @@
+/**
+ * Speaking a message (TERM-201), as localixd does it: the languages it hears, read once it is ready
+ * and followed; and each voice a page begins, under the page's own id. The page speaks at once: what
+ * it sends before localixd has named the voice waits here, in order, and goes with it. A voice ends
+ * once for its page, whichever comes first: its final words, the daemon's word that it ended, a
+ * refusal, or the connection's end.
+ */
+import type { VoiceEnd, VoiceIntent, VoiceSaid, VoiceView, ViewId } from '@localix-code/contracts'
+import { VOICE_ENDS, VOICE_FAULTS } from '@localix-code/contracts'
+
+import type { Answers } from './answers.ts'
+import type { CallError } from './link.ts'
+import { without } from './state.ts'
+import type { VoiceRun, VoiceTag } from './voice-types.ts'
+import type { Tx } from './tx.ts'
+import { call, emit, log, post, tell } from './tx.ts'
+import type { Obj } from './wire.ts'
+import { bool, list, num, obj, str, strings } from './wire.ts'
+
+/** Sound held before localixd answers: half a minute at the page's 64 ms a piece. */
+const HELD = 470
+
+/** How a download stands; one a newer localixd says another way is not here. */
+function standOf(value: unknown): VoiceView['engine'] {
+  const said = obj(value)
+  const at = str(said, 'at')
+  const why = str(said, 'why')
+  const read: Readonly<Record<string, VoiceView['engine']>> = {
+    coming: { at: 'coming', got: num(said, 'got') ?? 0, size: num(said, 'size') ?? 1 },
+    ready: { at: 'ready' },
+    failed: { at: 'failed', why: VOICE_FAULTS.find((fault) => fault === why) ?? 'broken' },
+  }
+  return read[at ?? ''] ?? { at: 'absent' }
+}
+
+/** The whole of what localixd says of voice. */
+function voiceOf(body: Obj | null): VoiceView | null {
+  if (body === null || !Array.isArray(body['packs'])) return null
+  return {
+    engine: standOf(body['engine']),
+    packs: list(body, 'packs').flatMap((pack) => {
+      const id = str(pack, 'id')
+      const languages = list(pack, 'languages').flatMap((each) => {
+        const [code, name] = [str(each, 'code'), str(each, 'name')]
+        return code === null || name === null ? [] : [{ code, name }]
+      })
+      const size = num(pack, 'size') ?? 0
+      return id === null ? [] : [{ id, languages, size, state: standOf(pack['state']) }]
+    }),
+    languages: strings(body, 'languages'),
+    microphone: bool(body, 'microphone') === true,
+  }
+}
+
+export function onVoices(tx: Tx, payload: unknown): void {
+  emit(tx, { op: 'voice', voice: voiceOf(obj(payload)) })
+}
+
+export const askVoices = (tx: Tx): void =>
+  call(tx, '_ai.localix/voice/read', {}, { kind: 'voices' })
+
+function put(tx: Tx, id: string, change: Partial<VoiceRun>): void {
+  const run = tx.state.voices[id]
+  if (run === undefined) return
+  tx.state = { ...tx.state, voices: { ...tx.state.voices, [id]: { ...run, ...change } } }
+}
+
+/** Its last word to the page, and it is forgotten. */
+function end(tx: Tx, id: string, said: VoiceSaid): void {
+  const run = tx.state.voices[id]
+  if (run === undefined) return
+  tx.state = { ...tx.state, voices: without(tx.state.voices, id) }
+  post(tx, run.page, { type: 'voice', id, said })
+}
+
+/** The connection is gone, and every voice on it. */
+export function voicesLost(tx: Tx): void {
+  for (const id of Object.keys(tx.state.voices)) end(tx, id, { at: 'ended', why: 'offline' })
+}
+
+const askEnd = (tx: Tx, id: string, voice: string): void =>
+  call(tx, '_ai.localix/voice/finish', { voice }, { kind: 'voiceFinish', id })
+
+const drop = (tx: Tx, voice: string): void =>
+  call(tx, '_ai.localix/voice/cancel', { voice }, { kind: 'voiceCancel' })
+
+type Acts = {
+  readonly [T in VoiceIntent['type']]: (
+    tx: Tx,
+    page: ViewId,
+    intent: Extract<VoiceIntent, { type: T }>,
+  ) => void
+}
+
+const ACTS: Acts = {
+  'voice.add': (tx, _page, { pack, languages: [first, ...rest] }) => {
+    if (first === undefined) return
+    call(tx, '_ai.localix/voice/add', { pack, languages: [first, ...rest] }, { kind: 'voices' })
+  },
+  'voice.remove': (tx, _page, { pack }) =>
+    call(tx, '_ai.localix/voice/remove', { pack }, { kind: 'voices' }),
+  'voice.languages': (tx, _page, { languages: [first, ...rest] }) => {
+    if (first === undefined) return
+    call(tx, '_ai.localix/voice/languages', { languages: [first, ...rest] }, { kind: 'voices' })
+  },
+  'voice.start': (tx, page, { id, source, phrases }) => {
+    const run: VoiceRun = { page, voice: null, held: [], finishing: false }
+    tx.state = { ...tx.state, voices: { ...tx.state.voices, [id]: run } }
+    if (!tx.state.conn.greeted) return end(tx, id, { at: 'ended', why: 'offline' })
+    const likely = phrases.filter((phrase) => phrase !== '' && phrase.length <= 64).slice(0, 64)
+    call(tx, '_ai.localix/voice/start', { source, phrases: likely }, { kind: 'voiceStart', id })
+  },
+  'voice.audio': (tx, _page, { id, data }) => {
+    const run = tx.state.voices[id]
+    if (run === undefined) return
+    if (run.voice !== null) return tell(tx, '_ai.localix/voice/audio', { voice: run.voice, data })
+    if (run.held.length < HELD) put(tx, id, { held: [...run.held, data] })
+  },
+  'voice.finish': (tx, _page, { id }) => {
+    const voice = tx.state.voices[id]?.voice
+    put(tx, id, { finishing: true })
+    if (typeof voice === 'string') askEnd(tx, id, voice)
+  },
+  'voice.cancel': (tx, _page, { id }) => {
+    const voice = tx.state.voices[id]?.voice
+    // One not named yet is dropped as its name comes (`voiceStart`).
+    tx.state = { ...tx.state, voices: without(tx.state.voices, id) }
+    if (typeof voice === 'string') drop(tx, voice)
+  },
+}
+
+export function onVoiceIntent(tx: Tx, page: ViewId, intent: VoiceIntent): void {
+  const act = ACTS[intent.type] as (tx: Tx, page: ViewId, intent: VoiceIntent) => void
+  act(tx, page, intent)
+}
+
+/** localixd named the voice: what waited for the name goes, in the order it came. */
+function onStarted(tx: Tx, id: string, result: unknown): void {
+  const voice = str(obj(result), 'voice')
+  if (voice === null) return end(tx, id, { at: 'ended', why: 'broken' })
+  const run = tx.state.voices[id]
+  if (run === undefined) return drop(tx, voice)
+  put(tx, id, { voice, held: [] })
+  for (const data of run.held) tell(tx, '_ai.localix/voice/audio', { voice, data })
+  if (run.finishing) askEnd(tx, id, voice)
+}
+
+function onFailed(tx: Tx, id: string, error: CallError): void {
+  log(tx, 'warn', `a voice was refused: ${error.message}`)
+  end(tx, id, { at: 'ended', why: 'broken' })
+}
+
+/** The page's id of the voice a notification names. */
+function idOf(tx: Tx, params: Obj | null): string | null {
+  const voice = str(params, 'voice')
+  const found = Object.entries(tx.state.voices).find(([, run]) => run.voice === voice)
+  return voice === null || found === undefined ? null : found[0]
+}
+
+export function onVoiceHeard(tx: Tx, payload: unknown): void {
+  const params = obj(payload)
+  const id = idOf(tx, params)
+  const run = id === null ? undefined : tx.state.voices[id]
+  if (id === null || run === undefined) return
+  const said = {
+    at: 'heard',
+    settled: str(params, 'settled') ?? '',
+    open: str(params, 'open') ?? '',
+    level: num(params, 'level') ?? 0,
+  } as const
+  post(tx, run.page, { type: 'voice', id, said })
+}
+
+export function onVoiceEnded(tx: Tx, payload: unknown): void {
+  const params = obj(payload)
+  const id = idOf(tx, params)
+  const why: VoiceEnd = VOICE_ENDS.find((each) => each === str(params, 'why')) ?? 'broken'
+  if (id !== null) end(tx, id, { at: 'ended', why })
+}
+
+export const VOICE_ANSWERS: Pick<Answers, VoiceTag['kind']> = {
+  voices: {
+    ok: (tx, _tag, result) => onVoices(tx, result),
+    // One before voice has no such method: nothing of it shows.
+    fail: (tx, _tag, error) => log(tx, 'info', `voice: ${error.message}`),
+  },
+  voiceStart: {
+    ok: (tx, { id }, result) => onStarted(tx, id, result),
+    fail: (tx, { id }, error) => onFailed(tx, id, error),
+  },
+  voiceFinish: {
+    ok: (tx, { id }, result) =>
+      end(tx, id, { at: 'finished', text: str(obj(result), 'text') ?? '' }),
+    fail: (tx, { id }, error) => onFailed(tx, id, error),
+  },
+  voiceCancel: { ok: () => undefined, fail: () => undefined },
+}

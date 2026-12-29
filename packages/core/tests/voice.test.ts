@@ -1,0 +1,109 @@
+/**
+ * Voice in the core: the languages read and followed, and a voice whose page speaks before localixd
+ * has named it: its sound waits and goes in order, and it ends once for its page however it ends.
+ */
+import { describe, expect, test } from 'bun:test'
+
+import type { VoiceSaid } from '@localix-code/contracts'
+
+import { Driver } from './support/driver.ts'
+
+const STATE = {
+  engine: { at: 'ready' },
+  packs: [
+    {
+      id: 'en-ru-uk',
+      size: 9,
+      languages: [{ code: 'en', name: 'English' }],
+      state: { at: 'coming', got: 3, size: 9 },
+    },
+    { id: 'fr-de', size: 9, languages: [], state: { at: 'melted' } },
+  ],
+  languages: ['en'],
+  microphone: true,
+}
+const START = { type: 'voice.start', id: 'v', source: 'client', phrases: ['', 'review'] } as const
+
+const said = (driver: Driver): readonly VoiceSaid[] =>
+  driver.of('post').flatMap((effect) => {
+    const message = effect.kind === 'post' ? effect.message : null
+    return message?.type === 'voice' && message.id === 'v' ? [message.said] : []
+  })
+const told = (driver: Driver, what: string, params: object) =>
+  driver.line({ jsonrpc: '2.0', method: `_ai.localix/voice/${what}`, params })
+const sounds = (driver: Driver) =>
+  driver
+    .sent()
+    .filter(({ method }) => method === '_ai.localix/voice/audio')
+    .map(({ params }) => params)
+
+describe('the languages', () => {
+  test('are read once localixd is ready, and a stand it does not know is not here', () => {
+    const driver = new Driver().ready()
+    driver.answer('_ai.localix/voice/read', STATE)
+    const { voice } = driver.replayed()
+    expect(voice?.packs.map(({ state }) => state)).toEqual([
+      { at: 'coming', got: 3, size: 9 },
+      { at: 'absent' },
+    ])
+  })
+
+  test('a localixd that hears nothing shows nothing of it', () => {
+    const driver = new Driver().ready()
+    driver.fail('_ai.localix/voice/read', -32_601, 'no such method')
+    expect(driver.replayed().voice).toBeNull()
+  })
+})
+
+describe('a voice', () => {
+  test('its sound waits for its name and goes in order, Done after it', () => {
+    const driver = new Driver().ready()
+    driver.intent(START)
+    expect(driver.last('_ai.localix/voice/start')?.params).toEqual({
+      source: 'client',
+      phrases: ['review'],
+    })
+    driver.intent({ type: 'voice.audio', id: 'v', data: 'AA==' })
+    driver.intent({ type: 'voice.audio', id: 'v', data: 'AQ==' })
+    driver.intent({ type: 'voice.finish', id: 'v' })
+    expect(sounds(driver)).toEqual([])
+    expect(driver.count('_ai.localix/voice/finish')).toBe(0)
+    driver.answer('_ai.localix/voice/start', { voice: 'd1' })
+    expect(sounds(driver)).toEqual([
+      { voice: 'd1', data: 'AA==' },
+      { voice: 'd1', data: 'AQ==' },
+    ])
+    driver.answer('_ai.localix/voice/finish', { text: 'Hello', language: 'en' })
+    expect(said(driver)).toEqual([{ at: 'finished', text: 'Hello' }])
+  })
+
+  test('cancelled before its name, it is cancelled as the name comes and says nothing', () => {
+    const driver = new Driver().ready()
+    driver.intent(START)
+    driver.intent({ type: 'voice.cancel', id: 'v' })
+    driver.answer('_ai.localix/voice/start', { voice: 'd1' })
+    expect(driver.last('_ai.localix/voice/cancel')?.params).toEqual({ voice: 'd1' })
+    expect(said(driver)).toEqual([])
+  })
+
+  test('ended by localixd while Done waits, it ends once', () => {
+    const driver = new Driver().ready()
+    driver.intent(START)
+    driver.answer('_ai.localix/voice/start', { voice: 'd1' })
+    told(driver, 'heard', { voice: 'd1', settled: 'Hi', open: 'all', level: 0.5, language: 'en' })
+    told(driver, 'heard', { voice: 'other', settled: 'No', open: '', level: 0, language: null })
+    driver.intent({ type: 'voice.finish', id: 'v' })
+    told(driver, 'ended', { voice: 'd1', why: 'too-long' })
+    driver.fail('_ai.localix/voice/finish', -32_600, 'it ended')
+    expect(said(driver)).toEqual([
+      { at: 'heard', settled: 'Hi', open: 'all', level: 0.5 },
+      { at: 'ended', why: 'too-long' },
+    ])
+  })
+
+  test('begun with no connection, it ends at once', () => {
+    const driver = new Driver()
+    driver.intent(START)
+    expect(said(driver)).toEqual([{ at: 'ended', why: 'offline' }])
+  })
+})

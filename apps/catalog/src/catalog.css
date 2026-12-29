@@ -369,3 +369,10 @@ body {
   height: 100dvh;
   overflow: auto;
 }
+
+/* A page of Settings' groups, as far apart as Settings has them. */
+.catalog-groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-8);
+}

@@ -8,6 +8,7 @@
  * (`terminal-frame.tsx`); `?page=<state>` a web page as a document (`page-frame.tsx`);
  * `?device=<state>` a device with a screen as one (`device-frame.tsx`);
  * `?spot=<state>` the window over other apps and its settings (`spot-frame.tsx`);
+ * `?voice=<state>` speaking a message (`voice-frame.tsx`);
  * `?editor=<state>` the code editor or a difference in one state (`editor-frame.tsx`);
  * `?window=<state>` the window itself, its first frame and with no project (`window-frame.tsx`); `?story=<name>&width=<px>&height=<px>` one story of
  * `@localix-code/fixtures` alone, as the layout tests open it (`frame.tsx`); without any, the
@@ -35,6 +36,7 @@ import { drawCatalogue } from './shell.tsx'
 import { drawPage } from './page-frame.tsx'
 import { drawServer } from './server-story.tsx'
 import { drawTerminal } from './terminal-frame.tsx'
+import { drawVoice } from './voice-frame.tsx'
 import { drawWindow } from './window-frame.tsx'
 
 const query = new URLSearchParams(location.search)
@@ -53,6 +55,7 @@ const FRAMES: readonly (readonly [string, (root: HTMLElement, name: string) => v
   ['spot', drawSpot],
   ['editor', drawEditor],
   ['window', (at, name) => drawWindow(at, name, query)],
+  ['voice', (at, name) => drawVoice(at, name, query)],
   ['story', (at, name) => drawStory(at, name, query)],
 ]
 

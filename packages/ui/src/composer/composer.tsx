@@ -27,6 +27,7 @@ import type { FieldRef } from './use-draft.ts'
 import { SuggestPopup } from './suggest-popup.tsx'
 import { Toolbar } from './toolbar.tsx'
 import { useComposer } from './use-composer.ts'
+import type { Dictate } from '../voice/use-dictation.ts'
 import { offerCaret } from '../lib/caret.ts'
 import { useCoarse } from '../lib/screen.ts'
 import { entersSend } from './composer-keys.ts'
@@ -172,15 +173,19 @@ function Instead(props: {
 
 /** The line under the field: the composer's tools, or what a small window over another app has to
  *  say there while nothing is written. */
-function Foot({ writes, ...tools }: ToolbarProps & { readonly writes: boolean }) {
+function Foot({
+  writes,
+  dictate,
+  ...tools
+}: Omit<ToolbarProps, 'voice'> & { readonly writes: boolean; readonly dictate: Dictate }) {
   const { small } = useSlots()
   const { modelOpen, setModelOpen, restore } = tools
-  const says = small !== undefined && !modelOpen && !writes
+  const says = small !== undefined && !modelOpen && !writes && dictate.phase === 'idle'
   // The picker opens over its chip, so the chip has to stand before it does, in the same frame.
   const [stood, setStood] = useState(!says)
   useLayoutEffect(() => setStood(!says), [says])
   if (says) return small.foot(() => setModelOpen(true), restore)
-  return <Toolbar {...tools} modelOpen={modelOpen && stood} />
+  return <Toolbar {...tools} voice={dictate} modelOpen={modelOpen && stood} />
 }
 
 export function Composer(props: ComposerProps) {
@@ -244,6 +249,7 @@ export function Composer(props: ComposerProps) {
         restore={restore}
         draft={draft}
         folder={folder}
+        dictate={c.voice}
         stop={c.stops}
         queues={c.busy && c.ready}
         ready={c.ready}

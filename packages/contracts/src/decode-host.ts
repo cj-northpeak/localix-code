@@ -35,6 +35,7 @@ import type { ViewOp } from './ops.ts'
 import { OP_NAMES } from './ops.ts'
 
 import { lines, part, ref, route } from './decode-bridge.ts'
+import { voiceSaid } from './decode-voice.ts'
 
 /** An op by its name; its payload is the host's own view model, drawn as it comes. */
 const op: Decoder<ViewOp> = (input) =>
@@ -136,6 +137,7 @@ export const decodeHostMessage: Decoder<HostMessage> = tagged<'type', HostMessag
   links: fields({ type: literal('links'), base: orNull(string), hits: array(hit) }),
   icons: fields({ type: literal('icons'), theme: orNull(iconTheme) }),
   attaching: fields({ type: literal('attaching'), files: array(attaching) }),
+  voice: fields({ type: literal('voice'), id: string, said: voiceSaid }),
   tips: fields({ type: literal('tips'), tips: array(hostTip) }),
   said: fields({ type: literal('said'), text: string }),
   launch: fields({

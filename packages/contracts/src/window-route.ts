@@ -23,6 +23,7 @@ export const SETTINGS_SECTIONS = [
   'usage',
   'general',
   'appearance',
+  'voice',
   'terminal',
   'keyboard',
   'wing',

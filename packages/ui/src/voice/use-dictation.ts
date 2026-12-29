@@ -1,0 +1,183 @@
+/**
+ * A composer's voice from the press of its microphone to its words in the message: the page or the
+ * computer records, what the computer hears is shown in the field as it comes, and the final words
+ * go in at the caret as one change, which one undo takes back. Nothing said is lost: a voice that
+ * ends by itself (the connection, the computer) leaves in the message what was heard until then.
+ */
+import type { VoiceEnd, VoiceSaid, VoiceSource } from '@localix-code/contracts'
+import type { RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+
+import { listenTo } from '../composer/signals.ts'
+import type { DraftState, FieldRef } from '../composer/use-draft.ts'
+import type { UiHost } from '../host.tsx'
+import { useHost } from '../host.tsx'
+import { offerCaret } from '../lib/caret.ts'
+import { feelTouch } from '../lib/feel.ts'
+import { newPromptKey } from '../lib/prompt-key.ts'
+import type { Dictation, VoicePhase } from './dictation.ts'
+import { createDictation } from './dictation.ts'
+import type { PageMicrophone } from './page-microphone.ts'
+import { openMicrophone, refusalOf } from './page-microphone.ts'
+import { useVoice } from './voice-context.tsx'
+import { sayEnd } from './voice-ends.ts'
+import { spaced, textOf } from './words.ts'
+
+export interface Dictate {
+  readonly dictation: Dictation
+  readonly phase: VoicePhase
+  readonly start: () => void
+  readonly finish: () => void
+  readonly cancel: () => void
+  /** A key while a voice is heard: Escape drops it, Enter ends it; true when it was taken. */
+  readonly key: (event: KeyboardEvent) => boolean
+}
+
+interface Run {
+  readonly id: string
+  microphone: PageMicrophone | null
+}
+
+/** What stands around one voice: where its words go, and how it comes to its end. */
+interface Around {
+  readonly host: UiHost
+  readonly source: VoiceSource | null
+  readonly dictation: Dictation
+  readonly run: RefObject<Run | null>
+  readonly field: FieldRef
+  /** The voice is over: its words, if any, become the message's in the same frame they leave. */
+  readonly settle: (text: string) => void
+  /** It ended by itself: what was heard stays, and the person is told why. */
+  readonly fall: (why: VoiceEnd) => void
+}
+
+function useAround(field: FieldRef, update: DraftState['update']): Around {
+  const host = useHost()
+  const source = useVoice()?.source ?? null
+  const [dictation] = useState(createDictation)
+  const run = useRef<Run | null>(null)
+  return useMemo(() => {
+    const settle = (text: string): void => {
+      run.current?.microphone?.close()
+      run.current = null
+      const at = field.current?.spokenAt() ?? null
+      field.current?.speak(false)
+      dictation.rest()
+      if (text !== '')
+        update((now) => {
+          const place = at ?? now.text.length
+          const [before, after] = [now.text.slice(0, place), now.text.slice(place)]
+          const said = spaced(text, before, after)
+          return { ...now, text: before + said + after, caret: before.length + said.length }
+        })
+      offerCaret(field.current?.node)
+    }
+    const fall = (why: VoiceEnd): void => {
+      settle(textOf(dictation.now().words))
+      sayEnd(why)
+    }
+    return { host, source, dictation, run, field, settle, fall }
+  }, [host, source, dictation, field, update])
+}
+
+/** Begins a voice: the page's microphone first, where the page records, and then the computer. */
+function begin(around: Around, source: VoiceSource, phrases: readonly string[]): void {
+  const { host, dictation, run, field, fall } = around
+  const mine: Run = { id: newPromptKey(), microphone: null }
+  run.current = mine
+  feelTouch('toggle')
+  field.current?.speak(true)
+  dictation.put({ phase: 'opening' })
+  const listen = (): void => {
+    host.post({ type: 'voice.start', id: mine.id, source, phrases })
+    dictation.put({ phase: 'listening', since: Date.now() })
+  }
+  if (source === 'machine') return listen()
+  openMicrophone((data, level) => {
+    if (run.current !== mine || dictation.now().phase !== 'listening') return
+    host.post({ type: 'voice.audio', id: mine.id, data })
+    dictation.loud(level)
+  }).then(
+    (microphone) => {
+      // Cancelled while the browser was asking.
+      if (run.current !== mine) return microphone.close()
+      mine.microphone = microphone
+      listen()
+    },
+    (error: unknown) => {
+      if (run.current === mine) fall(refusalOf(error))
+    },
+  )
+}
+
+function finishing({ host, dictation, run }: Around): void {
+  const mine = run.current
+  if (mine === null || dictation.now().phase !== 'listening') return
+  feelTouch('toggle')
+  mine.microphone?.close()
+  mine.microphone = null
+  host.post({ type: 'voice.finish', id: mine.id })
+  dictation.put({ phase: 'finishing' })
+}
+
+function cancelling({ host, run, settle }: Around): void {
+  if (run.current === null) return
+  host.post({ type: 'voice.cancel', id: run.current.id })
+  settle('')
+}
+
+/** What the computer says of this composer's voice, until the returned call. */
+function hearing({ host, source, dictation, run, settle, fall }: Around): () => void {
+  const hears: {
+    readonly [A in VoiceSaid['at']]: (said: Extract<VoiceSaid, { at: A }>) => void
+  } = {
+    heard: ({ settled, open, level }) => {
+      dictation.hear(settled, open)
+      if (source === 'machine') dictation.loud(level)
+    },
+    finished: ({ text }) => settle(text),
+    ended: ({ why }) => fall(why),
+  }
+  return listenTo(host, {
+    voice: ({ id, said }) => {
+      if (run.current?.id !== id) return
+      const hear = hears[said.at] as (said: VoiceSaid) => void
+      hear(said)
+    },
+  })
+}
+
+/** `phrases`: names likely to be said here, read as a voice begins. */
+export function useDictation(
+  field: FieldRef,
+  update: DraftState['update'],
+  phrases: () => readonly string[],
+): Dictate {
+  const around = useAround(field, update)
+  const { dictation, run, source } = around
+  const likely = useRef(phrases)
+  likely.current = phrases
+  const phase = useSyncExternalStore(dictation.subscribe, () => dictation.now().phase)
+  useEffect(() => hearing(around), [around])
+  // The composer goes (another chat, the window): its microphone goes with it.
+  useEffect(() => () => cancelling(around), [around])
+  return useMemo(() => {
+    const finish = (): void => finishing(around)
+    const cancel = (): void => cancelling(around)
+    return {
+      dictation,
+      phase,
+      start: () => {
+        if (run.current === null && source !== null) begin(around, source, likely.current())
+      },
+      finish,
+      cancel,
+      key: (event) => {
+        if (run.current === null) return false
+        const act = { Escape: cancel, Enter: finish }[event.key]
+        act?.()
+        return act !== undefined
+      },
+    }
+  }, [around, dictation, phase, run, source])
+}

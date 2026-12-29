@@ -49,6 +49,7 @@ import { log } from './tx.ts'
 import { onFavouriteIntent } from './favourites.ts'
 import { onForgetIntent, onPinIntent } from './projects.ts'
 import { onAccountIntent } from './localix-account.ts'
+import { onVoiceIntent } from './voice.ts'
 import { onTaskIntent } from './tasks/index.ts'
 import { onLogIntent, onRestartIntent } from './machine.ts'
 import { askDevices, onRevokeIntent, onRoleIntent, onShellIntent } from './devices.ts'
@@ -163,6 +164,13 @@ const INTENTS: Intents = {
   'device.remove': (tx, _view, intent) => onAccountIntent(tx, intent),
   'device.rename': (tx, _view, intent) => onAccountIntent(tx, intent),
   'remote.set': (tx, _view, intent) => onAccountIntent(tx, intent),
+  'voice.add': (tx, view, intent) => onVoiceIntent(tx, view, intent),
+  'voice.remove': (tx, view, intent) => onVoiceIntent(tx, view, intent),
+  'voice.languages': (tx, view, intent) => onVoiceIntent(tx, view, intent),
+  'voice.start': (tx, view, intent) => onVoiceIntent(tx, view, intent),
+  'voice.audio': (tx, view, intent) => onVoiceIntent(tx, view, intent),
+  'voice.finish': (tx, view, intent) => onVoiceIntent(tx, view, intent),
+  'voice.cancel': (tx, view, intent) => onVoiceIntent(tx, view, intent),
   'tasks.follow': (tx, _view, intent) => onTaskIntent(tx, intent),
   'tasks.unfollow': (tx, _view, intent) => onTaskIntent(tx, intent),
   'task.create': (tx, _view, intent) => onTaskIntent(tx, intent),

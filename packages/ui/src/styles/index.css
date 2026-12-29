@@ -44,6 +44,7 @@
 @import './dock.css';
 @import './composer.css';
 @import './composer-context.css';
+@import './voice.css';
 @import './suggest.css';
 @import './model-picker.css';
 @import './markdown.css';

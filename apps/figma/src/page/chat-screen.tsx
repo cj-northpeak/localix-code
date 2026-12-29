@@ -46,6 +46,7 @@ export function ChatScreen({ chat }: { readonly chat: Chat }) {
   const slots = {
     openProject: open,
     pickerOverComposer: true,
+    microphone: 'computer' as const,
     corner: (
       <>
         <IconButton

@@ -24,6 +24,7 @@ import type { MachinesSlot } from './machines/machine-list.ts'
 import { RemoteAccessProvider, remoteIn } from './machines/remote-access.tsx'
 import type { Slots } from './slots.tsx'
 import { SlotsProvider, useSlots } from './slots.tsx'
+import { VoiceProvider } from './voice/voice-context.tsx'
 import { Toasts } from './toast/toaster.tsx'
 import { shallowEqual } from './workspace/snapshot.ts'
 
@@ -55,7 +56,7 @@ function waitingIn(connection: ConnectionView, machines: MachinesSlot | undefine
 /** What a scope drawn inside another keeps of the scope around it when it names none of its
  *  own: the window's computers, the app's keeper of this one's engine (so a pane says why it does
  *  not run as the window does), and its stack of layers (a phone's Back). */
-const WINDOW_WIDE = ['machines', 'keeper', 'keepsThis', 'useLayer'] as const
+const WINDOW_WIDE = ['machines', 'keeper', 'keepsThis', 'useLayer', 'microphone'] as const
 
 /**
  * A scope's slots with the window's own: a scope drawn inside another (the chat's pane in the
@@ -101,16 +102,18 @@ export function UiScope({ state, host, place, slots: own = EMPTY_SLOTS, children
                 computer={state.system?.name ?? null}
                 denied={state.connection.denied}
               >
-                <FlagsProvider value={state.flags}>
-                  <MachineWaitProvider value={waiting}>
-                    <RemoteAccessProvider value={remote}>
-                      <IconThemeProvider>
-                        {children}
-                        <Toasts />
-                      </IconThemeProvider>
-                    </RemoteAccessProvider>
-                  </MachineWaitProvider>
-                </FlagsProvider>
+                <VoiceProvider view={state.voice}>
+                  <FlagsProvider value={state.flags}>
+                    <MachineWaitProvider value={waiting}>
+                      <RemoteAccessProvider value={remote}>
+                        <IconThemeProvider>
+                          {children}
+                          <Toasts />
+                        </IconThemeProvider>
+                      </RemoteAccessProvider>
+                    </MachineWaitProvider>
+                  </FlagsProvider>
+                </VoiceProvider>
               </AgentsProvider>
             </SlotsProvider>
           </PlaceProvider>

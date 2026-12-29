@@ -96,6 +96,8 @@ test('Send reaches a finger’s 44 round its circle', async ({ page }) => {
   await page.goto('/?window=chat&story=long&appearance=dark')
   await page.locator('html[data-pressed]').waitFor({ state: 'attached', timeout: 15_000 })
   await settled(page)
+  // Send is there once something is written.
+  await page.getByRole('textbox', { name: 'Message' }).fill('Go on')
   const missed = await page.locator('.lx-send').evaluate((send) => {
     const box = send.getBoundingClientRect()
     const [x, y] = [box.left + box.width / 2, box.top + box.height / 2]

@@ -1442,6 +1442,14 @@ wait.
 - **A dialog's mark draws once, as it arrives**: its ring closes, its badge lands, and for news
   the version rolls to the new one. It is the one ornament the window has; it never delays
   the buttons, and under Reduce Motion it stands drawn.
+- **A voice's words come as they are heard** (`voice/live-words.tsx`, `voice.css`): in the field at the caret, each new one
+  fades in, in the soft ink until it is sure, then the text's own. One the computer thinks better of is exchanged in place, so the
+  line never jumps, and as the voice ends the same words are the message's in the same frame. The words are what a person
+  watches: no wave runs and no clock counts (owner, 2026-12-28). The line under them
+  holds one button (`toolbar.tsx`, `RoundButton`): the microphone while nothing is written, Send once something is, a check
+  while a voice is heard, with a soft ring as wide as the voice is loud (`voice-done.tsx`) and the other tools out of sight.
+  "Listening…" breathes until the first word; in a full field the lines glide up and the first fades as it leaves.
+  Escape drops the voice. Only a running turn's Stop has the microphone beside it.
 - **Frequent things don't animate:**
   - typing into suggestions;
   - moving between buttons;

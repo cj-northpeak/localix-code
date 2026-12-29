@@ -24,6 +24,9 @@ import { ModelChip } from './model/model-chip.tsx'
 import { toolbarPlan } from './picker-face.ts'
 import { SendButton } from './send-button.tsx'
 import { UsageRing } from './usage-ring.tsx'
+import type { Dictate } from '../voice/use-dictation.ts'
+import { VoiceButton } from '../voice/voice-button.tsx'
+import { VoiceDone } from '../voice/voice-done.tsx'
 
 /** What the toolbar knows of a new chat beyond its options. */
 export interface DraftSlot {
@@ -34,6 +37,7 @@ export interface ToolbarProps {
   readonly session: SessionView
   readonly harnesses: readonly HarnessView[]
   readonly settings: SettingsView
+  readonly voice: Dictate
   readonly stop: boolean
   readonly ready: boolean
   /** A turn runs and there is text: the press queues it behind the turn. */
@@ -71,22 +75,27 @@ function useCompact(session: SessionView): (() => void) | null {
   }, [hasCompact, host, session.id])
 }
 
+/**
+ * The one button at the line's end, for what can be done now: the microphone while nothing is
+ * written, Send once something is, Done while a voice is heard. A running turn's Stop keeps the
+ * microphone beside it, so a message can still be spoken while the agent works.
+ */
+function RoundButton({ voice, stop, queues, ready, sent, press }: ToolbarProps) {
+  if (voice.phase !== 'idle') return <VoiceDone voice={voice} sent={sent} />
+  return (
+    <>
+      {ready ? null : <VoiceButton start={voice.start} finish={voice.finish} />}
+      {ready || stop ? (
+        <SendButton stop={stop} queues={queues} ready={ready} sent={sent} press={press} />
+      ) : null}
+    </>
+  )
+}
+
 export const Toolbar = memo(function Toolbar(props: ToolbarProps) {
-  const {
-    session,
-    harnesses,
-    settings,
-    stop,
-    queues,
-    ready,
-    sent,
-    press,
-    modelOpen,
-    setModelOpen,
-    restore,
-    draft,
-    folder,
-  } = props
+  const { session, harnesses, settings, modelOpen, setModelOpen, restore, draft, folder, voice } =
+    props
+  const speaks = voice.phase !== 'idle'
   const { favourites } = useAgents()
   const plan = useMemo(
     () => toolbarPlan(session.options, { harnesses, own: session.harness }),
@@ -100,41 +109,48 @@ export const Toolbar = memo(function Toolbar(props: ToolbarProps) {
   )
   return (
     <div className="lx-composer-foot">
-      <AddMenu mention={props.mention} command={props.command} />
-      {folder ? <FolderButton name={folder.name} choose={folder.choose} /> : null}
-      <div className="lx-pickers">
-        {loading ? (
-          // The pickers' place while the models are read: a chip's skeleton, named for
-          // assistive tools, so the chips take its place with nothing moving.
-          <span
-            className="lx-foot-chip lx-foot-placeholder"
-            role="status"
-            aria-label="Loading models"
-          >
-            <MachineWait say="nothing">
-              <SkeletonBar width="5.5rem" height={10} />
-            </MachineWait>
-          </span>
-        ) : null}
-        {plan.model ? (
-          <ModelChip
-            session={session.id}
-            face={plan.model}
-            mode={plan.mode}
-            options={options}
-            favourites={favourites}
-            recents={settings.recentModels}
-            open={modelOpen}
-            setOpen={setModelOpen}
-            restore={restore}
-          />
-        ) : null}
-        {!loading && plan.model === null ? (
-          <AgentOptions session={session.id} mode={plan.mode} options={options} restore={restore} />
-        ) : null}
+      <div className="lx-foot-tools" inert={speaks}>
+        <AddMenu mention={props.mention} command={props.command} />
+        {folder ? <FolderButton name={folder.name} choose={folder.choose} /> : null}
+        <div className="lx-pickers">
+          {loading ? (
+            // The pickers' place while the models are read: a chip's skeleton, named for
+            // assistive tools, so the chips take its place with nothing moving.
+            <span
+              className="lx-foot-chip lx-foot-placeholder"
+              role="status"
+              aria-label="Loading models"
+            >
+              <MachineWait say="nothing">
+                <SkeletonBar width="5.5rem" height={10} />
+              </MachineWait>
+            </span>
+          ) : null}
+          {plan.model ? (
+            <ModelChip
+              session={session.id}
+              face={plan.model}
+              mode={plan.mode}
+              options={options}
+              favourites={favourites}
+              recents={settings.recentModels}
+              open={modelOpen}
+              setOpen={setModelOpen}
+              restore={restore}
+            />
+          ) : null}
+          {!loading && plan.model === null ? (
+            <AgentOptions
+              session={session.id}
+              mode={plan.mode}
+              options={options}
+              restore={restore}
+            />
+          ) : null}
+        </div>
       </div>
-      <UsageRing usage={session.usage} compact={draft ? null : compact} />
-      <SendButton stop={stop} queues={queues} ready={ready} sent={sent} press={press} />
+      {speaks ? null : <UsageRing usage={session.usage} compact={draft ? null : compact} />}
+      <RoundButton {...props} />
     </div>
   )
 })

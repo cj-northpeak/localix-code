@@ -1,0 +1,31 @@
+/**
+ * Voice across the bridge, decoded at each edge: the page's acts, spread into the page's intent
+ * decoders, and what the host says of a voice.
+ */
+import type { Decoder } from './decode.ts'
+import { array, fields, literal, number, oneOf, string, tagged } from './decode.ts'
+import type { VoiceIntent, VoiceSaid } from './voice.ts'
+import { VOICE_ENDS, VOICE_SOURCES } from './voice.ts'
+
+export const VOICE_INTENTS: {
+  readonly [T in VoiceIntent['type']]: Decoder<Extract<VoiceIntent, { type: T }>>
+} = {
+  'voice.add': fields({ type: literal('voice.add'), pack: string, languages: array(string) }),
+  'voice.remove': fields({ type: literal('voice.remove'), pack: string }),
+  'voice.languages': fields({ type: literal('voice.languages'), languages: array(string) }),
+  'voice.start': fields({
+    type: literal('voice.start'),
+    id: string,
+    source: oneOf(VOICE_SOURCES),
+    phrases: array(string),
+  }),
+  'voice.audio': fields({ type: literal('voice.audio'), id: string, data: string }),
+  'voice.finish': fields({ type: literal('voice.finish'), id: string }),
+  'voice.cancel': fields({ type: literal('voice.cancel'), id: string }),
+}
+
+export const voiceSaid: Decoder<VoiceSaid> = tagged<'at', VoiceSaid>('at', {
+  heard: fields({ at: literal('heard'), settled: string, open: string, level: number }),
+  finished: fields({ at: literal('finished'), text: string }),
+  ended: fields({ at: literal('ended'), why: oneOf(VOICE_ENDS) }),
+})

@@ -111,6 +111,8 @@ export interface Slots {
   /** The page is in a browser's tab, whose own permission its alerts need: Settings asks for it.
    *  None in an app, whose notices are the system's, and in an editor's panel. */
   readonly browserAlerts?: true
+  /** The page is given no microphone (an editor's panel): the computer records in its place. */
+  readonly microphone?: 'computer'
   /** The machines the window can reach and what the host can do with them, for the machines
    *  screen; none where the host knows only the machine it is on. */
   readonly machines?: MachinesSlot

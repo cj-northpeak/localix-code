@@ -30,6 +30,7 @@
   },
   "bundle": {
     "macOS": {
+      "entitlements": "entitlements.plist",
       "files": {
         "Helpers/Localix Wing.app": "target/wing/Localix Wing.app"
       }

@@ -74,7 +74,11 @@ function chat(port: MessagePort, start: Start): void {
   })
   const root = document.getElementById('root')
   if (root !== null)
-    mount(root, store, { corner: <ChatCorner tell={store.receive} />, agentWindow: true })
+    mount(root, store, {
+      microphone: 'computer',
+      corner: <ChatCorner tell={store.receive} />,
+      agentWindow: true,
+    })
   tell({ type: 'intent', intent: { type: 'ready' } })
 }
 

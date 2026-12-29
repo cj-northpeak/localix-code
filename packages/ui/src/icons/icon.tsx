@@ -85,6 +85,7 @@ const CODICONS: { readonly [N in Exclude<IconName, keyof typeof DRAWN>]: string 
   merge: 'merge',
   branch: 'git-branch',
   pulse: 'pulse',
+  mic: 'mic',
   server: 'server',
   phone: 'device-mobile',
   computer: 'device-desktop',

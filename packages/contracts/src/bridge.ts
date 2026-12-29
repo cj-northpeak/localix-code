@@ -21,6 +21,7 @@ import type {
 } from './context.ts'
 import type { FieldValue } from './session.ts'
 import type { PromptPart } from './transcript.ts'
+import type { VoiceSaid } from './voice.ts'
 import type { WorkIntent } from './work-intents.ts'
 
 /**
@@ -111,6 +112,8 @@ export type HostMessage =
   /** The files on their way into a draft, the whole list each time one comes, moves or goes. */
   | { readonly type: 'attaching'; readonly files: readonly Attaching[] }
   | { readonly type: 'focus' }
+  /** What the computer hears of a voice the page began (`voice.ts`). */
+  | { readonly type: 'voice'; readonly id: string; readonly said: VoiceSaid }
   /** The focused text editor changed, or its selection did; null when none is focused. */
   | { readonly type: 'editor'; readonly editor: ActiveEditor | null }
   /**

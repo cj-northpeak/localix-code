@@ -24,6 +24,7 @@ import type { ShownTerminal, TerminalEntry } from './terminals.ts'
 import type { Item } from './transcript.ts'
 import type { DevicesView, LogView, MachineView, SystemView } from './machine.ts'
 import type { LocalixAccountView } from './localix-account.ts'
+import type { VoiceView } from './voice.ts'
 import type { TaskView, TasksStatus, TasksView } from './tasks.ts'
 
 /** Every op by its name: the compiler holds it to the `ViewOp` union, so a new op is named here
@@ -53,6 +54,7 @@ const OP_KNOWN: { readonly [Name in ViewOp['op']]: true } = {
   system: true,
   devices: true,
   account: true,
+  voice: true,
   tasks: true,
   task: true,
   'task.remove': true,
@@ -118,6 +120,7 @@ export type ViewOp =
   | { readonly op: 'devices'; readonly devices: DevicesView }
   /** The Localix Account and its devices, as localixd holds them. */
   | { readonly op: 'account'; readonly account: LocalixAccountView }
+  | { readonly op: 'voice'; readonly voice: VoiceView | null }
   /** The tasks whole: after a reset, or when a project stops being followed (`tasks.ts`). */
   | { readonly op: 'tasks'; readonly tasks: TasksView }
   | { readonly op: 'task'; readonly task: TaskView }

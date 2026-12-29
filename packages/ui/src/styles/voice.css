@@ -1,0 +1,177 @@
+/* Speaking a message: the words as they are heard, the voice under the field, the languages. */
+
+/* The words stand in the line as typed ones do, and break over lines as they do: the node they are
+   drawn in is a chip's, which holds together. */
+.lx-in-text:has(> .lx-voice-words) {
+  display: inline;
+}
+
+/* A space a line breaks at is not drawn at the next one's start. */
+.lx-voice-words {
+  white-space: normal;
+}
+
+/* Where the words end, as high as their line: what the field scrolls to. */
+.lx-voice-end {
+  display: inline-block;
+  height: 1lh;
+  vertical-align: top;
+}
+
+/* While a voice is heard its lines glide up as a new one begins, and the first fades as it leaves. */
+.lx-composer-editor .cm-scroller:has(.lx-voice-words) {
+  scroll-behavior: smooth;
+}
+
+.lx-composer-editor .cm-scroller[data-voice-over] {
+  mask-image: linear-gradient(to bottom, transparent, black 1lh);
+}
+
+/* "Listening…" breathes until the first word is there. */
+.lx-composer:has(.lx-voice-done) .lx-composer-editor [data-asks]::before {
+  animation: lx-breathe var(--lx-loop-breathe) var(--lx-ease-standard) infinite alternate;
+}
+
+/* A word comes out of a short blur, in the soft ink until it is sure. */
+.lx-voice-word {
+  display: inline-block;
+  color: var(--lx-fg-soft);
+  transition: color var(--lx-duration-section) var(--lx-ease-soft);
+  animation: lx-voice-word var(--lx-duration-section) var(--lx-ease-soft) backwards;
+}
+
+.lx-voice-word[data-settled] {
+  color: inherit;
+}
+
+/* One that takes another's place only fades: the line does not jump under the eye. */
+.lx-voice-word[data-instead] {
+  animation: lx-voice-instead var(--lx-duration-micro) var(--lx-ease-soft) backwards;
+}
+
+@keyframes lx-voice-word {
+  from {
+    opacity: 0;
+    filter: blur(2px);
+  }
+}
+
+@keyframes lx-voice-instead {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-voice-word {
+    animation-name: lx-voice-instead;
+  }
+
+  .lx-composer-editor .cm-scroller:has(.lx-voice-words) {
+    scroll-behavior: auto;
+  }
+
+  .lx-composer:has(.lx-voice-done) .lx-composer-editor [data-asks]::before {
+    animation: none;
+  }
+}
+
+/* The composer's tools keep their place and are not seen while a voice is heard. */
+.lx-foot-tools {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: var(--lx-space-1);
+  min-width: 0;
+  transition: opacity var(--lx-duration-item) var(--lx-ease-soft);
+}
+
+.lx-foot-tools[inert] {
+  opacity: 0;
+}
+
+/* The one button while a voice is heard: the ring behind it is as wide as the voice is loud. */
+.lx-voice-done {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+}
+
+.lx-voice-done::before {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--lx-send-radius, 50%);
+  background: var(--lx-fg);
+  opacity: 0.16;
+  transform: scale(calc(1 + 0.32 * var(--loud, 0)));
+  transition: transform var(--lx-duration-item) var(--lx-ease-soft);
+  content: '';
+}
+
+.lx-voice-done:not([data-phase='listening'])::before {
+  transform: none;
+}
+
+/* The microphone turns into the check in one place. */
+.lx-voice-done .lx-icon {
+  animation: lx-voice-turn var(--lx-duration-item) var(--lx-ease-soft) backwards;
+}
+
+@keyframes lx-voice-turn {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-voice-done::before {
+    transform: none;
+    transition: none;
+  }
+
+  .lx-voice-done .lx-icon {
+    animation-name: lx-voice-instead;
+  }
+}
+
+.lx-voice-choice {
+  display: flex;
+  flex-direction: column;
+}
+
+.lx-voice-choice > .lx-setting {
+  padding-inline: 0;
+}
+
+.lx-voice-others {
+  align-self: flex-start;
+}
+
+.lx-voice-coming {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-2);
+  padding: var(--lx-space-3) 0;
+}
+
+.lx-voice-coming-words {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--lx-space-4);
+}
+
+.lx-voice-bytes {
+  flex: none;
+  color: var(--lx-fg-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The welcome's step: the choice in a column of its own under the centred sentence. */
+.lx-voice-welcome {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-4);
+  width: min(100%, 22rem);
+  text-align: start;
+}

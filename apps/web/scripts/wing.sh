@@ -26,8 +26,8 @@ plutil -insert CFBundleShortVersionString -string "$version" "$app/Contents/Info
 plutil -insert CFBundleVersion -string "$version" "$app/Contents/Info.plist"
 
 if [ -n "${APPLE_SIGNING_IDENTITY:-}" ]; then
-  codesign --force --options runtime --timestamp --sign "$APPLE_SIGNING_IDENTITY" "$app"
+  codesign --force --options runtime --timestamp --entitlements entitlements.plist --sign "$APPLE_SIGNING_IDENTITY" "$app"
 else
-  codesign --force --sign - "$app"
+  codesign --force --entitlements entitlements.plist --sign - "$app"
 fi
 codesign --verify --strict "$app"

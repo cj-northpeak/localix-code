@@ -85,6 +85,7 @@ export const ICON_NAMES = [
   'recents',
   'keyboard',
   'stop-round',
+  'mic',
   'play',
   'wing',
 ] as const

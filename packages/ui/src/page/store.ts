@@ -79,6 +79,7 @@ function makeReceivers(at: {
     sight: signal,
     tips: signal,
     attaching: signal,
+    voice: signal,
     said: signal,
     icons: signal,
     launch: signal,

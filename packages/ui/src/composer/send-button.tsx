@@ -24,6 +24,19 @@ export interface SendButtonProps {
   readonly says?: string
   /** What the square stops, where it is not the chat's turn. */
   readonly stops?: string
+  /** What the round button wears: the arrow, or a check where it ends something. */
+  readonly face?: 'arrow-up' | 'check'
+}
+
+/** The button's name: what a press does now. */
+function labelOf(at: {
+  readonly stop: boolean
+  readonly queues: boolean
+  readonly stops: string
+  readonly says: string
+}): string {
+  if (at.stop) return at.stops
+  return at.queues ? 'Queue: sends when the turn ends' : at.says
 }
 
 export const SendButton = memo(function SendButton({
@@ -34,10 +47,11 @@ export const SendButton = memo(function SendButton({
   press,
   says = 'Send',
   stops = 'Stop (Escape)',
+  face = 'arrow-up',
 }: SendButtonProps) {
   const still = useReducedMotion() ?? false
   const live = stop || ready
-  const label = stop ? stops : queues ? 'Queue: sends when the turn ends' : says
+  const label = labelOf({ stop, queues, stops, says })
   return (
     <motion.button
       type="button"
@@ -64,7 +78,7 @@ export const SendButton = memo(function SendButton({
             </motion.span>
           ) : (
             <motion.span
-              key={`arrow-${sent}`}
+              key={`${face}-${sent}`}
               className="lx-send-arrow"
               initial={still ? { opacity: 0 } : { y: 12, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
@@ -75,7 +89,7 @@ export const SendButton = memo(function SendButton({
               }
               transition={MOTION.pop}
             >
-              <Icon name="arrow-up" size={15} />
+              <Icon name={face} size={15} />
             </motion.span>
           )}
         </AnimatePresence>

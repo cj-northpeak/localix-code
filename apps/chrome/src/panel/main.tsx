@@ -80,6 +80,10 @@ function freshRoot(): HTMLElement {
   return root
 }
 
+/** What the panel is to the ui. It cannot show the browser's question about the microphone, so the
+ *  computer records. */
+const PANEL = { here: 'chrome', microphone: 'computer' } as const
+
 /** The chat, once localixd said hello: its first connection is the one that did. */
 async function chat(first: Opened): Promise<void> {
   const tab = await panelTab(location.search)
@@ -159,7 +163,7 @@ async function chat(first: Opened): Promise<void> {
         },
       }),
     )
-  mount(freshRoot(), store, { here: 'chrome', corner: <ChatCorner tell={post} /> })
+  mount(freshRoot(), store, { ...PANEL, corner: <ChatCorner tell={post} /> })
   client.act({ type: 'ready' })
   // A right-click's question about the page's selection, put into the draft.
   if (tab !== null) takeAsks(tab, (parts) => post({ type: 'insert', parts }))

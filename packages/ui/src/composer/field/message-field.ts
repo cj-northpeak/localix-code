@@ -18,6 +18,7 @@ import { MARK } from '../draft-text.ts'
 import { usableDrag } from '../drop-data.ts'
 import { chipsAtFirst, chipsIn, chipsOf, hostOf, messageOf, placing } from './chips.ts'
 import { copiedAs, COPYING, keptIn } from './clip.ts'
+import { SPEAKING, spokenIn, voiceOf } from './spoken.ts'
 import { awaitedIn, awaiting, came, WAY } from './way.ts'
 
 /** What the field tells, read as it happens: the handlers of the last drawing. */
@@ -53,6 +54,10 @@ export interface MessageField {
   /** Where the file `id` is awaited; null when it is not. */
   readonly awaitedAt: (id: string) => number | null
   readonly expect: (ids: readonly string[]) => void
+  /** A voice is heard at the caret, or no more. */
+  readonly speak: (on: boolean) => void
+  /** Where its words stand; null while none is heard. */
+  readonly spokenAt: () => number | null
   readonly present: (face: FieldFace) => void
   readonly close: () => void
 }
@@ -107,6 +112,7 @@ const standsOther = (update: ViewUpdate): boolean => {
   const [was, is] = [chipsOf(update.startState), chipsOf(update.state)]
   const [went, goes] = [awaitedIn(update.startState), awaitedIn(update.state)]
   return (
+    spokenIn(update.startState)?.key !== spokenIn(update.state)?.key ||
     was.length !== is.length ||
     went.length !== goes.length ||
     is.some((chip, at) => chip !== was[at]) ||
@@ -191,6 +197,7 @@ export function openField(args: {
       extensions: [
         chipsAtFirst(message.text, message.parts),
         WAY,
+        SPEAKING,
         PAINTED,
         COPYING,
         history(),
@@ -225,6 +232,7 @@ export function openField(args: {
       if (now.length === ids.length && now.every((file) => ids.includes(file.id))) return
       view.dispatch({ effects: awaiting.of(ids) })
     },
+    ...voiceOf(view),
     present: (next) => {
       worn = next
       view.dispatch({ effects: face.reconfigure(faceOf(next)) })

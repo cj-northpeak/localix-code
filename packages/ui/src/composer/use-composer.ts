@@ -27,6 +27,7 @@ import { newPromptKey } from '../lib/prompt-key.ts'
 import { offerCaret } from '../lib/caret.ts'
 import type { Sent } from '../lib/message-ways.ts'
 import { useMessageWays } from '../lib/message-ways.ts'
+import { useDictation } from '../voice/use-dictation.ts'
 
 export interface ComposerOptions {
   readonly enterSends: boolean
@@ -98,6 +99,10 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
   const suggest = useSuggest(session.commands)
   const implicit = useImplicit(options.implicitContext)
 
+  const voice = useDictation(field, update, () =>
+    session.commands.slice(0, 64).map(({ name }) => name),
+  )
+
   const busy = BUSY[session.turn.state]
   const parts = draftParts(draft, implicit.included ? implicit.ref : null)
   const way = useAttaching(session.id, () => send())
@@ -122,7 +127,7 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
   const lit = useReached(session.id, field, send)
   const stop = () => host.post({ type: 'cancel', session: session.id })
   const { pick, toLevel } = useRowPicks(suggest, draft, edit)
-  const onKeyDown = keyHandler({
+  const typing = keyHandler({
     suggest,
     pick,
     open: (index) => pick(index, 'open'),
@@ -133,6 +138,7 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
     stops,
     stop,
   })
+  const onKeyDown = (event: KeyboardEvent): boolean => voice.key(event) || typing(event)
   /** Puts a prompt's parts back, words and all, and the caret after them. */
   const restore = (more: readonly DraftPart[]) => {
     update((now) => insertParts(now, more))
@@ -150,6 +156,7 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
     busy,
     ready,
     way,
+    voice,
     stops,
     sent,
     lit,

@@ -36,6 +36,7 @@ export const EMPTY_STATE: ViewState = {
   devices: NO_DEVICES,
   log: NO_LOG,
   account: NO_ACCOUNT,
+  voice: null,
   tasks: EMPTY_TASKS,
   terminals: NO_TERMINALS,
   agents: {

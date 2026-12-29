@@ -19,6 +19,7 @@ import { SERVER_STATES } from './server-story.tsx'
 import type { Shown } from './shown-entries.ts'
 import { SHOWN } from './shown-entries.ts'
 import { SPOT_FRAMES } from './spot-states.ts'
+import { VOICE_FIT, VOICE_FRAMES } from './voice-frame.tsx'
 import { WINDOWS } from './window-entries.ts'
 
 /** How a frame is laid out: specimens down a page, one window, or a screen at several widths. */
@@ -227,6 +228,13 @@ export const ENTRIES: readonly Entry[] = [
     group: 'Over other apps',
     src: `?spot=${state}`,
     fit: 'page' as const,
+  })),
+  ...Object.entries(VOICE_FRAMES).map(([state, { label, draws }]) => ({
+    id: `voice:${state}`,
+    label,
+    group: 'Voice',
+    src: `?voice=${state}`,
+    fit: VOICE_FIT[draws],
   })),
   ...WINDOWS.map(([state, press, label]) => ({
     id: `window:${label}`,

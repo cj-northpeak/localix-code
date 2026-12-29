@@ -4,19 +4,30 @@
  * where the chat is, and what it tells assistive tools of the open list. What the person does in
  * it goes to the composer's behaviour (`use-composer.ts`).
  */
+import type { EditorState } from '@codemirror/state'
 import type { CommandView } from '@localix-code/contracts'
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 
 import { useHost } from '../host.tsx'
 import { useSlots } from '../slots.tsx'
 import { offerCaret } from '../lib/caret.ts'
 import { usePhoneWindow } from '../lib/screen.ts'
 import { useNarrower } from '../lib/use-narrower.ts'
+import type { Dictation } from '../voice/dictation.ts'
 import type { Chip } from './field/chips.ts'
 import { chipsOf, placeOf } from './field/chips.ts'
+import type { SpokenWords } from './field/field-chips.tsx'
 import { FieldChips, NOTHING } from './field/field-chips.tsx'
 import type { FieldEars, FieldFace } from './field/message-field.ts'
 import { openField } from './field/message-field.ts'
+import { spokenIn } from './field/spoken.ts'
 import { awaitedIn } from './field/way.ts'
 import { imageParts } from './read-input.ts'
 import type { useComposer } from './use-composer.ts'
@@ -48,6 +59,13 @@ const hasImage = (data: DataTransfer): boolean =>
 /** The field's width in root ems the whole invitation needs. */
 const WHOLE_REM = 20
 
+/** A voice's place in the field, and whether its words need a space before them. */
+function spokenWords(state: EditorState): SpokenWords | null {
+  const spoken = spokenIn(state)
+  if (spoken === null) return null
+  return { key: spoken.key, after: /\S$/.test(state.sliceDoc(0, spoken.at)) }
+}
+
 export interface ComposerFieldProps {
   readonly c: ReturnType<typeof useComposer>
   readonly commands: readonly CommandView[]
@@ -56,15 +74,25 @@ export interface ComposerFieldProps {
   readonly underWay: boolean
 }
 
+/** What an empty field says while a voice is heard: that it listens, until the first word. */
+function useVoiceAsks(dictation: Dictation): string | undefined {
+  return useSyncExternalStore(dictation.subscribe, () => {
+    const { phase, words } = dictation.now()
+    if (phase === 'idle') return undefined
+    return words.words.length > 0 || phase === 'finishing' ? '' : 'Listening…'
+  })
+}
+
 /** How the field shows itself now; the same object while nothing of it changed. */
 function useFace(props: ComposerFieldProps, short: boolean, phone: boolean): FieldFace {
   const { c, commands, activeId, underWay } = props
   const asks = useSlots().small?.asks
   const listed = c.suggest.open !== null
   const { busy } = c
+  const asking = useVoiceAsks(c.voice.dictation)
   return useMemo(
     () => ({
-      placeholder: asks ?? placeholderOf({ busy, underWay, short }),
+      placeholder: asking ?? asks ?? placeholderOf({ busy, underWay, short }),
       commands,
       attributes: {
         class: 'lx-composer-input',
@@ -79,7 +107,7 @@ function useFace(props: ComposerFieldProps, short: boolean, phone: boolean): Fie
         ...(activeId === undefined ? {} : { 'aria-activedescendant': activeId }),
       },
     }),
-    [busy, underWay, asks, short, phone, commands, listed, activeId],
+    [asking, busy, underWay, asks, short, phone, commands, listed, activeId],
   )
 }
 
@@ -115,7 +143,12 @@ export function ComposerField(props: ComposerFieldProps) {
   const face = useFace(props, useNarrower(place, WHOLE_REM) || phone, phone)
   const read = useCallback(() => {
     const state = field.current?.view.state
-    if (state) setStanding({ chips: chipsOf(state), awaited: awaitedIn(state) })
+    if (state)
+      setStanding({
+        chips: chipsOf(state),
+        awaited: awaitedIn(state),
+        spoken: spokenWords(state),
+      })
   }, [field])
   const ears = useEars(c, read)
   const first = useRef({ message: c.draft, face })
@@ -152,7 +185,14 @@ export function ComposerField(props: ComposerFieldProps) {
   return (
     <div className="lx-composer-field">
       <div ref={place} className="lx-composer-editor" />
-      <FieldChips standing={standing} way={way} lit={c.lit} remove={remove} post={post} />
+      <FieldChips
+        standing={standing}
+        way={way}
+        dictation={c.voice.dictation}
+        lit={c.lit}
+        remove={remove}
+        post={post}
+      />
     </div>
   )
 }

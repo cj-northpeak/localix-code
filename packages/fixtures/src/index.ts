@@ -6,6 +6,8 @@
  * the editor's dev page and the tests take it; no product code does (the layer map and the import
  * check refuse it).
  */
+export { VOICE_HEARD, VOICE_HEARD_END } from './voice-heard.ts'
+export { VOICES } from './voice-story.ts'
 export { FAKE_ICONS } from './fake-icons.ts'
 export { planLimits } from './fake-usage.ts'
 export { mentionsFor } from './fake-mentions.ts'

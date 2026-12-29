@@ -17,6 +17,7 @@ import type {
 } from '@localix-code/contracts'
 import {
   ACCOUNT_INTENT_NAMES,
+  VOICE_INTENT_NAMES,
   ACTIONS,
   HOST_SHOWN_INTENTS,
   OPTIONAL_HOST_INTENTS,
@@ -157,6 +158,7 @@ export function intentHandlers(
     'devices.shell': toCore,
     'devices.answer': toCore,
     ...allToCore(ACCOUNT_INTENT_NAMES, toCore),
+    ...allToCore(VOICE_INTENT_NAMES, toCore),
     ...allToCore(TASK_INTENT_NAMES, toCore),
     'agents.catalog': toCore,
     'agent.signin.keys': toCore,

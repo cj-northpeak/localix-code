@@ -4,6 +4,8 @@
      program, which knows itself by this id. -->
 <plist version="1.0">
 <dict>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>To turn what you say into the message you send. The sound goes to your own computer and nowhere else.</string>
   <key>CFBundleDevelopmentRegion</key>
   <string>en</string>
   <key>CFBundleDisplayName</key>

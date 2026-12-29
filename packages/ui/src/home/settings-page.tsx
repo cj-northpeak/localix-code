@@ -47,6 +47,8 @@ import { useReached } from './use-reached.ts'
 import { ChosenMark } from '../motion/chosen-mark.tsx'
 import { SearchField } from '../controls/fields.tsx'
 import { useWing } from '../wing/wing-on.ts'
+import { VoiceSection } from '../voice/settings-voice.tsx'
+import { useVoice } from '../voice/voice-context.tsx'
 import { WingSection } from './settings-wing.tsx'
 
 /** The Localix Account: the window's own where the host signs in itself, else localixd's. */
@@ -78,6 +80,7 @@ const BODIES: {
   usage: ({ state }) => <Usage state={state} />,
   general: ({ state }) => <GeneralSection state={state} />,
   appearance: () => <AppearanceSection />,
+  voice: () => <VoiceSection />,
   terminal: () => <TerminalSection />,
   keyboard: () => <KeysSection />,
   wing: () => <WingSection />,
@@ -90,10 +93,12 @@ function usePlaces(): readonly SettingsPlace[] {
   const touch = useCoarse()
   const { app } = useSlots()
   const wing = useWing()
+  const voice = useVoice()
   return SETTINGS_PLACES.filter(
     (place) =>
       !(place === 'keyboard' && touch) &&
       !(place === 'wing' && wing === null) &&
+      !(place === 'voice' && voice === null) &&
       !(place === 'about' && app === undefined),
   )
 }

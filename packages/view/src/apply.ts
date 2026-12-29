@@ -184,6 +184,7 @@ const HANDLERS: Handlers = {
   devices: (state, op) => ({ ...state, devices: op.devices }),
   log: (state, op) => ({ ...state, log: op.log }),
   account: (state, op) => ({ ...state, account: op.account }),
+  voice: (state, op) => ({ ...state, voice: op.voice }),
   tasks: (state, op) => ({ ...state, tasks: op.tasks }),
   task: (state, op) => ({
     ...state,

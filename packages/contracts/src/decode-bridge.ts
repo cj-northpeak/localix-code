@@ -25,6 +25,7 @@ import {
   tagged,
 } from './decode.ts'
 import { ACCOUNT_INTENTS } from './decode-account.ts'
+import { VOICE_INTENTS } from './decode-voice.ts'
 import { evidence, pageSeen, within } from './decode-page.ts'
 import { TASK_INTENTS } from './decode-tasks.ts'
 import { cells, TERMINAL_INTENTS, terminalKey } from './decode-terminal.ts'
@@ -258,6 +259,7 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
     answer: oneOf(ACCESS_ANSWERS),
   }),
   ...ACCOUNT_INTENTS,
+  ...VOICE_INTENTS,
   ...TASK_INTENTS,
   'draft.option': fields({
     type: literal('draft.option'),

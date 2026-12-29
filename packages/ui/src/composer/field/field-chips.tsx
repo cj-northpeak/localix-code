@@ -12,6 +12,8 @@ import { commentNumber, isComment } from '../draft-parts.ts'
 import { pictureNames } from '../part-name.ts'
 import { RefChip } from '../ref-chip.tsx'
 import type { OnTheirWay } from '../use-attaching.ts'
+import type { Dictation } from '../../voice/dictation.ts'
+import { LiveWords } from '../../voice/live-words.tsx'
 import type { Chip } from './chips.ts'
 import { hostOf } from './chips.ts'
 import type { Awaited } from './way.ts'
@@ -20,9 +22,16 @@ import type { Awaited } from './way.ts'
 export interface Standing {
   readonly chips: readonly Chip[]
   readonly awaited: readonly Awaited[]
+  readonly spoken: SpokenWords | null
 }
 
-export const NOTHING: Standing = { chips: [], awaited: [] }
+/** A voice's words: the node they are drawn into, and whether a word stands right before them. */
+export interface SpokenWords {
+  readonly key: object
+  readonly after: boolean
+}
+
+export const NOTHING: Standing = { chips: [], awaited: [], spoken: null }
 
 /** A key of its own for each chip, the same one while it stands: an undo brings the same back. */
 const keys = new WeakMap<object, string>()
@@ -39,16 +48,25 @@ function keyOf(chip: object): string {
 export const FieldChips = memo(function FieldChips(props: {
   readonly standing: Standing
   readonly way: OnTheirWay
+  readonly dictation: Dictation
   /** The comments are lit as this grows, and each as it comes. */
   readonly lit: number
   readonly remove: (chip: Chip) => void
   readonly post: (intent: Intent) => void
 }) {
-  const { standing, way, lit, remove, post } = props
+  const { standing, way, dictation, lit, remove, post } = props
+  const { spoken } = standing
   const parts: readonly DraftPart[] = standing.chips.map((chip) => chip.part)
   const names = pictureNames(parts)
   return (
     <>
+      {spoken === null
+        ? null
+        : createPortal(
+            <LiveWords dictation={dictation} after={spoken.after} />,
+            hostOf(spoken.key),
+            keyOf(spoken.key),
+          )}
       {standing.chips.map((chip, index) =>
         createPortal(
           <RefChip

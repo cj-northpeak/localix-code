@@ -8,8 +8,24 @@
 import type { ViewState } from '@localix-code/contracts'
 
 import { RemoteStep } from '../first-run/remote-step.tsx'
+import { usePageFlag } from '../flags.tsx'
+import { REMOTE_FLAGS, useRemoteAccess } from '../machines/remote-access.tsx'
+import { VoiceStep } from '../voice/voice-step.tsx'
 import { AccessAsks } from '../home/access-ask.tsx'
 import { ShellOffFor } from './shell-off.tsx'
+
+/** The first run's steps over the window, one after the other. */
+function FirstSteps() {
+  const remote = usePageFlag(REMOTE_FLAGS.step)
+  const access = useRemoteAccess()
+  const asked = remote.on || access === null || access.on
+  return (
+    <>
+      <RemoteStep />
+      {remote.known && asked ? <VoiceStep /> : null}
+    </>
+  )
+}
 
 export function WindowAsks(props: {
   readonly view: {
@@ -27,7 +43,7 @@ export function WindowAsks(props: {
     <>
       <ShellOffFor close={props.shellOff} view={view} />
       <AccessAsks devices={view.devices} machine={view.system?.name ?? 'this computer'} />
-      {view.settled ? <RemoteStep /> : null}
+      {view.settled ? <FirstSteps /> : null}
     </>
   )
 }

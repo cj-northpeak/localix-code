@@ -21,6 +21,7 @@ import { askAccount } from './localix-account.ts'
 import { askMachine } from './machine.ts'
 import { askSystem } from './devices.ts'
 import { askPrefs } from './prefs.ts'
+import { askVoices, voicesLost } from './voice.ts'
 import { askProjects, holdFolders } from './projects.ts'
 import { tasksConnected, tasksLost } from './tasks/index.ts'
 import { terminalsConnected } from './person-terminals.ts'
@@ -77,6 +78,7 @@ export function onSpawned(tx: Tx): void {
   dropLaunches(tx, STOPPED)
   dropHandovers(tx)
   forgetCalls(tx)
+  voicesLost(tx)
   tasksLost(tx)
   setConn(tx, {
     greeted: false,
@@ -192,6 +194,7 @@ export function onConnected(tx: Tx, event: Extract<HostEvent, { kind: 'connected
   fetchDraft(tx)
   askFavourites(tx)
   askPrefs(tx)
+  askVoices(tx)
   askMachine(tx)
   askSystem(tx)
   askAccount(tx)

@@ -17,6 +17,7 @@ import { FRESH_MS, release } from './presence.ts'
 import type { Ended, Plan } from './recovery.ts'
 import { BREAKS_LATELY, drawn, LOCAL_BACKOFF, REMOTE, remotePlan } from './recovery.ts'
 import type { Tx } from './tx.ts'
+import { voicesLost } from './voice.ts'
 import { effect, forgetCalls, log, setConn } from './tx.ts'
 import { tasksLost } from './tasks/index.ts'
 
@@ -153,6 +154,7 @@ export function onExited(tx: Tx, event: Exited): void {
   dropLaunches(tx, STOPPED)
   dropHandovers(tx)
   forgetCalls(tx)
+  voicesLost(tx)
   tasksLost(tx)
   detachAll(tx, tx.state.conn.far)
   setConnection(tx, { recovering: false })

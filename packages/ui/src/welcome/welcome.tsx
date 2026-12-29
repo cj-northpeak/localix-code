@@ -1,6 +1,7 @@
 /**
  * The welcome: the same steps in every product that shows it, once after it first reached
- * localixd: what this place does (its picture, a title, one sentence), then the four places
+ * localixd: what this place does (its picture, a title, one sentence), then speaking a message,
+ * where one can be spoken, then the four places
  * Localix Code is in, this one marked and the others a link, for information only.
  * Skip at the top, the steps' marks and Back and Next at the foot, which stays at the thumb on a
  * phone; Escape skips and the arrow keys step. One column on a narrow panel, more room and the
@@ -12,11 +13,13 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '../controls/button.tsx'
 import { Everywhere } from './everywhere.tsx'
 import { ProductPicture } from './pictures.tsx'
+import { useVoice } from '../voice/voice-context.tsx'
+import { VoiceWelcome } from '../voice/voice-step.tsx'
 import type { Welcomed } from './products.ts'
 import { hereStep } from './products.ts'
 
 /** Every step, in order. */
-const STEPS = ['here', 'everywhere'] as const
+const STEPS = ['here', 'voice', 'everywhere'] as const
 type Step = (typeof STEPS)[number]
 
 /** Which way the last move went, for the step's slide. */
@@ -38,6 +41,7 @@ function Here({ here }: { readonly here: Welcomed }) {
 /** Each step's view, a registry over them (S5). */
 const VIEWS: { readonly [S in Step]: FC<{ readonly here: Welcomed }> } = {
   here: Here,
+  voice: VoiceWelcome,
   everywhere: Everywhere,
 }
 
@@ -62,12 +66,16 @@ function Marks({ steps, at }: { readonly steps: readonly Step[]; readonly at: nu
 export function Welcome({ here, done }: { readonly here: Welcomed; readonly done: () => void }) {
   const [at, setAt] = useState<{ index: number; way: Way }>({ index: 0, way: 'on' })
   const root = useRef<HTMLElement>(null)
-  const step: Step = STEPS[at.index] ?? 'here'
+  // Speaking is a step only where a message can be spoken; asked once as the welcome opens, so a
+  // language that comes meanwhile does not take the step from under the person.
+  const voice = useVoice() !== null
+  const [steps] = useState(() => STEPS.filter((each) => each !== 'voice' || voice))
+  const step: Step = steps[at.index] ?? 'here'
   const View = VIEWS[step]
-  const last = at.index === STEPS.length - 1
+  const last = at.index === steps.length - 1
   const go = (index: number): void =>
     setAt({
-      index: Math.max(0, Math.min(STEPS.length - 1, index)),
+      index: Math.max(0, Math.min(steps.length - 1, index)),
       way: index > at.index ? 'on' : 'back',
     })
   // The welcome takes the keys from the first frame, so Escape and the arrows work at once.
@@ -96,7 +104,7 @@ export function Welcome({ here, done }: { readonly here: Welcomed; readonly done
         <View here={here} />
       </div>
       <footer className="lx-welcome-foot">
-        <Marks steps={STEPS} at={at.index} />
+        <Marks steps={steps} at={at.index} />
         <div className="lx-welcome-moves">
           {at.index > 0 ? (
             <Button look="quiet" onClick={() => go(at.index - 1)}>
