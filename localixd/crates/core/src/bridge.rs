@@ -27,7 +27,9 @@
 //!
 //! A server the desktop (the device `local`) declares as every chat's (`ai.localix/everyChat`)
 //! also serves the chats no client on this machine holds one of its name for; one any other device
-//! declares, the browser's on this machine too, serves the chats it was declared in alone (S1).
+//! declares, the browser's on this machine too, serves the chats it was declared in alone (S1). A
+//! client that names a server and says `false` there serves it to nobody: a small window of the same
+//! application, whose chats have the tools of the application's one that serves every chat.
 //!
 //! The machine's browser is served the same way with no chat (`browser.rs`): the last connection
 //! that said `_ai.localix/browser/serve` serves it under its `serverId`, until it closes.
@@ -243,7 +245,11 @@ impl Bridge {
     /// `conn` serves each `acp` server of `mcp` in `chat` from now, from where it is.
     fn declare(&mut self, chat: &Chat, conn: ConnId, place: Place, mcp: &Value) {
         for acp in mcp.as_array().into_iter().flatten().filter_map(acp_of) {
-            if place == Place::Desktop && every_chats(&acp) {
+            let every = every_chat(&acp);
+            if every == Some(false) {
+                continue;
+            }
+            if place == Place::Desktop && every == Some(true) {
                 let host = (conn, acp.name.clone());
                 self.everywhere.retain(|each| *each != host);
                 self.everywhere.push(host);
@@ -397,10 +403,11 @@ fn acp_of(entry: &Value) -> Option<McpServerAcp> {
     None
 }
 
-/// Whether an `acp` server is one its client serves to every chat of the machine.
-fn every_chats(acp: &McpServerAcp) -> bool {
-    let said = acp.meta.as_ref();
-    said.and_then(|meta| meta.get(MetaKey::EveryChat.as_str())) == Some(&Value::Bool(true))
+/// Whether the client of an `acp` server serves it to every chat of the machine, or, `false`, to none;
+/// said nothing, to the chat it is declared in.
+fn every_chat(acp: &McpServerAcp) -> Option<bool> {
+    let said = acp.meta.as_ref()?;
+    said.get(MetaKey::EveryChat.as_str())?.as_bool()
 }
 
 /// A path segment with every byte but the unreserved ones (RFC 3986) percent-encoded.

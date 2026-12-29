@@ -406,7 +406,9 @@ device started and named one of the same name in too, by `"ai.localix/everyChat"
 server's `_meta`: an application's window on the desk, where a chat begun on a phone finds its
 tools. From then until it closes it is asked for such a chat's calls under the id `<name>/<chat>`,
 before a client elsewhere that declared the server and after one on this machine that declared it
-in that very chat. From any other device the key says nothing.
+in that very chat. From any other device the key says nothing. A client that names the server with
+`false` there serves it to nobody: its chat is given the server, and the application's window that
+serves every chat is asked for it, as for a small window of the same application.
 
 ```json acp-v2 McpServerAcp
 { "name": "window", "serverId": "window/draft-1", "_meta": { "ai.localix/everyChat": true } }

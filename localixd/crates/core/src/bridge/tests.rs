@@ -235,6 +235,22 @@ fn a_server_said_to_be_every_chats_serves_one_started_elsewhere_whatever_its_nam
 }
 
 #[test]
+fn a_client_that_says_it_serves_no_chat_leaves_the_server_to_the_one_that_serves_all() {
+    let (mut bridge, desk, small) = (Bridge::default(), ConnId::new(1), ConnId::new(2));
+    let [chat, own] = ["s-1", "s-2"].map(|id| Chat::Session(SessionId::new(id.into())));
+    bridge.declare(&chat, desk, Place::Desktop, &everywhere("window", "d-1"));
+    let mut named = everywhere("window", "s-1");
+    named[0]["_meta"]["ai.localix/everyChat"] = false.into();
+    for one in [&chat, &own] {
+        bridge.declare(one, small, Place::Desktop, &named);
+        let holder = bridge.holder(one, "window", |_| true);
+        assert_eq!(holder.map(|it| it.conn), Some(desk));
+    }
+    bridge.closed(desk);
+    assert!(bridge.holder(&own, "window", |_| true).is_none());
+}
+
+#[test]
 fn a_closed_client_that_gave_no_name_is_not_given_one() {
     let answer = rpc::closed(&json!(1), None, Kind::ToolsCall, None);
     let text = answer["result"]["content"][0]["text"].as_str();

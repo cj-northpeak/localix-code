@@ -327,8 +327,10 @@ pub type SessionMeta = SubagentSession;
 pub type CallerMeta = Count;
 /// `ai.localix/everyChat` on an `acp` server of `mcpServers`: `true` when the machine's own client
 /// serves it to every chat here, those started from another device too. The daemon then asks that
-/// client for any chat's server of the name, under the id `<name>/<chat>`.
-pub type EveryChatMeta = True;
+/// client for any chat's server of the name, under the id `<name>/<chat>`. `false` when the client
+/// that names the server serves it to nobody: the chat has it from the one that serves it to every
+/// chat.
+pub type EveryChatMeta = bool;
 /// `ai.localix/approvals` on a mode value: `false` when the agent acts without asking under it.
 pub type ApprovalsMeta = False;
 /// `ai.localix/terminals` under a v1 client's `clientCapabilities._meta` (`{}`): it takes a

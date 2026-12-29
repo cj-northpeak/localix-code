@@ -1225,7 +1225,7 @@ export interface MetaKeys {
    */
   "ai.localix/caller": T.CallerMeta;
   /**
-   * On an acp server of mcpServers: true when the machine's own client serves it to every chat here, those started from another device too; the daemon asks it for any chat's server of the name under the id <name>/<chat>.
+   * On an acp server of mcpServers: true when the machine's own client serves it to every chat here, those started from another device too; the daemon asks it for any chat's server of the name under the id <name>/<chat>; false when the client that names the server serves it to nobody, and the chat has it from the one that serves it to every chat.
    */
   "ai.localix/everyChat": T.EveryChatMeta;
   /**

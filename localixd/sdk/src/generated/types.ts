@@ -7822,7 +7822,7 @@ export type SessionMeta = string;
  */
 export type CallerMeta = number;
 
-export type EveryChatMeta = true;
+export type EveryChatMeta = boolean;
 
 /**
  * Not checked by this type: maximum, exclusiveMinimum.

@@ -1093,7 +1093,7 @@
     ],
     "ai.localix/everyChat": [
       {
-        "on": "an acp server of mcpServers: true when the machine's own client serves it to every chat here, those started from another device too; the daemon asks it for any chat's server of the name under the id <name>/<chat>",
+        "on": "an acp server of mcpServers: true when the machine's own client serves it to every chat here, those started from another device too; the daemon asks it for any chat's server of the name under the id <name>/<chat>; false when the client that names the server serves it to nobody, and the chat has it from the one that serves it to every chat",
         "schema": {
           "$ref": "#/$defs/EveryChatMeta"
         },
@@ -1578,8 +1578,7 @@
       "maximum": 9007199254740991
     },
     "EveryChatMeta": {
-      "type": "boolean",
-      "const": true
+      "type": "boolean"
     },
     "ProtocolMeta": {
       "type": "integer",

@@ -17,6 +17,8 @@ Every change a person who runs localixd would notice. The format is
 - One short word, such as "yes" or "да", is heard as you fall silent, whichever of your languages it is in;
   the `phrases` a client starts a voice with help it to be told right. A microphone that waits in a quiet room takes
   little of the processor, and a cough before the word does not choose its language.
+- An application with several windows can have one of them serve its tools to the chats the others start: they
+  name the server with `"ai.localix/everyChat": false`.
 - `@localix-ai/localixd-sdk` has the types of all of it, and of the first notification a client sends the
   daemon.
 
