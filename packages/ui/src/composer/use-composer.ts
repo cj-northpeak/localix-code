@@ -158,6 +158,7 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
     ...signsOf(field, draft, edit),
   })
   return {
+    id: session.id,
     field,
     draft,
     suggest,

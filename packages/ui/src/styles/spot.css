@@ -152,6 +152,13 @@ html:not([data-card]) .lx-spot::after {
   white-space: nowrap;
 }
 
+/* What may be said while it works, for as long as the microphone is open. */
+.lx-spot-line-hears {
+  flex: none;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-sm);
+}
+
 /* The app stands in the field's own line, and the other apps at its end. */
 .lx-spot-open:has(> .lx-spot-beside) {
   position: relative;

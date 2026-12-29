@@ -4,8 +4,8 @@
  */
 import { expect, test } from 'bun:test'
 
-import { answerIn, commandIn } from '../src/voice/spoken-words.ts'
-import { isLeftOpen, Utterance } from '../src/voice/utterance.ts'
+import { answerIn, commandIn, stopIn } from '../src/voice/spoken-words.ts'
+import { isLeftOpen, STOP_PACE, Utterance } from '../src/voice/utterance.ts'
 
 test('a pause after the last word ends it, counted anew with each word', () => {
   const said = new Utterance(0)
@@ -60,4 +60,26 @@ test('a few words are the window’s own', () => {
   expect(commandIn('Прошлая сессия')).toBe('before')
   expect(commandIn('Стоп!')).toBe('stop')
   expect(commandIn('Стоп-кадр сделай')).toBeNull()
+})
+
+/** What is left for the next message; null, it stops nothing. */
+const rest = (text: string) => stopIn(text)?.rest ?? null
+
+test('at work a word that stops counts at the beginning alone, and what follows it is the next message', () => {
+  for (const said of ['Stop.', 'Стоп, стоп!', 'Подожди.', 'Hold on...', 'Остановись'])
+    expect([said, rest(said)]).toEqual([said, ''])
+  expect(rest('Стоп, возьми другой файл.')).toBe('возьми другой файл.')
+  expect(rest('Stop. Use C++, not Rust')).toBe('Use C++, not Rust')
+  expect(rest('Stop the server first, please')).toBe('Stop the server first, please')
+  for (const said of ['do not stop', 'Стопка бумаг', 'я сказал стоп', 'waiter', ''])
+    expect([said, rest(said)]).toEqual([said, null])
+})
+
+test('at work "stop" is over sooner than any other words, and nobody’s silence ends the listening for minutes', () => {
+  const said = new Utterance(0, STOP_PACE)
+  expect(said.due(60_000)).toEqual({ does: 'nobody', within: 240_000 })
+  said.heard('Стоп', 61_000)
+  expect(said.due(61_000)).toEqual({ does: 'done', within: 300 })
+  said.heard('Стоп, возьми', 61_100)
+  expect(said.due(61_100)).toEqual({ does: 'done', within: 1200 })
 })

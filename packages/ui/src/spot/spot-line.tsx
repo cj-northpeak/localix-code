@@ -3,10 +3,12 @@
  * its own words, the other apps' pictures, Stop and Fold, always at the same end. A press on the words
  * unfolds the talk, to read along or to say more.
  */
+import type { SessionId } from '@localix-code/contracts'
 import type { ReactNode } from 'react'
 
 import { IconButton } from '../controls/button.tsx'
 import type { MenuAsk } from '../controls/menu.tsx'
+import { useHearsStop } from '../voice/stop-ear.ts'
 import type { Mark } from './app-icon.tsx'
 import { SpotFold } from './spot-fold.tsx'
 import type { SpotPort } from './spot-port.ts'
@@ -23,9 +25,11 @@ export function SpotLine(props: {
   readonly talk: SpotTalk
   readonly unfold: () => void
   readonly stop: () => void
+  readonly session: SessionId
   readonly ask: MenuAsk | null
 }) {
-  const { sessions, port, mark, says, others, talk, unfold, stop, ask } = props
+  const { sessions, port, mark, says, others, talk, unfold, stop, session, ask } = props
+  const hears = useHearsStop(session)
   return (
     <div className="lx-spot-line" role="group" aria-label="The agent is at work">
       <SpotSessions all={sessions} pick={talk.pick} port={port} mark={mark} ask={ask} />
@@ -40,6 +44,7 @@ export function SpotLine(props: {
           {says}
         </span>
       </button>
+      {hears ? <span className="lx-spot-line-hears">Say “stop”</span> : null}
       {others}
       <IconButton icon="stop" size="sm" label="Stop" onClick={stop} />
       <SpotFold talk={talk} />

@@ -17,6 +17,8 @@
 - Talk to your agents with no hands. In Settings › Voice (or ⌘P, Talk by Voice) choose Talk to agents by: Voice. A pause sends what you said, and after each answer the
   microphone opens again by itself, in every chat and in Wing, whether you spoke the last message or typed it. If you were in another app when the answer came, it
   listens as you come back. A light round the field shows it is your turn, and the field tells what you can say. Type, press a button or stay silent and it stops listening; the keyboard works as ever.
+- Say “stop” while your agent works, and it stops and listens to what you want instead. Or say it in one breath: “Stop, use the other file”. It is heard
+  when you talk to agents by Voice, in the chat in front of you and in Wing while its window is open; nothing else you say meanwhile is sent or kept.
 - Answer your agent's questions aloud: “yes”, “no” or “always” to a permission, an answer's number or its words to a question, an answer of your own, a form value by value. A line
   under the question says what to say, and the answer lights up as you say it. One short word is enough. In Wing it works while the window is folded too, and “insert” puts the text where you are.
 - Wing keeps one session for each project, in whatever app you open it: ask it to open an app, then say the next step there. A new one begins only

@@ -59,6 +59,7 @@ export function First(props: {
         others={others}
         talk={talk}
         unfold={read.unfold}
+        session={session.id}
         ask={ask}
         stop={() => host.post({ type: 'cancel', session: session.id })}
       />

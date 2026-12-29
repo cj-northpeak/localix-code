@@ -1138,8 +1138,14 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   microphone opens again by itself, until nobody has said a word for eight seconds. It opens with Wing's window and with a new chat too. It listens once
   for an answer, in the chat in front alone (`voice/in-front.ts`): one that came while the person was in another app, behind a tab or
   under a dialog is listened after as they are back. What the agent does after a question it asked is listened after too, and words that came to nothing are listened for again. While it only waits, the microphone is quiet on a veil and all the buttons are
-  there; any key typed, press or paste shuts it, and the keyboard does all it ever did. It never listens while the agent works. "New session",
-  "thanks" and "stop" are the window's own; in Wing so are "previous session" and "insert".
+  there; any key typed, press or paste shuts it, and the keyboard does all it ever did. "New session"
+  and "thanks" are the window's own; in Wing so are "previous session" and "insert".
+- **While the agent works one word is heard: "stop"** (`voice/stop-ear.ts`), by who talks by voice and in the chat in front alone, with a microphone
+  apart from the message's. It stops the agent as the button does, in half a second of silence after it, and the message's microphone opens for what
+  to do next. "Stop, use the other file" sends the rest as the next message once the agent has stopped. All else said in the room is let go:
+  it is not drawn, sent or kept. Typing does not shut it. For as long as it is open the field says "Type to queue, or say “stop”", and Wing's
+  line "Say “stop”"; folded, Wing does not listen. A page sends the computer only what is louder than the room (`voice/voiced.ts`). Said to a question "stop" ends
+  the work too, unless it is one of its answers; said to an agent that has stopped it changes nothing.
 - **Every question of an agent is answered aloud as well as by hand** (`dock/ask-voice.ts`, `voice/voice-asked.tsx`), in a chat, in Wing and in its folded stack. A line under the
   question says what to say and shows what is heard; when nobody spoke, the microphone stays there to press. A permission takes yes (for this once), no, always, a number or
   an answer's words; questions the same step by step, any other words as the person's own answer where there is a field for one, and "next", "back", "skip"; a

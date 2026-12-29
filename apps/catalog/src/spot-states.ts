@@ -94,6 +94,15 @@ export const STATES: Readonly<Record<string, SpotFrame>> = {
     speaks: true,
     until: 1500,
   },
+  'stops-by-voice': {
+    label: 'By voice, while the agent works: “stop” is heard',
+    told: opened(form),
+    press: 'Fill the form',
+    answer: 'I have the company’s papers, and fill in its name and address.',
+    busy: true,
+    byVoice: true,
+    until: 1500,
+  },
   'speaks-first': {
     label: 'A voice, with no language yet',
     told: opened(typed),

@@ -37,8 +37,8 @@ export interface Dictation {
 export interface Dictate {
   readonly dictation: Dictation
   readonly phase: VoicePhase
-  /** `alone`: it opens by itself. */
-  readonly start: (alone?: boolean) => void
+  /** `alone`: it opens by itself; `spares`: for long, so a page sends what is said and no silence. */
+  readonly start: (alone?: boolean, spares?: boolean) => void
   readonly finish: () => void
   readonly cancel: () => void
   /** Ends it at once, and what was heard until then stays in the message. */

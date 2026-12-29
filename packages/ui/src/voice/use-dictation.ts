@@ -23,6 +23,7 @@ import { openMicrophone, refusalOf } from './page-microphone.ts'
 import { isTyped } from './by-hand.ts'
 import { useVoice } from './voice-context.tsx'
 import { sayEnd } from './voice-ends.ts'
+import { Voiced } from './voiced.ts'
 import { likelyOf, spaced, textOf } from './words.ts'
 
 interface Run {
@@ -98,7 +99,7 @@ function takesOver(around: Around, alone: boolean): boolean {
 }
 
 /** Begins a voice: the page's microphone first, where the page records, and then the computer. */
-function begin(around: Around, phrases: readonly string[], alone: boolean): void {
+function begin(around: Around, phrases: readonly string[], alone: boolean, spares: boolean): void {
   const { host, source, dictation, run, field, fall } = around
   if (source === null || !takesOver(around, alone)) return
   const mine: Run = { id: newPromptKey(), microphone: null }
@@ -111,9 +112,12 @@ function begin(around: Around, phrases: readonly string[], alone: boolean): void
     dictation.put({ phase: 'listening', since: Date.now() })
   }
   if (source === 'machine') return listen()
+  const goes = (data: string): void => host.post({ type: 'voice.audio', id: mine.id, data })
+  const voiced = new Voiced(goes)
   openMicrophone((data, level) => {
     if (run.current !== mine || dictation.now().phase !== 'listening') return
-    host.post({ type: 'voice.audio', id: mine.id, data })
+    if (spares) voiced.piece(data, level)
+    else goes(data)
     dictation.loud(level)
   }).then(
     (microphone) => {
@@ -199,9 +203,9 @@ export function useDictation(
       dictation,
       phase,
       expects,
-      start: (alone = false) => {
+      start: (alone = false, spares = false) => {
         if (run.current !== null || source === null) return
-        if (knows) begin(around, likelyOf([...expects.current, ...likely.current()]), alone)
+        if (knows) begin(around, likelyOf([...expects.current, ...likely.current()]), alone, spares)
         else if (!alone) setAsks(true)
       },
       finish,

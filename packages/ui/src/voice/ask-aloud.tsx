@@ -30,6 +30,7 @@ export function AskAloud(props: { readonly session: SessionId; readonly children
     covered: true,
     sent: 0,
     send: NOTHING,
+    restore: NOTHING,
     place: 'over',
   })
   return (

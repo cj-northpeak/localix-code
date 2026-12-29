@@ -2,15 +2,20 @@
 import { useEffect, useRef } from 'react'
 
 import type { Dictate } from './dictation.ts'
+import type { Pace } from './utterance.ts'
 import { Utterance } from './utterance.ts'
 import { textOf } from './words.ts'
 
-export function usePause({ dictation, phase, finish, cancel }: Dictate, on: boolean): void {
+export function usePause(
+  { dictation, phase, finish, cancel }: Dictate,
+  on: boolean,
+  pace?: Pace,
+): void {
   const acts = useRef({ finish, cancel })
   acts.current = { finish, cancel }
   useEffect(() => {
     if (!on || phase !== 'listening') return undefined
-    const utterance = new Utterance(Date.now())
+    const utterance = new Utterance(Date.now(), pace)
     let timer: ReturnType<typeof setTimeout> | undefined
     const waits = () => {
       clearTimeout(timer)
@@ -39,5 +44,5 @@ export function usePause({ dictation, phase, finish, cancel }: Dictate, on: bool
       clearTimeout(timer)
       for (const stop of stops) stop()
     }
-  }, [on, phase, dictation])
+  }, [on, phase, dictation, pace])
 }

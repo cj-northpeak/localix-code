@@ -160,7 +160,7 @@ function Under(props: {
     fold: talk.leave,
     before: talk.before,
     insert: put,
-    stop: answer.busy ? stop : talk.leave,
+    stop,
   }
   const small: Small = {
     asks: asksOf(state, answer),

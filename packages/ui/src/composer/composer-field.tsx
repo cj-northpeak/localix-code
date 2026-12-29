@@ -21,6 +21,7 @@ import { offerCaret } from '../lib/caret.ts'
 import { usePhoneWindow } from '../lib/screen.ts'
 import { useNarrower } from '../lib/use-narrower.ts'
 import type { Dictation } from '../voice/dictation.ts'
+import { useHearsStop } from '../voice/stop-ear.ts'
 import type { Chip } from './field/chips.ts'
 import { chipsOf, placeOf } from './field/chips.ts'
 import type { SpokenWords } from './field/field-chips.tsx'
@@ -39,6 +40,7 @@ const PLACEHOLDERS = {
   short: 'Ask anything',
   reply: 'Reply…',
   queue: 'Type to queue…',
+  stop: 'Type to queue, or say “stop”',
 } as const
 
 /** The field's placeholder: a new chat's (`short` on a phone and in a panel too narrow for the
@@ -47,7 +49,10 @@ export function placeholderOf(at: {
   readonly busy: boolean
   readonly underWay: boolean
   readonly short?: boolean
+  /** The microphone is open for that one word (`voice/stop-ear.ts`). */
+  readonly hearsStop?: boolean
 }): string {
+  if (at.hearsStop === true) return PLACEHOLDERS.stop
   if (at.busy) return PLACEHOLDERS.queue
   if (at.underWay) return PLACEHOLDERS.reply
   return at.short === true ? PLACEHOLDERS.short : PLACEHOLDERS.new
@@ -88,9 +93,13 @@ function useFace(props: ComposerFieldProps, short: boolean, phone: boolean): Fie
   const listed = c.suggest.open !== null
   const { busy } = c
   const asking = useVoiceAsks(c.voice.dictation)
+  const hearsStop = useHearsStop(c.id)
   return useMemo(
     () => ({
-      placeholder: asking ?? asks ?? placeholderOf({ busy, underWay, short }),
+      placeholder:
+        asking ??
+        (hearsStop ? undefined : asks) ??
+        placeholderOf({ busy, underWay, short, hearsStop }),
       commands,
       attributes: {
         class: 'lx-composer-input',
@@ -105,7 +114,7 @@ function useFace(props: ComposerFieldProps, short: boolean, phone: boolean): Fie
         ...(activeId === undefined ? {} : { 'aria-activedescendant': activeId }),
       },
     }),
-    [asking, busy, underWay, asks, short, phone, commands, listed, activeId],
+    [asking, hearsStop, busy, underWay, asks, short, phone, commands, listed, activeId],
   )
 }
 

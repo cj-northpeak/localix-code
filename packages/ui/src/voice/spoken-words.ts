@@ -29,8 +29,8 @@ const YES = wordsOf(
 )
 
 const NO = wordsOf(
-  "no|nope|don't|don't do it|no don't|cancel|not now|stop",
-  'нет|неа|нет не надо|не надо|не нужно|отмена|отмени|не сейчас|запрещаю|стоп|нельзя',
+  "no|nope|don't|don't do it|no don't|cancel|not now",
+  'нет|неа|нет не надо|не надо|не нужно|отмена|отмени|не сейчас|запрещаю|нельзя',
   'ні|не треба|скасуй|nein|non|não|nie|hayır',
 )
 
@@ -72,6 +72,46 @@ const COMMANDS: { readonly [C in SpokenCommand]: ReadonlySet<string> } = {
   stop: wordsOf('stop|cancel', 'стоп|остановись|останови|хватит|отмена|зупинись'),
 }
 
+/** What stops the agent, over a question too. */
+const HALTS = ['stop', 'stop it', 'стоп', 'остановись', 'останови', 'остановите', 'зупинись']
+
+/** The same at work, where nothing else is listened for and a "wait" can mean nothing but that. */
+export const STOPS: readonly string[] = [
+  ...HALTS,
+  'wait',
+  'hold on',
+  'подожди',
+  'погоди',
+  'хватит',
+  'прекрати',
+]
+
+const LONGEST_FIRST = STOPS.toSorted((a, b) => b.length - a.length)
+
+/** What is left of `said` after the words that stop at its beginning, once or over again; null, it does not begin so. */
+function afterStop(said: string): string | null {
+  const word = LONGEST_FIRST.find((stop) => said === stop || said.startsWith(`${stop} `))
+  if (word === undefined) return null
+  const rest = said.slice(word.length).trim()
+  return afterStop(rest) ?? rest
+}
+
+/** Nothing but a word that stops. */
+export const isStop = (text: string): boolean => afterStop(bare(text)) === ''
+
+/** Said to a question: not an answer to it, but an end to the work it is asked for. */
+export const isHalt = (text: string): boolean => isAmong(text, HALTS)
+
+/** Said to an agent at work. "Stop, use the other file" stops it, and what comes after the pause is the next message; with no
+ *  pause to part them ("stop the server") it stops too, and the message is all of it. Null, it was no stop. */
+export function stopIn(text: string): { readonly rest: string } | null {
+  const rest = afterStop(bare(text))
+  if (rest === null) return null
+  if (rest === '') return { rest: '' }
+  const cut = /^[^.,!?;:—–…-]*[.,!?;:—–…-]+\s*/u.exec(text.trim())?.[0] ?? ''
+  return { rest: isStop(cut) ? text.trim().slice(cut.length) : text.trim() }
+}
+
 /** Short answers as they are most often said: told to the computer ahead, it hears one word better. */
 export const EXPECTED = {
   yesOrNo: ['yes', 'no', 'да', 'нет', 'не надо'],
@@ -86,6 +126,10 @@ export function answerIn(text: string): boolean | null {
   if (YES.has(said)) return true
   return NO.has(said) ? false : null
 }
+
+/** Whether it is one of `words`, said by itself. */
+export const isAmong = (text: string, words: readonly string[]): boolean =>
+  words.some((word) => bare(word) === bare(text))
 
 export const isAlways = (text: string): boolean => ALWAYS.has(bare(text))
 

@@ -4,6 +4,8 @@
  * at all is waited for a while only. Times are given, none is read here. Pure.
  */
 
+import { isStop } from './spoken-words.ts'
+
 /** Silent for so long after a word, they are done; after one that is left open, so long. */
 const DONE_MS = 1200
 const OPEN_MS = 2500
@@ -13,6 +15,21 @@ const ROOM_MS = 2500
 const HUSH_MS = 500
 /** Nobody has said a word for so long: they are not speaking to it. */
 const NOBODY_MS = 8000
+
+/** How long what is waited for: a pause after words, which may end sooner than any other, and nobody's voice. */
+export interface Pace {
+  readonly done: (text: string) => number
+  readonly nobody: number
+}
+
+const TALK_PACE: Pace = { done: () => DONE_MS, nobody: NOBODY_MS }
+
+/** While an agent works: "stop" is done as soon as it is said, and it listens for as long as there is work,
+ *  each voice well within the ten minutes one may last. */
+export const STOP_PACE: Pace = {
+  done: (text) => (isStop(text) ? 300 : DONE_MS),
+  nobody: 5 * 60_000,
+}
 
 /** Louder than this part of the loudest so far is a voice. */
 const VOICE_PART = 0.35
@@ -50,7 +67,10 @@ export class Utterance {
   private voiceAt = 0
   private loudest = 0
 
-  constructor(private readonly since: number) {
+  constructor(
+    private readonly since: number,
+    private readonly pace: Pace = TALK_PACE,
+  ) {
     this.wordAt = since
   }
 
@@ -67,8 +87,8 @@ export class Utterance {
 
   due(now: number): Due {
     if (this.text.trim() === '')
-      return { does: 'nobody', within: Math.max(0, this.since + NOBODY_MS - now) }
-    const pause = isLeftOpen(this.text) ? OPEN_MS : DONE_MS
+      return { does: 'nobody', within: Math.max(0, this.since + this.pace.nobody - now) }
+    const pause = isLeftOpen(this.text) ? OPEN_MS : this.pace.done(this.text)
     const silent = Math.min(this.voiceAt + HUSH_MS, this.wordAt + pause + ROOM_MS)
     return { does: 'done', within: Math.max(0, Math.max(this.wordAt + pause, silent) - now) }
   }

@@ -6,7 +6,7 @@
  * and only where the person is: one that came while they were elsewhere is listened after as they come
  * back. It is shut while the agent works, and what is done by hand comes first.
  */
-import type { Item, SessionId } from '@localix-code/contracts'
+import type { DraftPart, Item, SessionId } from '@localix-code/contracts'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { useHost } from '../host.tsx'
@@ -18,7 +18,8 @@ import { useByHand } from './by-hand.ts'
 import { useInFront } from './in-front.ts'
 import { usePause } from './pause.ts'
 import type { SpokenCommand } from './spoken-words.ts'
-import { commandIn, EXPECTED } from './spoken-words.ts'
+import { commandIn, EXPECTED, isAmong, isHalt } from './spoken-words.ts'
+import { useStopEar } from './stop-ear.ts'
 import type { Said } from './use-dictation.ts'
 import type { VoiceAsks } from './voice-answer.ts'
 import { useVoice } from './voice-context.tsx'
@@ -51,6 +52,8 @@ interface Free {
   /** Bumped at each message that goes. */
   readonly sent: number
   readonly send: () => void
+  /** Puts words into the message. */
+  readonly restore: (parts: readonly DraftPart[]) => void
   /** Where it is drawn; over other apps, in front as it is. */
   readonly place: Element | 'over' | null
 }
@@ -82,7 +85,7 @@ function useSends(send: () => void): () => void {
 }
 
 /** What a chat does of what is said to it; the small window over other apps does its own (`Small.told`). */
-function useOwnWords({ session, busy }: Free): (command: SpokenCommand) => boolean {
+function useOwnWords({ session, busy, covered }: Free): (command: SpokenCommand) => boolean {
   const host = useHost()
   const { small } = useSlots()
   if (small !== undefined) return small.told
@@ -94,7 +97,7 @@ function useOwnWords({ session, busy }: Free): (command: SpokenCommand) => boole
     // Heard and not sent: the microphone rests until the next answer.
     fold: () => undefined,
     stop: () => {
-      if (busy) host.post({ type: 'cancel', session })
+      if (busy || covered) host.post({ type: 'cancel', session })
     },
   }
   return (command) => {
@@ -126,6 +129,32 @@ function useOwes(
     if (byVoice && !chose.current) owed.add(session)
     chose.current = byVoice
   }, [session, byVoice])
+}
+
+/** "Stop" ends the work; what was said after it goes as the next message once the agent has stopped. True
+ *  while that one waits. */
+function useStops(
+  { session, voice, covered, written, restore }: Free,
+  { listens, busy }: { readonly listens: boolean; readonly busy: boolean },
+  stop: () => void,
+  sends: () => void,
+): boolean {
+  const [next, setNext] = useState('')
+  const rests = voice.phase === 'idle'
+  useStopEar(session, listens && busy && !covered && rests, (rest) => {
+    stop()
+    if (rest !== '') setNext(rest)
+  })
+  const isDue = next !== '' && !busy
+  useEffect(() => {
+    if (!isDue) return
+    setNext('')
+    restore([{ kind: 'text', text: next }])
+    // Something is written there already: the person puts the two together.
+    if (!written) sends()
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [isDue])
+  return next !== ''
 }
 
 /** The question that stands, how a card puts it there, and whether the person talks by voice. */
@@ -168,9 +197,16 @@ export function useHandsFree(free: Free): HandsFree {
       if (byVoice && textOf(voice.dictation.now().words) !== '') relisten()
       return 'message'
     }
-    if (covered && asks !== null) return answers(text)
+    // A word of the question's own is its answer, be it "stop".
+    if (covered && asks !== null)
+      return isHalt(text) && !isAmong(text, asks.expects) && does('stop') ? 'taken' : answers(text)
     if (!byVoice || covered) return 'message'
     const command = commandIn(text)
+    // Said once more to an agent that has stopped: it waits for what to do.
+    if (command === 'stop' && !free.busy) {
+      relisten()
+      return 'taken'
+    }
     if (command !== null && does(command)) return 'taken'
     sends()
     return 'message'
@@ -190,7 +226,9 @@ export function useHandsFree(free: Free): HandsFree {
     place === 'over' ? null : place,
     small !== undefined || place === 'over',
   )
-  const reason = byVoice && inFront ? reasonOf({ ...free, busy }, asks) : null
+  const listens = byVoice && inFront
+  const stopped = useStops(free, { listens, busy }, () => does('stop'), sends)
+  const reason = listens && !stopped ? reasonOf({ ...free, busy }, asks) : null
   const now = useRef(voice)
   now.current = voice
   useEffect(() => {
