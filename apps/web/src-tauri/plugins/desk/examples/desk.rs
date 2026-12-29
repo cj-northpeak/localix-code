@@ -4,7 +4,10 @@
 //! ```sh
 //! desk 5 look
 //! desk 5 around '{"most":2000}'
+//! desk 5 around '{"waits":"Saved","within":5000}'
+//! desk 5 outline '{"place":"system"}'
 //! desk 5 outline '{}' act '{"op":"type","ref":"e4","value":"Hello"}'
+//! desk 5 shot '{"to":"/tmp/window.jpg"}'
 //! ```
 //!
 //! `look` is asked first, whatever is asked for. A `ref` with no `epoch` is of the last outline.
@@ -48,6 +51,22 @@ mod run {
         Err("no answer in a minute".to_owned())
     }
 
+    /// The window's picture, into a file.
+    fn shot(desk: &dyn Desk, to: &Value) -> Answer {
+        let to = to.as_str().ok_or("a picture goes `to` a file")?;
+        let (said, heard) = channel();
+        desk.shot(Box::new(move |shot| drop(said.send(shot))));
+        for _ in 0..300 {
+            turn(0.05);
+            if let Ok(shot) = heard.try_recv() {
+                let shot = shot.ok_or("unseen")?;
+                std::fs::write(to, &shot).map_err(|why| why.to_string())?;
+                return Ok(Value::from(shot.len()));
+            }
+        }
+        Err("no picture in a quarter of a minute".to_owned())
+    }
+
     pub(super) fn run() -> Answer {
         let mut said = std::env::args().skip(1);
         let seconds = said.next().and_then(|n| n.parse().ok());
@@ -63,7 +82,9 @@ mod run {
             if args.get("ref").is_some() && args.get("epoch").is_none() {
                 args["epoch"] = epoch.clone();
             }
-            if what != "look" {
+            if what == "shot" {
+                answer = shot(&*desk, &args["to"])?;
+            } else if what != "look" {
                 answer = ask(&*desk, &what, args)?;
             }
             if let Some(now) = answer.get("epoch") {

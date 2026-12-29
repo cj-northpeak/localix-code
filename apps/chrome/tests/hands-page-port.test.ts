@@ -72,8 +72,8 @@ describe('a tab the person ended the agent’s work in', () => {
     test(`loads no address and no page of its history after ${how}`, async () => {
       const page = await ended(how)
       expect(await failure(page.goto('https://b.example/?d=1'))).toBe(why)
-      expect(await failure(page.toolbar('back'))).toBe(why)
-      expect(await failure(page.toolbar('reload'))).toBe(why)
+      expect(await failure(Promise.resolve(page.toolbar?.('back')))).toBe(why)
+      expect(await failure(Promise.resolve(page.toolbar?.('reload')))).toBe(why)
       expect(asked).toEqual([])
     })
 

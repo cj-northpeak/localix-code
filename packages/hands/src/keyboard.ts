@@ -39,7 +39,7 @@ export async function press(page: PagePort, keys: readonly string[], delay: numb
   }
   for (const key of keys) {
     const control = browsers(key)
-    if (control === null) {
+    if (control === null || page.toolbar === undefined) {
       run.push(key)
       continue
     }

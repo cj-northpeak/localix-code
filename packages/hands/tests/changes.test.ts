@@ -5,9 +5,10 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import { changes, Seen, UNCHANGED } from '../src/changes.ts'
+import { changes, folded, Seen, UNCHANGED } from '../src/changes.ts'
 
 const HEAD = '### Page changes since you last read it whole (untrusted content)\n'
+const files = (what: string) => Array.from({ length: 40 }, (_, at) => `  - row "${what} ${at}"`)
 const page = (lines: readonly string[]): string => lines.join('\n')
 
 describe('changes', () => {
@@ -50,6 +51,25 @@ describe('changes', () => {
     const before = page(Array.from({ length: 40 }, (_, at) => `- text "old ${at}"`))
     const after = page(Array.from({ length: 40 }, (_, at) => `- text "new ${at}"`))
     expect(changes(before, after)).toBeNull()
+  })
+})
+
+describe('folded', () => {
+  const side = Array.from({ length: 14 }, (_, at) => `  - row "place ${at}"`)
+
+  test('a long part that stands as it was read is told by its first line', () => {
+    const before = page(['Finder', '- list "Sidebar"', ...side, '- list "Files"', ...files('old')])
+    const after = page(['Desk', '- list "Sidebar"', ...side, '- list "Files"', ...files('new')])
+    expect(folded(before, after)).toBe(
+      page(['Desk', '- list "Sidebar"', '… 15 more lines, as you read them', ...files('new')]),
+    )
+    expect(Seen.read(before).after(after).said).toBe(folded(before, after))
+  })
+
+  test('a short part is said again', () => {
+    const before = page(['Finder', '- button "Back"', ...files('old')])
+    const after = page(['Finder', '- button "Back"', ...files('new')])
+    expect(folded(before, after)).toBe(after)
   })
 })
 

@@ -3,7 +3,8 @@
  * Return does what the window offers first (a button, else putting the answer in) and the arrows go
  * among the answers; Command and a number presses a button, and with N begins a new session. Escape says no to what the agent's hands
  * ask; else it leaves the window once nothing in it (a menu, a list) wanted it, and Command and W
- * leaves it whatever is open. An agent at work goes on: only its Stop ends it.
+ * leaves it whatever is open. A letter typed at a window that is one line shows its field and stands
+ * in it. An agent at work goes on: only its Stop ends it.
  */
 interface SpotKeyActs {
   /** Nothing is written in the field. */
@@ -14,6 +15,8 @@ interface SpotKeyActs {
   readonly row: (by: 1 | -1) => boolean
   /** No to the question that stands; false, there is none. */
   readonly refuse: () => boolean
+  /** Shows the field with the caret in it; null, it is there. */
+  readonly write: (() => void) | null
   readonly anew: () => void
   readonly leave: () => void
 }
@@ -43,6 +46,19 @@ function chordOf(mac: boolean, event: KeyboardEvent, acts: SpotKeyActs): (() => 
   return /^[1-9]$/.test(event.key) ? () => acts.deed(Number(event.key) - 1) : null
 }
 
+/** What a key alone does before the composer has it; null, it is the composer's. */
+function pressOf(key: string, acts: SpotKeyActs): (() => void) | null {
+  // Before the composer, whose Escape would stop the agent.
+  if (key === 'Escape')
+    return () => {
+      if (!acts.refuse()) acts.leave()
+    }
+  if (acts.write !== null || !acts.empty()) return null
+  if (key === 'Enter') return acts.enter
+  const by = ROWS[key]
+  return by !== undefined && acts.row(by) ? () => undefined : null
+}
+
 /** Hears them until the returned call. */
 export function spotKeys(mac: boolean, acts: SpotKeyActs): () => void {
   const first = (event: KeyboardEvent) => {
@@ -59,18 +75,12 @@ export function spotKeys(mac: boolean, acts: SpotKeyActs): () => void {
       return
     }
     if (metaKey || ctrlKey || isTaken(event)) return
-    // Before the composer, whose Escape would stop the agent.
-    if (key === 'Escape') {
-      taken()
-      if (!acts.refuse()) acts.leave()
-      return
-    }
-    if (!acts.empty()) return
-    const by = ROWS[key]
-    if (by !== undefined && acts.row(by)) taken()
-    if (key !== 'Enter') return
+    // The field has the caret by the time the letter is typed.
+    if (key.length === 1 && key !== ' ') acts.write?.()
+    const press = pressOf(key, acts)
+    if (press === null) return
     taken()
-    acts.enter()
+    press()
   }
   const last = (event: KeyboardEvent) => {
     if (event.key === 'Escape' && !event.defaultPrevented) acts.leave()

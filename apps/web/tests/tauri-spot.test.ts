@@ -54,8 +54,9 @@ test('what the shell tells is heard until stopped, once the page says it hears',
   expect(asked).toEqual([['anywhere_hears', null]])
   tell('opened', { look: LOOK, now: NOW, desk: 1, from: null })
   tell('refused', { why: 'closed' })
+  tell('pointed', { is: true })
   tell('closed')
-  expect(heard.map(({ kind }) => kind)).toEqual(['opened', 'refused', 'closed'])
+  expect(heard.map(({ kind }) => kind)).toEqual(['opened', 'refused', 'pointed', 'closed'])
   const [first] = heard
   expect(first?.kind === 'opened' ? first.look.spot.app.name : '').toBe('Safari')
   stop()
@@ -132,4 +133,12 @@ test('an idea is kept with its day, and with its page where it has one', async (
     ['Notes', ''],
   ])
   expect(sent[0]?.['date']).toMatch(/^\d{4}-\d\d-\d\d$/)
+})
+
+test('one command of the app’s menu is asked for by its path, and no other menu', async () => {
+  const items = [{ path: ['File', 'Export As…'], keys: '', on: true }]
+  const { spot, asked } = shell(() => Promise.resolve({ items }))
+  expect(await spot.command(1, ['File', 'Export As…'])).toEqual(items)
+  const args = { path: ['File', 'Export As…'] }
+  expect(asked).toEqual([['anywhere_ask', { desk: 1, what: 'commands', args }]])
 })

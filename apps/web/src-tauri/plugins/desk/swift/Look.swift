@@ -1,12 +1,17 @@
 // Where the person is in the app in front, as the page has it (`packages/ui/src/spot/spot.ts`): the control in focus and
 // what it stands in, what is chosen there, the window. A control's part is put to its role by `src/ask.rs`.
+import AppKit
 import ApplicationServices
 import Foundation
 
 /// The answer to `look`.
 @available(macOS 13, *)
 struct Look: Encodable, Sendable {
-    struct App: Encodable, Sendable { let id, name: String }
+    struct App: Encodable, Sendable {
+        let id, name: String
+
+        init(_ app: NSRunningApplication) { (id, name) = (app.bundleIdentifier ?? "", app.localizedName ?? "") }
+    }
 
     struct Window: Encodable, Sendable {
         var title = ""

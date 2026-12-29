@@ -10,7 +10,7 @@ import { Window } from 'happy-dom'
 import { act, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 
-import type { Follow } from '../src/session/use-follow.ts'
+import type { Follow, ReadFrom } from '../src/session/use-follow.ts'
 import { stay, useFollow } from '../src/session/use-follow.ts'
 
 const page = new Window()
@@ -74,7 +74,7 @@ function Row({ at, sizes, view }: { at: number; sizes: { height: number }; view:
 /** Each test's chat is one never opened before: a chat's place is kept by its id. */
 let opened = 0
 
-async function mount() {
+async function mount(from: ReadFrom = 'end') {
   const sizes = { height: 1000, view: 400, width: 700 }
   const chat = `chat-${(opened += 1)}`
   let follow: Follow | null = null
@@ -82,7 +82,7 @@ async function mount() {
   function Probe() {
     const outer = useRef<HTMLDivElement>(null)
     const inner = useRef<HTMLDivElement>(null)
-    follow = useFollow(outer, inner, chat, 'first')
+    follow = useFollow(outer, inner, chat, { firstId: 'first', from })
     return (
       <div
         ref={(node) => {
@@ -197,4 +197,18 @@ test('a press on a control of the growing chat, which moves nothing, keeps its e
   await act(async () => new Promise<void>((drawn) => requestAnimationFrame(() => drawn())))
   await chat.grow(1100)
   expect(chat.node().scrollTop).toBe(700)
+})
+
+test('an answer shown alone is read from its top, also while the rest of it comes', async () => {
+  const chat = await mount('top')
+  expect(chat.node().scrollTop).toBe(0)
+  await chat.scrolled()
+  await chat.grow(2000)
+  expect(chat.node().scrollTop).toBe(0)
+  // Scrolled to its end by hand, it still does not run after the words.
+  chat.node().scrollTop = 1600
+  await chat.scrolled()
+  await chat.grow(3000)
+  expect(chat.node().scrollTop).toBe(1600)
+  expect(chat.follow().away).toBe(false)
 })

@@ -83,17 +83,32 @@ interface Call {
 /** A control as an act finds it: its ref and epoch, or why there is none. */
 type Found = { readonly ref: string; readonly epoch: string } | { readonly why: string }
 
+/** How long a control is waited for that a step before may still bring. */
+const LATE_MS = 1500
+/** It is looked for again after so long though the page told of no change. */
+const ANYWAY_MS = 250
+
+/** The one control of that name, looked for again as the page changes while there is none. */
+async function byName(page: PagePort, name: string, op: ControlAct['op']): Promise<Found> {
+  const end = Date.now() + LATE_MS
+  for (;;) {
+    const seen = await page.snapshot({ named: name })
+    const found = named(seen.elements, name, op)
+    if ('ref' in found) return { ref: found.ref, epoch: seen.epoch }
+    const left = end - Date.now()
+    if (found.none !== true || page.changed === undefined || left <= 0) return found
+    await page.changed(Math.min(left, ANYWAY_MS))
+  }
+}
+
 /** The control `at` names for an act `op`: by its ref, by a point, or by its name in the page. */
 async function find({ page, known }: Call, at: string, op: ControlAct['op']): Promise<Found> {
   const { issued, lies } = known
   const ref = controlRef(at)
-  if (ref === null) {
-    const seen = await page.snapshot({ named: at.trim() })
-    const found = named(seen.elements, at.trim(), op)
-    return 'ref' in found ? { ref: found.ref, epoch: seen.epoch } : found
-  }
+  const isToolbar = TOOLBAR.some((control) => control === ref)
+  if (ref === null || (isToolbar && page.toolbar === undefined)) return byName(page, at.trim(), op)
   if (isPoint(ref)) return { ref: inTheView(ref, lies), epoch: issued ?? '' }
-  if (TOOLBAR.some((control) => control === ref)) return { ref, epoch: issued ?? '' }
+  if (isToolbar) return { ref, epoch: issued ?? '' }
   if (issued !== null) return { ref, epoch: issued }
   return { why: `no snapshot of this tab named ${ref}; read the page for its refs` }
 }
@@ -104,7 +119,7 @@ async function done(call: Call, act: ControlAct): Promise<string> {
   const from = await find(call, act.at, act.op)
   if ('why' in from) throw new Missed(act.at.trim(), from.why)
   const toolbar = TOOLBAR.find((control) => control === from.ref)
-  if (toolbar !== undefined) {
+  if (toolbar !== undefined && page.toolbar !== undefined) {
     await page.toolbar(toolbar)
     return saidAct(act, from.ref)
   }
@@ -116,12 +131,15 @@ async function done(call: Call, act: ControlAct): Promise<string> {
   }
   const probe: ProbeAct = { op: act.op, ...from, ...(value === undefined ? {} : { value }) }
   try {
-    const { drawn } = await page.act(probe)
+    const { drawn, on, adds } = await page.act(probe)
     if (drawn !== undefined) await pick(page, probe, drawn)
+    return saidAct(act, from.ref, {
+      ...(on === undefined ? {} : { on }),
+      ...(adds === undefined ? {} : { adds }),
+    })
   } catch (error) {
     throw new Missed(from.ref, message(error))
   }
-  return saidAct(act, from.ref)
 }
 
 /** Why an act was not done, and the control it was for. */
@@ -202,6 +220,19 @@ async function state({ page, input }: Call): Promise<{ state: string; epoch: str
   }
 }
 
+/** A call carried out, its page not read yet: `tell` reads it as it is then. */
+export interface Carried {
+  readonly report: string
+  readonly missed: boolean
+  readonly tell: () => Promise<Interacted>
+}
+
+const carried = (call: Call, missed: boolean): Carried => ({
+  report: call.report.join('\n\n'),
+  missed,
+  tell: () => answer(call, missed),
+})
+
 /** The call's answer: its report with what the page told, and the page as it is now. */
 async function answer(call: Call, missed: boolean): Promise<Interacted> {
   const now = await state(call)
@@ -244,7 +275,8 @@ async function typed(call: Call): Promise<boolean> {
     if (keys.length > 0) {
       const delay = Math.min(num(input['key_delay_ms']) ?? DEFAULT_KEY_DELAY_MS, MAX_KEY_DELAY_MS)
       await press(page, keys, delay)
-      report.push(`Pressed ${keys.length} keys.`)
+      const came = page.came?.() ?? null
+      report.push(`Pressed ${keys.length} keys.${came === null ? '' : ` ${came}`}`)
     }
     return false
   } catch (error) {
@@ -263,18 +295,28 @@ function armed({ page, input }: Call): void {
   page.dialog({ accept: !refuse, text: refuse || agree ? null : said })
 }
 
-/**
- * The call's fields carried out on `page`, in order, then the page as it is. `known` is what the
- * agent last read of this tab: the refs it gives are that snapshot's, the places that picture's.
- */
+/** The call's fields carried out on `page`, in order, then the page as it is. */
 export async function runInteract(
   page: PagePort,
   input: Input,
   url: string | null,
   known: Known,
 ): Promise<Interacted> {
+  return (await carryOut(page, input, url, known)).tell()
+}
+
+/**
+ * The call's fields carried out on `page`, in order. `known` is what the agent last read of this
+ * tab: the refs it gives are that snapshot's, the places that picture's.
+ */
+export async function carryOut(
+  page: PagePort,
+  input: Input,
+  url: string | null,
+  known: Known,
+): Promise<Carried> {
   const call: Call = { page, input, known, report: [] }
-  const stopped = () => answer({ ...call, input: {} }, true)
+  const stopped = () => carried({ ...call, input: {} }, true)
   armed(call)
   if (url !== null) {
     try {
@@ -297,7 +339,7 @@ export async function runInteract(
     missed ||= !said.shown
     call.report.push(said.text)
   }
-  return answer(call, missed)
+  return carried(call, missed)
 }
 
 async function waitFor(page: PagePort, wanted: string, most: number) {

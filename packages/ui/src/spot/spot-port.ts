@@ -56,6 +56,9 @@ export type SpotTold =
     }
   /** The person clicked or typed in the app under the open window: they may have chosen something. */
   | { readonly kind: 'touched'; readonly desk: number }
+  /** The pointer came to the folded window, or left it: the system tells its page of none where the
+   *  window has no keys. */
+  | { readonly kind: 'pointed'; readonly is: boolean }
   /** What is open changed: the next session is made ready for it. */
   | { readonly kind: 'now'; readonly now: SpotNow }
   | { readonly kind: 'refused'; readonly why: SpotRefusal }
@@ -89,6 +92,8 @@ interface SpotSize {
   readonly keys: boolean
   /** The stack alone, only to be noticed: it stands over every app and never takes the keys. */
   readonly corner: boolean
+  /** Nothing in that stack goes on or waits: over a full screen it is not wanted. */
+  readonly quiet: boolean
 }
 
 export interface SpotPort {
@@ -107,7 +112,9 @@ export interface SpotPort {
   readonly put: (desk: number, text: string, how: SpotHow) => Promise<SpotPut>
   /** Shows the window at the size its page is drawn; `keys`, it takes the keyboard. */
   readonly size: (size: SpotSize) => void
-  /** The keys are the app's again, and the window out of sight; `stays`: the stack is drawn in its
+  /** Opens the window over the app in front, as the shortcut does. */
+  readonly open: () => void
+  /** The keys are the app's again, and the window out of sight; `stays`: it is drawn folded in its
    *  place at once. `desk`: what it was open over; one opened over another meanwhile stays. */
   readonly leave: (desk: number | null, stays: boolean) => void
   /** Nothing more is asked of that app and window. */

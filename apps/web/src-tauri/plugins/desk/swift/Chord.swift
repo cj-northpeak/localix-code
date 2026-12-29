@@ -85,11 +85,12 @@ struct Chord: Equatable, Sendable {
     }
 }
 
-/// The question `keys`, and its answer.
+/// The question `keys`.
 @available(macOS 13, *)
 struct KeysAsk: Decodable, Sendable {
     let keys: [String]
     var delay: Int?
+    var place: Where?
 
     /// One call presses so many at most, and for so long.
     static let most = 500
@@ -105,5 +106,3 @@ struct KeysAsk: Decodable, Sendable {
         return all
     }
 }
-
-struct Pressed: Encodable, Equatable, Sendable { let pressed: Int }

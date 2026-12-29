@@ -16,6 +16,12 @@ final class Front {
     private(set) var here: Here?
     /// The window that was looked at, until it is left: it can be asked about after a text is put there too.
     private(set) var seen: Seen?
+    /// What was done last, whose window may still come (`Follow.swift`).
+    var led: Led?
+    /// What was worked in before the app that has come in front by it: gone back to once that one is left.
+    var from: Seen?
+    /// That app has come, and nobody has read it yet.
+    var isUnread = false
     /// The controls of it that an outline has named.
     var refs = Refs("")
     /// The last of the questions, one after another.
@@ -23,9 +29,19 @@ final class Front {
     /// A read that is still under way.
     private var reading: Task<Void, Never>?
     /// The window's picture, where the read began one.
-    private var picture: Task<Data, Error>?
-    /// Which text is read: another one, or none, has another.
+    private var picture: Task<Picture, Error>?
+    /// Where the last picture that was shown was taken: a place in it can be pressed.
+    private(set) var shown: Shown?
+    /// The controls of what the system shows over every app that an outline has named.
+    var over = Refs("")
+    /// Each app that is worked in, heard until its window is left.
+    private var ears: [pid_t: Quiet] = [:]
+    /// Which text is read: another one, or none, has another, and so has every other window there ever was: what an outline of
+    /// one has named is nobody's in the next.
     private var turn = 0
+    private static var turns = 0
+    /// How often the work went on in another app.
+    private var moves = 0
     let clipboard: Paste
 
     init(clipboard: Paste = .shared) { self.clipboard = clipboard }
@@ -93,7 +109,7 @@ final class Front {
                 here = looking.reading.map { Here(source: $0.source, app: last.app, title: looking.look.spot.window.title) }
                 let root = looking.root ?? last.root
                 seen = Seen(turn: turn, app: last.app, root: root, focus: looking.focus, place: looking.place)
-                refs = Refs("\(turn)")
+                (refs, shown) = (Refs("\(turn)"), nil)
                 told(.success(try Self.written(looking.look)))
             } catch {
                 told(.failure(error))
@@ -105,17 +121,27 @@ final class Front {
 
     /// Takes the picture of the window it was read in, the one begun with the read first.
     func shot(_ told: @escaping @MainActor (Data?) -> Void) {
-        guard let app = here?.app ?? seen?.app, Access.sees else { return told(nil) }
-        let (asked, begun, field, seen) = (turn, picture, here?.source.field, seen)
-        picture = nil
+        guard here != nil || seen != nil, Access.sees else { return told(nil) }
+        let asked = turn
         Task {
+            // What was done may have opened another window, and the one begun with the read is not of it.
+            let seen = try? await followed(asked)
+            guard asked == turn else { return told(nil) }
+            let (begun, field) = (picture, seen?.moved == true ? nil : here?.source.field)
+            picture = nil
+            guard let app = seen?.moved == true ? seen?.app : here?.app ?? seen?.app else { return told(nil) }
+            let isDesktop = await seen?.isDesktop() == true
             var taking = begun
             if taking == nil {
                 let (place, window) = await (field?.place ?? seen?.place, off { seen?.root.frame })
-                taking = Reading.picture(of: app, at: place, in: window)
+                taking = isDesktop ? Reading.desktop(of: app, round: place) : Reading.picture(of: app, at: place, in: window)
             }
-            let data = try? await taking?.value
-            told(asked == turn ? data : nil)
+            let taken = try? await taking?.value
+            guard asked == turn, let taken else { return told(nil) }
+            if !isDesktop { await pictured(taken.shown.frame, asked) }
+            guard asked == turn else { return told(nil) }
+            shown = taken.shown
+            told(taken.data)
         }
     }
 
@@ -143,21 +169,49 @@ final class Front {
 
     func forget() {
         spend()
-        (seen, refs) = (nil, Refs(""))
+        (seen, led, from, isUnread) = (nil, nil, nil, false)
+        (refs, over, shown) = (Refs(""), Refs("\(turn).over"), nil)
+        for ear in ears.values { ear.stop() }
+        ears = [:]
+    }
+
+    /// The work goes on in another window of the app, whose picture nobody has; or in one of another app, `over`, which is to be
+    /// read first and has none of the names there were.
+    func goes(to root: Node, of over: NSRunningApplication? = nil, _ turn: Int) async {
+        let id = over?.processIdentifier ?? seen?.id ?? 0
+        let focus = await off { try? Field.focus(in: id) }
+        guard let last = seen, last.turn == turn else { return }
+        seen = Seen(turn: turn, app: over ?? last.app, root: root, focus: focus, place: nil, moved: true)
+        picture?.cancel()
+        (picture, shown) = (nil, nil)
+        guard let over, over != last.app else { return }
+        moves += 1
+        (from, led, isUnread) = (over == from?.app ? nil : last, nil, true)
+        refs = Refs("\(turn).\(moves)")
+    }
+
+    /// The one who hears that app, from now until the window is left.
+    func ear(of app: pid_t) -> Quiet {
+        if let ear = ears[app] { return ear }
+        let ear = Quiet(to: app)
+        ears[app] = ear
+        return ear
     }
 
     /// What was read is nobody's any more, nor what is still being read.
     private func spend() {
-        turn += 1
+        Self.turns += 1
+        turn = Self.turns
         reading?.cancel()
         picture?.cancel()
         (here, reading, picture) = (nil, nil, nil)
     }
 
-    /// The app has the keys, and is in front: the person may be in another by now.
-    func toFront(_ app: NSRunningApplication, field: Bool) async throws(Untaken) {
-        guard await Paste.until({ !Self.cardHasKeys }) else { throw .untaken }
+    /// The app is in front: the person may be in another by now. It has the `keys` too, but for what the pointer alone does.
+    func toFront(_ app: NSRunningApplication, field: Bool, keys: Bool = true) async throws(Untaken) {
+        if keys, await !Paste.until({ !Self.cardHasKeys }) { throw .untaken }
         if app.isActive {
+            guard keys else { return }
             // It may be this one, whose window gets no keys by itself as the card goes.
             if NSApp?.isActive == true, NSApp.keyWindow == nil { NSApp.windows.first { $0.isVisible && $0.canBecomeMain }?.makeKey() }
             return

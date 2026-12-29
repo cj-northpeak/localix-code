@@ -1,9 +1,8 @@
 /**
  * The window over another app (docs/ui.md "Over other apps"), the whole page of a small window of
  * its own: what can be done where the person is, over the same composer a chat has, the app
- * attached to it as an open file is (`spot-open.tsx`), and over it the stack of the other apps' talks
- * (`spot-stack.tsx`), which stands alone while the window is shut; or why there is nothing to do
- * there. It is always in the same corner of the screen and grows up from its foot. The shell shows
+ * attached to it as an open file is (`spot-open.tsx`); or why there is nothing to do there. Folded
+ * (`spot-stack.tsx`) it is its button and what goes on in other apps. It is always in the same corner of the screen and grows up from its foot. The shell shows
  * the window at just the size it is drawn, so nothing here is laid out by the window's.
  */
 import type { ViewState } from '@localix-code/contracts'
@@ -11,12 +10,13 @@ import type { MouseEvent } from 'react'
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 
 import { Button } from '../controls/button.tsx'
+import { SpotFold } from './spot-fold.tsx'
 import { SpotOpen } from './spot-open.tsx'
 import type { SpotPort, SpotRefusal } from './spot-port.ts'
 import type { SpotState } from './spot-state.ts'
 import type { SpotTalk } from './spot-talk.ts'
 import { atRest } from './spot-state.ts'
-import { SpotStack, StackAsk, useStack, useUnfolded } from './spot-stack.tsx'
+import { SpotFolded, SpotStack, StackAsk, useStack } from './spot-stack.tsx'
 
 const REFUSED: { readonly [W in SpotRefusal]: string } = {
   reads: 'Localix Wing may not read other apps yet',
@@ -28,7 +28,8 @@ const REFUSED: { readonly [W in SpotRefusal]: string } = {
  *  Nothing while a text is put in, which it is out of sight for, and its size anew after. */
 function useSize(port: SpotPort, state: SpotState) {
   const corner = state.stage === 'gone'
-  const none = corner && atRest(state.works).length === 0
+  const quiet = atRest(state.works).length === 0
+  const none = corner && quiet && state.away
   const box = useRef<HTMLDivElement>(null)
   const { turn, stage, putting } = state
   useLayoutEffect(() => {
@@ -42,6 +43,7 @@ function useSize(port: SpotPort, state: SpotState) {
         height: Math.ceil(height),
         keys: stage === 'open',
         corner,
+        quiet,
       }
       const said = JSON.stringify(size)
       if (said === told || size.width === 0) return
@@ -52,7 +54,7 @@ function useSize(port: SpotPort, state: SpotState) {
     const watch = new ResizeObserver(tell)
     watch.observe(node)
     return () => watch.disconnect()
-  }, [port, turn, stage, corner, none, putting])
+  }, [port, turn, stage, corner, quiet, none, putting])
   return box
 }
 
@@ -67,13 +69,14 @@ function Refused(props: {
     talk.leave()
   }
   return (
-    <div className="lx-spot-refused lx-arrive" onClick={why === 'reads' ? undefined : talk.leave}>
+    <div className="lx-spot-refused lx-arrive">
       <span role="status">{REFUSED[why]}</span>
       {why === 'reads' ? (
         <Button small onClick={allow}>
           Allow…
         </Button>
       ) : null}
+      <SpotFold talk={talk} />
     </div>
   )
 }
@@ -92,15 +95,11 @@ export function SpotWindow(props: {
   const { talk, port, view } = props
   const state = useSyncExternalStore(talk.subscribe, talk.state)
   const box = useSize(port, state)
-  const lines = useUnfolded()
   const gone = state.stage === 'gone'
   const works = gone ? atRest(state.works) : state.works
   const { asks, rest, fold, unfold } = useStack(works, view)
-  if (gone && works.length === 0) return null
-  const stack =
-    rest.length === 0 ? null : (
-      <SpotStack all={rest} lines={lines} talk={talk} port={port} unfold={unfold} />
-    )
+  if (gone && works.length === 0 && state.away) return null
+  const stack = { all: rest, talk, port, unfold }
   return (
     <div ref={box} className="lx-spot-room">
       <div className="lx-ground lx-spot" data-rest={gone || undefined} onMouseDown={keepKeys}>
@@ -111,15 +110,19 @@ export function SpotWindow(props: {
             {asks === undefined ? null : (
               <StackAsk stood={asks} fold={fold} talk={talk} port={port} />
             )}
-            {gone || lines ? stack : null}
-            {gone ? null : (
+            {gone ? (
+              // A question alone is enough to look at.
+              asks === undefined || rest.length > 0 ? (
+                <SpotFolded {...stack} lines={state.pointed || state.news} />
+              ) : null
+            ) : (
               <SpotOpen
                 key={state.turn}
                 state={state}
                 talk={talk}
                 port={port}
                 view={view}
-                others={lines ? null : stack}
+                others={<SpotStack {...stack} lines={false} />}
               />
             )}
           </>

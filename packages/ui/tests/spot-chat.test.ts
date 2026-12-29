@@ -41,7 +41,7 @@ test('it is written as the person read it, and the window shuts before', async (
   talk.chat()
   expect(talk.state().stage).toBe('gone')
   expect(called).toEqual([
-    'leave',
+    'folds',
     `chat This began in Localix Wing over Mail, “Cats”
 
 The text there:

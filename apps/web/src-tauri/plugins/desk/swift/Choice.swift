@@ -9,19 +9,23 @@ extension Hand {
         let words: String
     }
 
-    func select(_ wanted: String, in facts: Facts) async throws(Words) {
+    /// An open menu that has told nothing of its items for so long never does.
+    private static let silent = Duration.milliseconds(200)
+
+    func select(_ wanted: String, in facts: Facts) async throws(Words) -> String? {
         let node = facts.node
         switch facts.role {
         case kAXPopUpButtonRole, kAXMenuButtonRole: try await fromMenu(wanted, of: node)
         // It takes what is typed, one of its own or not.
-        case kAXComboBoxRole, kAXTextFieldRole: try await act("type", on: node, to: nil, wanted)
+        case kAXComboBoxRole, kAXTextFieldRole: return try await act("type", on: node, to: nil, wanted)
         default:
             let options = await off { Self.options(in: node) }
             let one = try Self.one(wanted, of: options)
-            if await chosen(one.node) { return }
-            if await does(kAXPressAction, one.node) { return }
+            if await chosen(one.node) { return nil }
+            if await does(kAXPressAction, one.node) { return nil }
             await Pointer.click(at: try await point(of: one.node))
         }
+        return nil
     }
 
     private func fromMenu(_ wanted: String, of node: Node) async throws(Words) {
@@ -34,12 +38,17 @@ extension Hand {
         if opened {
             guard await does(kAXPressAction, node) else { throw Words("it opens no list to pick from") }
             let app = app
+            var open: ContinuousClock.Instant?
             _ = await Paste.until {
                 options = await off { Self.menu(of: node, or: Node(app: app)) }
-                return !options.isEmpty
+                if !options.isEmpty { return true }
+                // Some open it and never say what is in it.
+                if open == nil, await off({ Window.hasMenu(of: app) }) { open = .now }
+                return open.map { $0.duration(to: .now) >= Self.silent } == true
             }
         }
-        if opened, options.isEmpty, await off({ Self.isMenuOpen(in: app) }) { return try await typed(wanted, has) }
+        // Letters typed with no menu open would go into the page.
+        if opened, options.isEmpty, await off({ Window.hasMenu(of: app) }) { return try await typed(wanted, has) }
         let one: Option
         do { one = try Self.one(wanted, of: options) } catch {
             if opened { Chord("Escape")?.press(in: app) }
@@ -61,14 +70,6 @@ extension Hand {
         let took = await Paste.until(within: .seconds(1)) { await off { Self.found(wanted, in: [has()]) != nil } }
         let now = await off(has)
         if !took { throw Words("no option \"\(wanted.tidy.first(80))\" was picked; it is \"\(now.first(60))\" now") }
-    }
-
-    /// Letters typed with no menu open would go into the page.
-    private static func isMenuOpen(in app: pid_t) -> Bool {
-        let all = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[CFString: Any]] ?? []
-        return all.contains {
-            $0[kCGWindowOwnerPID] as? pid_t == app && $0[kCGWindowLayer] as? Int == Int(CGWindowLevelForKey(.popUpMenuWindow))
-        }
     }
 
     /// The items of the menu a button has open, which some apps hang on the app and not on the button.

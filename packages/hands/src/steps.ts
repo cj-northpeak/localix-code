@@ -2,11 +2,13 @@
  * Several steps in one call (`{"action": "steps"}`): each an action's object or a short command's
  * string (`short.ts`). Every step is checked before the first runs; they run in order, and the
  * first that fails or misses stops the rest, and so does the person, before the next begins. The
- * answer is a line a step and, once, the page of the last step run.
+ * answer is a line a step and, once, the page of the last step run: a step that is not the call's
+ * last may leave its page unread (`later`), and it is read only where the call ends there.
  */
 import type { Done } from './page.ts'
 import { message, unread } from './interact.ts'
-import type { KeyPrefix } from './keys.ts'
+import type { TabWords } from './keys.ts'
+import { CHROMES } from './keys.ts'
 import { stepOf } from './short.ts'
 
 /** One step, as an action's fields. */
@@ -26,13 +28,13 @@ export const STEP_ACTIONS = ['open', 'interact', 'screenshot', 'guide'] as const
 const named = (given: Step): Step =>
   'action' in given || Object.keys(given).length === 0 ? given : { action: 'interact', ...given }
 
-/** One step read and checked, its tab keyed under `prefix`; `last` whether it is the call's last. */
-function planned(given: unknown, at: number, last: boolean, prefix: KeyPrefix): Step {
+/** One step read and checked, its tab one of `tabs`; `last` whether it is the call's last. */
+function planned(given: unknown, at: number, last: boolean, tabs: TabWords): Step {
   const said = (why: string) => new Error(`step ${at + 1}: ${why}`)
   let step: Step
   if (typeof given === 'string') {
     try {
-      step = stepOf(given, prefix)
+      step = stepOf(given, tabs)
     } catch (error) {
       throw said(`${message(error)}; nothing was done`)
     }
@@ -62,8 +64,13 @@ function planned(given: unknown, at: number, last: boolean, prefix: KeyPrefix): 
 }
 
 /** Every step as an action, each checked: a step that is wrong is refused before any runs. A
- *  short step's tab is a key under `prefix`, the tabs' own. */
-export function planSteps(given: unknown, prefix: KeyPrefix = ''): Step[] {
+ *  short step's tab is one of `tabs`. `tab`: the one the call itself names, which its steps are in
+ *  until one names another or opens one. */
+export function planSteps(
+  given: unknown,
+  tabs: TabWords = CHROMES,
+  tab: string | null = null,
+): Step[] {
   if (!Array.isArray(given) || given.length === 0) {
     throw new Error(
       "`steps` is a list of steps, each an action's object or a command's string (`click e12`): nothing was done",
@@ -74,7 +81,14 @@ export function planSteps(given: unknown, prefix: KeyPrefix = ''): Step[] {
       `a call runs at most ${MOST_STEPS} steps, not ${given.length}: nothing was done`,
     )
   }
-  return given.map((step: unknown, at) => planned(step, at, at === given.length - 1, prefix))
+  let here = tab
+  return given.map((one: unknown, at) => {
+    const step = planned(one, at, at === given.length - 1, tabs)
+    if (typeof step['tab'] === 'string') here = step['tab']
+    else if (step['action'] === 'open') here = null
+    else if (here !== null && step['action'] !== 'guide') return { ...step, tab: here }
+    return step
+  })
 }
 
 /** Why nothing more may begin, by what `goesOn` throws; null while it may. */
@@ -94,9 +108,16 @@ function left(at: number, total: number): string {
   return `Stopped at step ${at} of ${total}: ${undone}.`
 }
 
-/** What runs one step, and what is done between two (the caller's reads of its pages restored). */
+/** The answer of a call cut before a step, by the person (`stop`) or by its time: its page is still
+ *  told then, but once they have stopped it nothing more is looked at. */
+async function cut(before: Done, stop: string | null, lines: readonly string[]): Promise<Done> {
+  const { state } = stop === null && before.later ? await before.later() : before
+  return { report: lines.join('\n'), state, missed: true }
+}
+
+/** What runs one step; `last` whether it is the call's last. */
 export interface StepRunner {
-  (step: Step): Promise<Done>
+  (step: Step, last: boolean): Promise<Done>
 }
 
 /** The steps run in order until one fails or misses; `between` runs before each but the first, and
@@ -115,15 +136,16 @@ export async function runSteps(
     const number = at + 1
     if (at > 0) {
       const late = now() - started > MOST_MS ? "The call's 60 s ran out" : null
-      const why = stopped(between) ?? late
+      const stop = stopped(between)
+      const why = stop ?? late
       if (why !== null) {
         lines.push(`${why}. ${left(at, total)}`)
-        return { ...before, report: lines.join('\n'), missed: true }
+        return cut(before, stop, lines)
       }
     }
     let out: Done
     try {
-      out = await run(step)
+      out = await run(step, number === total)
     } catch (error) {
       if (total === 1) throw error
       lines.push(`${number}. ${message(error)}`)

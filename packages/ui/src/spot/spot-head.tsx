@@ -1,43 +1,73 @@
 /**
- * The first line of the window over other apps: the app it is of and what of it a message takes
- * (`spot-scope.ts`), as a line chosen there; then the stack's other apps, a new session, and the way
- * out. An agent at work is not stopped by that: the window folds into the stack.
+ * The first line of the window over other apps, where there is something to say in it: what the person
+ * has chosen in the app (`spot-scope.ts`), as a line chosen in a file is, or what they asked, whose
+ * press unfolds all of the talk; then the stack's other apps, a new session, and Fold.
  */
 import type { ReactNode } from 'react'
 
 import { IconButton } from '../controls/button.tsx'
+import { Icon } from '../icons/icon.tsx'
 import { onMac } from '../workspace/key-table.ts'
 import { keyLabel } from '../workspace/keys.ts'
 import { AppIcon } from './app-icon.tsx'
+import { SpotFold } from './spot-fold.tsx'
 import type { SpotPort } from './spot-port.ts'
 import { scopeOf } from './spot-scope.ts'
 import type { SpotState } from './spot-state.ts'
 import type { SpotTalk } from './spot-talk.ts'
+
+/** What was asked last, and all of the talk behind it: its steps, and what was said before. */
+export interface Talked {
+  readonly asked: string
+  readonly whole: boolean
+  readonly turn: () => void
+}
+
+function Asked({ asked, whole, turn }: Talked) {
+  return (
+    <button
+      type="button"
+      className="lx-spot-asked"
+      aria-expanded={whole}
+      title={whole ? 'Show the answer alone' : 'Show the whole session'}
+      onClick={turn}
+    >
+      <span className="lx-spot-note">{asked}</span>
+      <Icon name={whole ? 'chevron-down' : 'chevron-right'} size={12} />
+    </button>
+  )
+}
 
 export function SpotHead(props: {
   readonly state: SpotState
   readonly talk: SpotTalk
   readonly port: SpotPort
   readonly busy: boolean
-  /** Something was asked in it: a new session is another one. */
-  readonly begun: boolean
+  /** Something was asked in it; null, the line says what a question would be of. */
+  readonly talked: Talked | null
   readonly others: ReactNode
 }) {
-  const { state, talk, port, busy, begun, others } = props
+  const { state, talk, port, busy, talked, others } = props
   const { look, desk } = state
   if (look === null || desk === null) return null
   const { app } = look.spot
   const { says, chosen } = scopeOf(look)
   return (
     <div className="lx-spot-head">
-      <AppIcon app={app} desk={desk} port={port} />
-      <span className="lx-spot-app">{app.name}</span>
-      <span className="lx-spot-note" data-chosen={chosen || undefined} title={says}>
-        {says}
-      </span>
+      <AppIcon app={app} desk={desk} port={port} mark={busy ? 'spinner' : null} />
+      {talked === null ? (
+        <>
+          <span className="lx-spot-app">{app.name}</span>
+          <span className="lx-spot-note" data-chosen={chosen || undefined} title={says}>
+            {says}
+          </span>
+        </>
+      ) : (
+        <Asked {...talked} />
+      )}
       <span className="lx-spot-gap" />
       {others}
-      {begun && !busy ? (
+      {talked !== null && !busy ? (
         <IconButton
           icon="plus"
           size="sm"
@@ -46,12 +76,7 @@ export function SpotHead(props: {
           onClick={talk.anew}
         />
       ) : null}
-      <IconButton
-        icon={busy ? 'chevron-down' : 'cross'}
-        size="sm"
-        label={busy ? 'Fold' : 'Close'}
-        onClick={talk.leave}
-      />
+      <SpotFold talk={talk} />
     </div>
   )
 }

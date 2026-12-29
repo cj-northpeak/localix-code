@@ -7,6 +7,14 @@ import ApplicationServices
 struct ActAsk: Decodable, Sendable {
     let op: String
     var ref, epoch, value: String?
+    /// A place of the last picture where no control stands.
+    var at: At?
+    var place: Where?
+    /// The person was asked about this very act, and said yes.
+    var asked: Bool?
+
+    /// What may bring another page. A text that is written brings none.
+    static let presses: Set = ["click", "double"]
 }
 
 @available(macOS 13, *)
@@ -17,6 +25,8 @@ struct Hand: Sendable {
     let behind: @MainActor @Sendable () async -> Bool
     /// Has the app come in front with the keys its own: only then can it be clicked, pasted or typed into.
     let front: @MainActor @Sendable () async throws(Words) -> Void
+    /// Has it come in front, whoever has the keys: the wheel turns what is under the pointer.
+    let inSight: @MainActor @Sendable () async throws(Words) -> Void
 
     private static let soon = Duration.milliseconds(500)
     /// A form may keep a button off until its server has said yes.
@@ -24,37 +34,47 @@ struct Hand: Sendable {
     /// A press of these opens a menu.
     private static let menus: Set = [kAXPopUpButtonRole, kAXMenuButtonRole]
 
-    /// `to`: where a drag lets go.
-    func act(_ op: String, on node: Node, to: Node?, _ value: String) async throws(Words) {
+    /// `to`: where a drag lets go. What it says is what the agent is to know beside that it was done.
+    func act(_ op: String, on node: Node, to: Node?, _ value: String, asked: Bool = false) async throws(Words) -> String? {
         guard let facts = await off({ Facts(node) }) else { throw Words("stale: the control is gone") }
-        if op == "hover" { return await Pointer.move(to: try await point(of: node)) }
-        try await enabled(facts)
+        if op != "hover" { try await enabled(facts) }
         switch op {
-        case "type": try await type(value, into: facts)
-        case "select": try await select(value, in: facts)
+        case "hover": await Pointer.move(to: try await point(of: node))
+        case "type": return try await type(value, into: facts)
+        case "select": return try await select(value, in: facts)
         case "click": try await click(facts)
         case "double":
-            if await does("AXOpen", node) { return }
+            if await opens(node) { return nil }
             await Pointer.click(at: try await point(of: node), times: 2)
         case "context":
             if await behind() { try await front() }
-            if await does(kAXShowMenuAction, node) { return }
+            if await does(kAXShowMenuAction, node) { return nil }
             await Pointer.click(at: try await point(of: node), .right)
         case "drag":
             guard let to else { throw Words("a drag needs the ref of the control it lets go over, as its value") }
-            _ = try await point(of: node)
-            let end = try await point(of: to)
-            // To bring the one into sight may have moved the other out of it.
-            let start = try await point(of: node, shown: true)
-            await Pointer.drag(from: start, to: end)
+            try await drag(node, to: to, asked: asked)
         default: throw Words("there is no way to \(op.first(20)) a control here")
         }
+        return nil
     }
 
     // Pressing
 
     func does(_ action: String, _ node: Node) async -> Bool {
         await off { node.actions.contains(action) && node.perform(action) }
+    }
+
+    /// The Finder opens a file as it is told to, and says that it has no such attribute: pressed twice after that, it would
+    /// open once more.
+    private func opens(_ node: Node) async -> Bool {
+        await off {
+            // A row is opened by the name in it.
+            let isRow = node.string(kAXRoleAttribute) == kAXRowRole
+            let cells = isRow ? node.nodes(kAXChildrenAttribute, most: 3).flatMap { [$0] + $0.nodes(kAXChildrenAttribute, most: 5) } : []
+            guard let node = ([node] + cells).first(where: { $0.actions.contains("AXOpen") }) else { return false }
+            let said = node.there { AXUIElementPerformAction(node.raw, "AXOpen" as CFString) }
+            return [.success, .cannotComplete, .attributeUnsupported].contains(said)
+        }
     }
 
     private func click(_ facts: Facts) async throws(Words) {
@@ -64,11 +84,20 @@ struct Hand: Sendable {
             if await focus(node) { return }
         } else {
             if Self.menus.contains(facts.role), await behind() { try await front() }
+            // A command of a menu that has shut says that it was pressed, and does nothing.
+            if facts.role == kAXMenuItemRole, await off({ Self.isShut(node) }) { throw Words("stale: the menu it stood in is shut") }
             if await does(kAXPressAction, node) { return }
             if await does(kAXPickAction, node) { return }
             if await chosen(node) { return }
         }
         await Pointer.click(at: try await point(of: node))
+    }
+
+    private static func isShut(_ command: Node) -> Bool {
+        if Window.hasMenu(of: command.owner) { return false }
+        // One that a window draws itself is of no menu of the system's, and needs none open.
+        let round = command.upwards().compactMap { $0.string(kAXRoleAttribute) }
+        return round.contains(kAXMenuRole) || !round.contains(kAXWindowRole)
     }
 
     /// A row that is chosen by being told to.
@@ -94,35 +123,46 @@ struct Hand: Sendable {
 
     // Writing
 
-    private func type(_ text: String, into facts: Facts) async throws(Words) {
+    private func type(_ text: String, into facts: Facts) async throws(Words) -> String? {
         let node = facts.node
         if facts.isSecret { throw Words("it holds a secret: the person types that themself") }
-        if facts.isToggle { return try await toggle(facts, text) }
+        if facts.isToggle {
+            try await toggle(facts, text)
+            return nil
+        }
         if facts.role == kAXPopUpButtonRole { return try await select(text, in: facts) }
         let was = await off { Was(node) }
         if was.isNumber { return try await number(text, in: node) }
-        if was.isDate { return try await date(text, in: node) }
+        if was.isDate {
+            try await date(text, in: node)
+            return nil
+        }
         guard facts.isText || was.settable else { throw Words("nothing can be typed into \(Self.said(facts))") }
-        if was.settable, await takes(node), await off({ node.set(kAXValueAttribute, text as CFString) }), await holds(text, node) { return }
+        if let file = await file(namedIn: facts) { return try await rename(file, in: node, to: text) }
+        // A page may write what a field is told to hold into the one with the caret, so there the caret has to be in it first.
+        let isBehind = await behind()
+        let hasCaret = isBehind && !was.inPage ? false : await focus(node)
+        if was.settable, hasCaret || !was.inPage, await off({ node.set(kAXValueAttribute, text as CFString) }), await holds(text, node) {
+            if was.inRow { _ = await does(kAXConfirmAction, node) }
+            guard await holds(text, node) else { throw Words("the app put back what was there") }
+            return hasCaret || was.inPage ? nil : "The field shows it, but whether the app has taken it is not known: look at what it changes."
+        }
         try await paste(text, over: node)
-    }
-
-    /// A text can be set in it. A page may write what a field is told to hold into the one with the caret, so there the caret
-    /// has to be in it first.
-    private func takes(_ node: Node) async -> Bool {
-        let inPage = await off { node.upwards().contains { $0.string(kAXRoleAttribute) == "AXWebArea" } }
-        if !inPage, await behind() { return true }
-        return await focus(node) || !inPage
+        return nil
     }
 
     /// What is in a control before it is written into.
     private struct Was: Sendable {
-        let isNumber, isDate, settable: Bool
+        let isNumber, isDate, settable, inPage: Bool
+        /// It is one of the names or values of a list: the app takes a new one as it is confirmed, and shows it before that.
+        let inRow: Bool
 
         init(_ node: Node) {
-            let value = node.value(kAXValueAttribute)
+            let (value, round) = (node.value(kAXValueAttribute), node.upwards().compactMap { $0.string(kAXRoleAttribute) })
             (isNumber, isDate) = (value is NSNumber, value is Date)
             settable = node.settable(kAXValueAttribute)
+            inPage = round.contains("AXWebArea")
+            inRow = !inPage && round.contains { $0 == kAXRowRole || $0 == kAXCellRole }
         }
     }
 
@@ -143,7 +183,7 @@ struct Hand: Sendable {
     }
 
     /// All that is in the field is selected and typed over, as a person would.
-    private func paste(_ text: String, over node: Node) async throws(Words) {
+    func paste(_ text: String, over node: Node) async throws(Words) {
         try await front()
         if await !focus(node) { await Pointer.click(at: try await point(of: node)) }
         // The keys go where the caret is: nothing is selected or put before it is known to be there.
@@ -221,26 +261,6 @@ struct Hand: Sendable {
         case "false", "off", "no", "0": false
         default: nil
         }
-    }
-
-    private func number(_ text: String, in node: Node) async throws(Words) {
-        guard let want = Double(text.tidy) else { throw Words("it takes a number") }
-        let stands: @Sendable () -> Bool = {
-            guard let now = node.value(kAXValueAttribute) as? NSNumber else { return false }
-            return abs(now.doubleValue - want) < 1e-6 * max(1, abs(want))
-        }
-        if await off({ node.set(kAXValueAttribute, want as CFNumber) && stands() }) { return }
-        // Step by step, while each brings it nearer.
-        let there = await off { () -> Bool in
-            var limit = Limit(.seconds(2), 200)
-            var far = Double.infinity
-            while !stands(), limit.spend(), let now = (node.value(kAXValueAttribute) as? NSNumber)?.doubleValue, abs(now - want) < far {
-                far = abs(now - want)
-                guard node.perform(now < want ? kAXIncrementAction : kAXDecrementAction) else { break }
-            }
-            return stands()
-        }
-        guard there else { throw Words("it does not take \(text.tidy.first(40))") }
     }
 
     private func date(_ text: String, in node: Node) async throws(Words) {

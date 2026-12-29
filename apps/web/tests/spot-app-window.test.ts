@@ -9,50 +9,12 @@ import type { PagePort } from '@localix-code/hands'
 
 import { dropHandsAsk, handsAskNow } from '@localix-code/ui'
 
-import { appPage, nothingKnown } from '../src/host/spot/app-page.ts'
+import { nothingKnown } from '../src/host/spot/app-known.ts'
+import { appPage } from '../src/host/spot/app-page.ts'
 import { appWindow } from '../src/host/spot/app-window.ts'
+import type { Asked } from './support/desk-shell.ts'
+import { SAFARI, shell } from './support/desk-shell.ts'
 import type { SpotShell } from '../src/host/platform/tauri-spot.ts'
-
-const OUTLINE = {
-  epoch: '1',
-  title: 'Registration',
-  url: 'https://a.example/form',
-  outline: '- textbox "Name" [ref=e1]\n- button "Send" [ref=e2]\n- button "Next" [ref=e3]',
-  elements: [
-    { ref: 'e1', role: 'textbox', name: 'Name' },
-    { ref: 'e2', role: 'button', name: 'Send' },
-    { ref: 'e3', role: 'button', name: 'Next' },
-    { ref: 'e4', role: 'switch', name: '', of: 'Books' },
-    { ref: 'e5', role: 'searchbox', name: 'Search' },
-  ],
-}
-
-const SAFARI = { desk: 1, name: 'Safari', settings: false }
-
-function shell() {
-  const asked: (readonly [string, unknown])[] = []
-  const answers: Readonly<Record<string, unknown>> = {
-    outline: OUTLINE,
-    act: {},
-    keys: { pressed: 1 },
-    scroll: { moved: true, at: 2, of: 5 },
-    'press-command': {},
-  }
-  const port = {
-    ask: (_desk: number, what: string, args: unknown) => {
-      asked.push([what, args])
-      return Promise.resolve(answers[what])
-    },
-    around: () => Promise.resolve({ before: 'All the words ', after: 'of it', page: '' }),
-    commands: () =>
-      Promise.resolve([
-        { path: ['File', 'Export As…'], keys: '', on: true },
-        { path: ['File', 'Print…'], keys: '⌘P', on: false },
-        { path: ['Mailbox', 'Erase Deleted Items'], keys: '', on: true },
-      ]),
-  } as unknown as SpotShell
-  return { port, asked, of: (name: string) => asked.filter(([what]) => what === name) }
-}
 
 let said: string[] = []
 afterEach(() => {
@@ -86,12 +48,12 @@ test('a press that may send waits for the person, and is not done when they say 
   const press = { op: 'click', ref: 'e2', epoch: '1' } as const
   expect(no.act(press)).rejects.toThrow('the person said no')
   expect(no.keys(['Enter'], 0)).rejects.toThrow('the person said no')
-  expect(said).toEqual(['Press “Send” in Safari?', 'Press Enter in Safari?'])
+  expect(said).toEqual(['Press “Send” in Safari?', 'Press Return in Safari?'])
   expect(at.of('act')).toEqual([])
   const yes = page(at.port, true)
   await yes.snapshot()
   await yes.act(press)
-  expect(at.of('act')).toEqual([['act', press]])
+  expect(at.of('act')).toEqual([['act', { ...press, asked: true }]])
 })
 
 test('Return in a search field finds, and in any other may send', async () => {
@@ -145,7 +107,25 @@ test('a menu’s command is found by its path, and one that cannot be undone wai
   const erase = app.act({ op: 'click', ref: 'menu:Mailbox › Erase Deleted Items', epoch: 'menu' })
   expect(erase).rejects.toThrow('the person said no')
   expect(said).toEqual(['Choose “Mailbox › Erase Deleted Items” in Safari?'])
+  expect(at.of('command')[0]).toEqual(['command', ['File', 'Export As…']])
+  expect(at.of('commands')).toEqual([])
   expect(at.of('press-command')).toEqual([['press-command', { path: ['File', 'Export As…'] }]])
+})
+
+test('a menu command that is not where it was looked for is offered from the others', async () => {
+  const tools = appWindow(shell().port, 's1', () => SAFARI)
+  const missed = await tools.call('window', { action: 'interact', click: 'File › Print Preview' })
+  expect([missed.isError, missed.text.includes('"View › Print Preview"')]).toEqual([true, true])
+})
+
+test('an app’s own Back is pressed by its name, and a miss is an error', async () => {
+  const at = shell()
+  const tools = appWindow(at.port, 's1', () => SAFARI)
+  const back = await tools.call('window', { action: 'interact', click: 'back' })
+  expect(back.text).toContain('Clicked "back" (e8).')
+  expect(at.of('act')).toEqual([['act', { op: 'click', ref: 'e8', epoch: '1' }]])
+  const forward = await tools.call('window', { action: 'interact', click: 'forward' })
+  expect(forward.isError).toBe(true)
 })
 
 test('the whole text is read a part at a time, and a text looked for', async () => {
@@ -154,7 +134,6 @@ test('the whole text is read a part at a time, and a text looked for', async () 
   expect(await app.seek({ text: 'next' })).toEqual({ found: 'here', screens: 2 })
   expect((await app.seek({ text: 'words of' })).found).toBe('folded')
   expect((await app.seek({ text: 'nowhere' })).found).toBe('none')
-  expect((await app.waitFor('of it', 500)).shown).toBe(true)
 })
 
 test('the tool has the app as its one tab, and nothing once the window is shut', async () => {
@@ -173,4 +152,112 @@ test('the tool has the app as its one tab, and nothing once the window is shut',
   app = null
   const shut = await tools.call('window', { action: 'interact' })
   expect([shut.isError, shut.text.includes('left the app')]).toEqual([true, true])
+})
+
+test('a wait is one question, which the desk answers as the words or a control come', async () => {
+  const at = shell()
+  expect(await page(at.port, true).waitFor('Light', 500)).toEqual({ shown: true, ms: 0 })
+  expect(at.asked).toEqual([['around', { waits: 'Light', within: 500 }]])
+})
+
+const PICTURE = { width: 1200, height: 800 }
+const seen = () => ({ ...nothingKnown(), picture: PICTURE })
+const AT = { x: 640, y: 380, ...PICTURE }
+const click = (ref: string) => ({ op: 'click', ref, epoch: '1' }) as const
+
+test('a place of the picture is the control under it, pressed and asked about as that', async () => {
+  const at = shell([{ ref: 'e2', role: 'button', name: 'Send' }])
+  const asks = (yes: boolean) => (words: string) => (said.push(words), Promise.resolve(yes))
+  const no = appPage(at.port, SAFARI, asks(false), seen())
+  expect(no.act(click('at 640,380'))).rejects.toThrow('the person said no')
+  expect(at.of('act')).toEqual([])
+  const yes = appPage(at.port, SAFARI, asks(true), seen())
+  expect(await yes.act(click('at 640,380'))).toEqual({
+    on: 'button “Send”',
+    adds: 'The person was asked “Press “Send” in Safari?” and said yes.',
+  })
+  expect(said).toEqual(['Press “Send” in Safari?', 'Press “Send” in Safari?'])
+  expect(at.of('outline')).toEqual([
+    ['outline', { at: AT }],
+    ['outline', { at: AT }],
+  ])
+  expect(at.of('act')).toEqual([['act', { op: 'click', ref: 'e2', epoch: '1', asked: true }]])
+})
+
+test('a place with no control always waits for the person, and only a pointer goes there', async () => {
+  const at = shell([])
+  const asks = (words: string) => (said.push(words), Promise.resolve(true))
+  const app = appPage(at.port, SAFARI, asks, seen())
+  expect(await app.act(click('at 640,380'))).toEqual({ on: 'a place with no name' })
+  expect(said).toEqual(['Click a place with no name in Safari?'])
+  expect(at.of('act')).toEqual([['act', { op: 'click', at: AT }]])
+  const typed = app.act({ op: 'type', ref: 'at 640,380', epoch: '1', value: 'Ada' })
+  expect(typed).rejects.toThrow('no control stands there')
+  const dropped = app.act({ op: 'drag', ref: 'e1', epoch: '1', value: 'at 640,380' })
+  expect(dropped).rejects.toThrow('no control stands there')
+  expect(at.of('act').length).toBe(1)
+})
+
+test('a place needs a picture the agent has seen', async () => {
+  const at = shell()
+  const press = page(at.port, true).act(click('at 640,380'))
+  expect(press).rejects.toThrow('take a `screenshot` first')
+  expect(at.asked).toEqual([])
+})
+
+test('a step but the last reads nothing, and its names are looked up as they are then', async () => {
+  const at = shell()
+  const tools = appWindow(at.port, 's1', () => SAFARI)
+  const steps = ['click Next', 'fill Name Ada', 'click e3']
+  await tools.call('window', { action: 'interact' })
+  const done = await tools.call('window', { action: 'steps', steps })
+  expect(done.text).toContain('3. app: Clicked e3.')
+  expect(at.asked.slice(1).map(([what, args]) => [what, (args as Asked)['named']])).toEqual([
+    ['outline', 'Next'],
+    ['act', undefined],
+    ['outline', 'Name'],
+    ['act', undefined],
+    ['act', undefined],
+    ['outline', undefined],
+  ])
+})
+
+test('a step that only reads tells what it read, though more steps follow', async () => {
+  const tools = appWindow(shell().port, 's1', () => SAFARI)
+  const steps = ['read app --in e1', 'click Next']
+  const done = await tools.call('window', { action: 'steps', steps })
+  const [first = '', second = ''] = done.text.split('2. app: ')
+  expect(first).toContain('button "Send" [e2]')
+  expect(second).toContain('Clicked "Next" (e3).')
+})
+
+test('the system’s own place is a tab, where an icon opens, any other press waits and a permission is never given', async () => {
+  const at = shell()
+  const tools = appWindow(at.port, 's1', () => SAFARI)
+  expect((await tools.call('window', { action: 'list' })).text).toContain('system (app)')
+  const read = await tools.call('window', { action: 'interact', tab: 'system' })
+  expect(read.text).toContain('icon "Clock" [e1]')
+  const leave = await tools.call('window', { action: 'interact', click: 'e2' })
+  expect(leave.text).toContain('a permission is the person’s to give')
+  const chosen = await tools.call('window', { action: 'interact', select: { e1: 'Allow' } })
+  expect(chosen.text).toContain('a permission is the person’s to give')
+  expect(handsAskNow('s1')).toBeNull()
+  const pressed = tools.call('window', { action: 'interact', tab: 'system', click: 'Clear All' })
+  while (handsAskNow('s1') === null) await Promise.resolve()
+  expect(handsAskNow('s1')?.words).toBe('Press “Clear All” in macOS?')
+  dropHandsAsk('s1')
+  expect((await pressed).text).toContain('the person said no')
+  expect(at.of('act')).toEqual([])
+  await tools.call('window', { action: 'interact', tab: 'system', click: 'Clock' })
+  expect(handsAskNow('s1')).toBeNull()
+  expect(at.of('act')).toHaveLength(1)
+  await tools.call('window', { action: 'steps', tab: 'system', steps: ['press Escape'] })
+  expect(at.of('keys')).toEqual([['keys', { keys: ['Escape'], place: 'system' }]])
+  const saidOf = async (name: string) =>
+    (await tools.call('window', { action: 'interact', tab: 'system', click: name })).text
+  expect(await saidOf('at 640,380')).toContain('a place is of the app’s picture')
+  expect(await saidOf('File › Print…')).toContain('the app’s own menu is in the tab `app`')
+  const shot = await tools.call('window', { action: 'screenshot', tab: 'system' })
+  expect(shot.text).toContain('Screenshot of the page (300x400).')
+  expect(shot.text).not.toContain('A place in it')
 })

@@ -1,37 +1,29 @@
 /**
- * The stack in the corner of the screen: the talks of the other apps, one for each. Small, it is a row
- * of the apps' pictures, each with how its talk stands; unfolded, a line for each with what its agent
- * is at and the way to stop it or put it away. Which of the two is the person's choice, and kept. A
- * press brings that app in front with its talk. A question unfolds by itself over the rest, to be
- * answered from any app, folds back where it can wait, and unfolds again by a press. The stack takes no key.
+ * The window folded into the corner of the screen, and the talks of the other apps in it, one for each.
+ * It is always there and small: its own button, and before it the pictures of the apps something goes on
+ * in, each with how its talk stands. Under the pointer, and for a moment as a talk ends, they are
+ * a line each, with what its agent is at and the way to stop it or put it away. A press brings that app
+ * in front with its talk. A question unfolds by itself over the rest, to be answered from any app,
+ * folds back where it can wait, and unfolds again by a press. None of it takes a key.
  */
 import type { SessionView, ViewState } from '@localix-code/contracts'
-import { useState, useSyncExternalStore } from 'react'
+import { useState } from 'react'
 
 import { Button, IconButton } from '../controls/button.tsx'
 import { Asks } from '../dock/asks.tsx'
 import { useHost } from '../host.tsx'
-import { keptSetting } from '../lib/preferences.ts'
 import { stopWords } from '../lib/session-facts.ts'
+import { withKeys } from '../workspace/keys.ts'
 import type { Mark } from './app-icon.tsx'
 import { AppIcon } from './app-icon.tsx'
 import type { HandsAsk } from './hands-ask.ts'
 import { useHandsAsks } from './hands-ask.ts'
 import { HandsAsked } from './hands-asked.tsx'
-import { turnedOf } from './result.ts'
+import { saysOf } from './spot-face.ts'
 import type { SpotPort } from './spot-port.ts'
+import { shownSession } from './spot-shown.ts'
 import type { Work } from './spot-state.ts'
 import type { SpotTalk } from './spot-talk.ts'
-
-const UNFOLDED = 'lines'
-const unfolded = keptSetting<boolean>(
-  'lx-spot-stack',
-  (raw) => raw === UNFOLDED,
-  (is) => (is ? UNFOLDED : 'icons'),
-)
-
-/** Whether the stack is lines and not pictures. */
-export const useUnfolded = (): boolean => useSyncExternalStore(unfolded.watch, unfolded.read)
 
 /** One of the stack, with what its line needs of its session. */
 export interface Stood {
@@ -39,6 +31,9 @@ export interface Stood {
   readonly session: SessionView | undefined
   readonly hands: HandsAsk | null
   readonly mark: Mark | null
+  /** How it stands, in a word or two. */
+  readonly is: string
+  /** What its agent said last; until it does, how it stands. */
   readonly says: string
 }
 
@@ -46,13 +41,18 @@ export interface Stood {
 function stoodOf(work: Work, session: SessionView | undefined, hands: HandsAsk | null): Stood {
   const all = { work, session, hands }
   if (hands !== null || (session?.asks.length ?? 0) > 0)
-    return { ...all, mark: 'warn', says: 'Asks you' }
+    return { ...all, mark: 'warn', is: 'Asks you', says: 'Asks you' }
+  const last = session === undefined ? null : saysOf(shownSession(session).items)
   if (work.ended) {
-    const says = stopWords(session?.turn.stopReason ?? null) ?? 'Done'
-    return { ...all, mark: work.seen ? null : 'check', says }
+    const is = stopWords(session?.turn.stopReason ?? null) ?? 'Done'
+    return {
+      ...all,
+      mark: work.seen ? null : 'check',
+      is,
+      says: is === 'Done' ? (last ?? is) : is,
+    }
   }
-  const does = session === undefined ? null : turnedOf(session, null, '').does
-  return { ...all, mark: 'spinner', says: does ?? 'Working' }
+  return { ...all, mark: 'spinner', is: 'Working', says: last ?? 'Working' }
 }
 
 /** The question itself: the next one is another, though it says the same. */
@@ -133,12 +133,13 @@ function StackLine({ stood, ...props }: RestProps & { readonly stood: Stood }) {
   )
 }
 
-/** The rest of the stack, in the form the person has it, and the button to the other form. */
+/** The rest of the stack: the apps' pictures, or a line for each. */
 export function SpotStack({
   all,
   lines,
   ...props
 }: RestProps & { readonly all: readonly Stood[]; readonly lines: boolean }) {
+  if (all.length === 0) return null
   return (
     <div
       className="lx-spot-stack"
@@ -146,19 +147,15 @@ export function SpotStack({
       role="group"
       aria-label="Sessions in other apps"
     >
-      {lines ? (
-        <div className="lx-spot-works">
-          {all.map((stood) => (
-            <StackLine key={stood.work.session} stood={stood} {...props} />
-          ))}
-        </div>
-      ) : (
-        all.map((stood) => (
+      {all.map((stood) =>
+        lines ? (
+          <StackLine key={stood.work.session} stood={stood} {...props} />
+        ) : (
           <button
             key={stood.work.session}
             type="button"
             className="lx-spot-small"
-            aria-label={`${stood.work.app.name}: ${stood.says}`}
+            aria-label={`${stood.work.app.name}: ${stood.is}`}
             title={`${stood.work.app.name}: ${stood.says}`}
             onClick={opens(props, stood)}
           >
@@ -169,13 +166,35 @@ export function SpotStack({
               mark={stood.mark}
             />
           </button>
-        ))
+        ),
       )}
+    </div>
+  )
+}
+
+/** The window folded into its corner: what goes on in other apps, and the button that opens it over
+ *  the app in front, always the last one in the corner. `lines`: the pointer is on it. */
+export function SpotFolded(
+  props: RestProps & { readonly all: readonly Stood[]; readonly lines: boolean },
+) {
+  const { all, lines, talk, port } = props
+  return (
+    <div className="lx-spot-folded" data-lines={(lines && all.length > 0) || undefined}>
+      <SpotStack {...props} />
+      {lines && all.length === 0 ? (
+        <IconButton
+          icon="cross"
+          size="sm"
+          label="Hide"
+          title={withKeys('Hide until opened', 'open-wing')}
+          onClick={talk.hide}
+        />
+      ) : null}
       <IconButton
-        icon={lines ? 'chevron-right' : 'chevron-left'}
-        size="sm"
-        label={lines ? 'Fold' : 'Unfold'}
-        onClick={() => unfolded.write(!lines)}
+        icon="wing"
+        label="Open Wing"
+        title={withKeys('Open Wing', 'open-wing')}
+        onClick={port.open}
       />
     </div>
   )
@@ -198,7 +217,7 @@ export function StackAsk({
         <button type="button" className="lx-spot-work-open" onClick={open}>
           <Name stood={stood} port={port} />
         </button>
-        <IconButton icon="chevron-right" size="sm" label="Fold" onClick={fold} />
+        <IconButton icon="minus" size="sm" label="Fold" onClick={fold} />
       </div>
       {hands !== null ? (
         <HandsAsked ask={hands} />

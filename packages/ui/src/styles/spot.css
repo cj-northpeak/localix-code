@@ -15,10 +15,28 @@
   width: max-content;
 }
 
-/* It grows upwards from its foot, which the shell holds in the corner of the screen. */
-html[data-card] .lx-spot-room {
+/* It grows up and to the left from its lower right corner, which the shell holds in place, and never past
+   its page, of which the shell can show no more: what is read in it scrolls sooner. Said with no weight of
+   its own, so that a face still hides what it has no room for. */
+:where(html[data-card]) .lx-spot-room {
   position: fixed;
-  inset: auto auto 0 0;
+  inset: auto 0 0 auto;
+  max-height: 100dvh;
+}
+
+:where(html[data-card]) :is(.lx-spot, .lx-spot-open, .lx-spot-open > .lx-session) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+:where(html[data-card]) :is(.lx-spot, .lx-spot-open) > * {
+  flex: none;
+}
+
+:where(html[data-card]) .lx-spot > .lx-spot-open,
+:where(html[data-card]) .lx-spot-open > .lx-session {
+  flex: 0 1 auto;
 }
 
 .lx-spot {
@@ -58,6 +76,126 @@ html:not([data-card]) .lx-spot::after {
   flex: none;
 }
 
+/* One line: the chat stands behind it with what was written in it. A question of the agent's stands in
+   the field's place under the line. */
+.lx-spot-open[data-face='works'] > .lx-session {
+  display: none;
+}
+
+.lx-spot-open[data-face='asks'] .lx-composer-head {
+  display: none;
+}
+
+/* Under an answer the field and what is done next are one row, and stay one while a reply is written:
+   the model and what to attach are behind the dots. */
+.lx-spot-open[data-face='answer'] .lx-composer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+}
+
+/* As high as the field's one line, so that they stand on it. */
+.lx-spot-open[data-face='answer'] .lx-composer-foot {
+  height: calc(var(--lx-space-8) + var(--lx-space-3));
+  padding-block: 0;
+}
+
+.lx-spot-open[data-face='answer'] .lx-composer > :not(.lx-composer-field, .lx-composer-foot) {
+  grid-column: 1 / -1;
+}
+
+.lx-spot-open[data-face='answer'] .lx-composer-foot:not(.lx-spot-foot) > :not(:last-child) {
+  display: none;
+}
+
+.lx-spot-open[data-face='answer'] .lx-spot-foot > .lx-spot-note {
+  max-width: var(--lx-pop-width);
+}
+
+/* An answer alone: its steps are behind the press on what was asked. */
+.lx-spot-open:not([data-whole]) .lx-row:has(> .lx-activity-chain, > .lx-activity-line) {
+  display: none;
+}
+
+.lx-spot-line {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  height: calc(var(--lx-row-lg) + var(--lx-space-3));
+  padding: 0 var(--lx-space-2);
+}
+
+.lx-spot-line-open,
+.lx-spot-asked {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  border: 0;
+  border-radius: var(--lx-radius-2);
+  background: none;
+  color: var(--lx-popover-fg);
+  font: inherit;
+  text-align: start;
+}
+
+.lx-spot-line-open {
+  flex: 1;
+  gap: var(--lx-space-3);
+  height: var(--lx-row-lg);
+  padding: 0 var(--lx-space-2);
+}
+
+/* Its words start where the app's name would. */
+.lx-spot-asked {
+  gap: var(--lx-space-1);
+  height: var(--lx-row-md);
+  padding: 0 var(--lx-space-2);
+  margin-inline-start: calc(-1 * var(--lx-space-1));
+  color: var(--lx-fg-soft);
+}
+
+.lx-spot-says {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--lx-text-md);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The app stands in the field's own line, and the other apps at its end. */
+.lx-spot-open:has(> .lx-spot-beside) {
+  position: relative;
+}
+
+.lx-spot-beside {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  height: calc(var(--lx-space-8) + var(--lx-space-3));
+  padding: 0 var(--lx-space-2) 0 var(--lx-space-4);
+  pointer-events: none;
+}
+
+/* The commands or the files of a list stand over the field, whose line is then counted from its foot. */
+.lx-spot-open:has(.lx-sw) > .lx-spot-beside {
+  inset: auto 0 calc(var(--lx-control-md) + var(--lx-space-1) + var(--lx-space-2));
+}
+
+.lx-spot-beside > :is(.lx-spot-stack, .lx-icon-button) {
+  pointer-events: auto;
+}
+
+.lx-spot-open:has(> .lx-spot-beside) .lx-composer-input {
+  padding-inline: calc(var(--lx-space-4) + var(--lx-glyph-lg) + var(--lx-space-3))
+    calc(var(--lx-control-sm) + var(--lx-space-3));
+}
+
+.lx-spot-project {
+  max-width: var(--lx-well-sm);
+  color: var(--lx-fg-soft);
+}
+
 /* The chat is as tall as its words, up to a height it scrolls from. */
 .lx-spot-open .lx-scroller {
   max-height: var(--lx-spot-most);
@@ -66,6 +204,15 @@ html:not([data-card]) .lx-spot::after {
 .lx-spot-open .lx-log {
   min-height: 0;
   padding-block-end: var(--lx-space-2);
+}
+
+/* What goes on under the field's row fades there, and the last line stands clear of it. */
+.lx-spot-open[data-face='answer'] .lx-scroller {
+  mask-image: linear-gradient(to top, transparent, black var(--lx-space-4));
+}
+
+.lx-spot-open[data-face='answer'] .lx-log {
+  padding-block-end: var(--lx-space-4);
 }
 
 .lx-spot .lx-dock {
@@ -81,7 +228,7 @@ html:not([data-card]) .lx-spot::after {
 
 /* A panel of the composer's or of the line under it, or a picture of the talk, takes the window whole (`controls/in-page.tsx`):
    the talk stands behind it, and comes back as it shuts. */
-.lx-spot-open:has(> .lx-spot-page > *) > :is(.lx-session, .lx-spot-head) {
+.lx-spot-open:has(> .lx-spot-page > *) > :is(.lx-session, .lx-spot-head, .lx-spot-beside) {
   display: none;
 }
 
@@ -165,7 +312,7 @@ html:not([data-card]) .lx-spot::after {
   align-items: center;
   gap: var(--lx-space-3);
   min-height: var(--lx-row-lg);
-  padding: 0 var(--lx-space-3) 0 var(--lx-space-4);
+  padding: 0 var(--lx-space-2) 0 var(--lx-space-4);
   font-size: var(--lx-text-md);
   line-height: var(--lx-leading-row);
   white-space: nowrap;
@@ -247,44 +394,43 @@ html:not([data-card]) .lx-spot::after {
   color: var(--lx-fg);
 }
 
-/* The stack: the apps' pictures in a row, or a line for each; the button to the other form stays in
-   the corner. Its pictures and its buttons stand under those of the window's own first line. */
+/* The other apps' talks: their pictures in a row, or a line for each. */
 .lx-spot-stack {
   display: flex;
   flex: none;
   align-items: center;
-  justify-content: flex-end;
-}
-
-.lx-spot[data-rest] > .lx-spot-stack:not([data-lines]) {
-  min-height: var(--lx-row-lg);
-  padding: 0 var(--lx-space-2);
 }
 
 .lx-spot-stack[data-lines] {
-  align-items: flex-end;
-  padding: var(--lx-space-1) var(--lx-space-2);
-}
-
-.lx-spot-stack[data-lines] > .lx-icon-button {
-  margin-block-end: calc((var(--lx-row-md) - var(--lx-control-sm)) / 2);
-}
-
-.lx-spot:not([data-rest]) > :is(.lx-spot-stack, .lx-spot-ask) {
-  border-block-end: 1px solid var(--lx-line-soft);
-}
-
-.lx-spot-ask + .lx-spot-stack {
-  border-block-start: 1px solid var(--lx-line-soft);
-}
-
-.lx-spot-works {
-  flex: 1;
+  display: block;
   width: var(--lx-pop-width);
-  min-width: 0;
   max-height: calc(5 * var(--lx-row-md));
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* Folded: a square with the window's button, whatever stands before it, so the button never moves. */
+.lx-spot-folded {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: var(--lx-row-lg);
+  padding: 0 calc((var(--lx-row-lg) - var(--lx-control-md)) / 2);
+}
+
+.lx-spot-folded[data-lines] {
+  align-items: flex-end;
+  gap: var(--lx-space-1);
+  height: auto;
+  padding-block: var(--lx-space-1) calc((var(--lx-row-lg) - var(--lx-control-md)) / 2);
+}
+
+.lx-spot:not([data-rest]) > .lx-spot-ask {
+  border-block-end: 1px solid var(--lx-line-soft);
+}
+
+.lx-spot-ask + .lx-spot-folded {
+  border-block-start: 1px solid var(--lx-line-soft);
 }
 
 .lx-spot-small {
@@ -321,12 +467,16 @@ html:not([data-card]) .lx-spot::after {
 }
 
 @media (hover: hover) {
+  .lx-spot-line-open:hover,
+  .lx-spot-asked:hover,
   .lx-spot-small:hover,
   .lx-spot-work-open:hover {
     background: var(--lx-veil-2);
   }
 }
 
+.lx-spot-line-open:active,
+.lx-spot-asked:active,
 .lx-spot-small:active,
 .lx-spot-work-open:active {
   background: var(--lx-veil-3);

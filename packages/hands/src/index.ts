@@ -7,6 +7,7 @@
  * extension, and the window's own pages on the Mac (Android next).
  */
 export type { ActOp, Control } from './controls.ts'
+export { isPoint, named, pointOf, shortName } from './controls.ts'
 export type { HandAction, HandsPorts, KeyedTab, Shot, Subject } from './acts.ts'
 export { HandActs, Reads } from './acts.ts'
 export { answered } from './answer.ts'

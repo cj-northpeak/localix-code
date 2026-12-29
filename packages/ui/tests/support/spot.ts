@@ -118,6 +118,7 @@ export function shell(again: () => Look | null = () => null) {
       return Promise.resolve({ kind: 'done' })
     },
     size: () => undefined,
+    open: () => void called.push('open'),
     leave: (_desk, stays) => void called.push(stays ? 'folds' : 'leave'),
     release: (desk) => void called.push(`release ${desk}`),
     bring: (desk) => void called.push(`bring ${desk}`),

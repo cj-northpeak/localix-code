@@ -33,7 +33,7 @@ struct Reading {
     /// Where the text stands.
     let frame: CGRect?
     /// The window's picture, begun while an empty place was still being looked into.
-    var picture: Task<Data, Error>?
+    var picture: Task<Picture, Error>?
 
     /// Nobody waits for it any more, or the app is behind another by now, whose words nobody asked about.
     private static func over(_ app: NSRunningApplication) -> Bool { Task.isCancelled || !app.isActive }
@@ -82,11 +82,20 @@ struct Reading {
     }
 
     /// The window of `app` with `place` in it, which is outlined; else the one that stands at `window`.
-    static func picture(of app: NSRunningApplication, at place: CGRect?, in window: CGRect? = nil) -> Task<Data, Error> {
+    static func picture(of app: NSRunningApplication, at place: CGRect?, in window: CGRect? = nil) -> Task<Picture, Error> {
         let id = app.processIdentifier
         return Task {
             guard #available(macOS 14, *) else { throw Late() }
             return try await within(Shot.patience) { try await Shot.taken(of: id, field: place, window: window) }
+        }
+    }
+
+    /// The desktop with what lies on it, on the screen with `place`.
+    static func desktop(of app: NSRunningApplication, round place: CGRect?) -> Task<Picture, Error> {
+        let id = app.processIdentifier
+        return Task {
+            guard #available(macOS 14, *) else { throw Late() }
+            return try await within(Shot.patience) { try await Shot.desktop(of: id, round: place) }
         }
     }
 

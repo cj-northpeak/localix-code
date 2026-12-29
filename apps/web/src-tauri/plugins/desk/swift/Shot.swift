@@ -20,36 +20,66 @@ enum Shot {
 
     /// The window of `app` with the field at `field` in it, from the top left of the main screen, else the one at `window`;
     /// its first one where neither is told.
-    static func taken(of app: pid_t, field: CGRect?, window: CGRect? = nil) async throws -> Data {
+    static func taken(of app: pid_t, field: CGRect?, window: CGRect? = nil) async throws -> Picture {
         guard CGPreflightScreenCaptureAccess() else { throw Refusal.leave }
         guard let running = NSRunningApplication(processIdentifier: app), !Field.closed(running) else { throw Refusal.none }
-        guard let (id, frame) = Self.window(of: app, with: field ?? window) else { throw Refusal.none }
+        guard let one = Self.window(among: Window.shown().filter { $0.owner == app }, field: field, window: window) else { throw Refusal.none }
+        return try await taken(of: one, field: field)
+    }
+
+    /// That window, whatever lies over it.
+    static func taken(of one: Window, field: CGRect? = nil) async throws -> Picture {
+        guard CGPreflightScreenCaptureAccess() else { throw Refusal.leave }
+        let id = one.id
         let seen = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
         guard let shown = seen.windows.first(where: { $0.windowID == id }) else { throw Refusal.none }
+        return try await taken(SCContentFilter(desktopIndependentWindow: shown), of: one, field: field)
+    }
+
+    /// The desktop as a person sees it once all windows are away: what lies on it and the picture behind, and of no app's window
+    /// a thing. `place`: where on it they were.
+    static func desktop(of finder: pid_t, round place: CGRect?) async throws -> Picture {
+        guard CGPreflightScreenCaptureAccess() else { throw Refusal.leave }
+        let seen = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        let all = seen.windows.map { Window(id: $0.windowID, owner: $0.owningApplication?.processID ?? 0, layer: $0.windowLayer, frame: $0.frame) }
+        guard let icons = icons(of: finder, among: all, round: place),
+              let screen = seen.displays.first(where: { $0.frame == icons.frame }) else { throw Refusal.none }
+        let parts = Set(behind(icons, among: all).map(\.id) + [icons.id])
+        let filter = SCContentFilter(display: screen, including: seen.windows.filter { parts.contains($0.windowID) })
+        return try await taken(filter, of: icons, field: nil)
+    }
+
+    /// The Finder's own window on that layer, one a screen: with `place` in it, else on the main one.
+    static func icons(of finder: pid_t, among all: [Window], round place: CGRect?) -> Window? {
+        let own = all.filter { $0.owner == finder && $0.layer == Int(CGWindowLevelForKey(.desktopIconWindow)) }
+        let there = place.flatMap { place in own.first { $0.frame.contains(CGPoint(x: place.midX, y: place.midY)) } }
+        return there ?? own.first { $0.frame.origin == .zero } ?? own.first
+    }
+
+    /// The picture behind them.
+    static func behind(_ icons: Window, among all: [Window]) -> [Window] {
+        all.filter { $0.layer <= Int(CGWindowLevelForKey(.desktopWindow)) && $0.frame.intersects(icons.frame) }
+    }
+
+    private static func taken(_ filter: SCContentFilter, of one: Window, field: CGRect?) async throws -> Picture {
+        let frame = one.frame
         let scale = min(2, most / max(frame.width, frame.height))
         let shape = SCStreamConfiguration()
         shape.width = Int(frame.width * scale)
         shape.height = Int(frame.height * scale)
         shape.showsCursor = false
-        let filter = SCContentFilter(desktopIndependentWindow: shown)
         let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: shape)
         let place = field.map { $0.offsetBy(dx: -frame.minX, dy: -frame.minY).scaled(by: scale) }
         guard let data = jpeg(image, marked: place) else { throw Refusal.none }
-        return data
+        return Picture(data: data, shown: Shown(window: one.id, frame: frame, width: image.width, height: image.height))
     }
 
-    /// The app's windows on the screen, the front one first.
-    private static func window(of app: pid_t, with place: CGRect?) -> (CGWindowID, CGRect)? {
-        let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
-        let own = (all as? [[CFString: Any]] ?? []).compactMap { info -> (CGWindowID, CGRect)? in
-            guard info[kCGWindowOwnerPID] as? pid_t == app, let id = info[kCGWindowNumber] as? CGWindowID,
-                  let bounds = info[kCGWindowBounds] as? NSDictionary,
-                  let frame = CGRect(dictionaryRepresentation: bounds), frame.width > 100, frame.height > 60
-            else { return nil }
-            return (id, frame)
-        }
-        guard let place else { return own.first }
-        return own.first { $0.1.contains(CGPoint(x: place.midX, y: place.midY)) } ?? own.first
+    /// Of an app's windows, the front one first: the very one that is meant, else the one with that place in it.
+    static func window(among own: [Window], field: CGRect?, window: CGRect?) -> Window? {
+        let own = own.filter { $0.frame.width > 100 && $0.frame.height > 60 }
+        if field == nil, let window, let one = own.first(where: { Window.same($0.frame, window) }) { return one }
+        let there = (field ?? window).flatMap { place in own.first { $0.frame.contains(CGPoint(x: place.midX, y: place.midY)) } }
+        return there ?? own.first
     }
 
     private static func jpeg(_ image: CGImage, marked place: CGRect?) -> Data? {

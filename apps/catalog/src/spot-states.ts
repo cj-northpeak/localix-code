@@ -86,10 +86,16 @@ export interface SpotFrame {
   readonly leaves?: Look
   /** Opened in this app after that. */
   readonly next?: Look
-  /** The stack is a line for each app. */
-  readonly lines?: true
-  /** The agent took a picture, and it is pressed. */
+  /** The pointer is on the folded window. */
+  readonly pointed?: true
+  /** The agent took a picture on its way. */
+  readonly steps?: true
+  /** All of the talk is unfolded. */
+  readonly whole?: true
+  /** That picture is pressed. */
   readonly enlarges?: true
+  /** The projects are open to choose from. */
+  readonly project?: true
 }
 
 const NOW = { project: '/home/ana/shop', folder: '/home/ana/shop', harness: null, options: [] }
@@ -117,6 +123,20 @@ export const STATES: Readonly<Record<string, SpotFrame>> = {
   picture: { label: 'A picture', told: opened(picture) },
   words: { label: 'Words of one’s own', told: opened(typed), types: 'say that I pay on Friday' },
   fixing: { label: 'Fixing', told: opened(typed), press: 'Fix', busy: true },
+  working: {
+    label: 'At work',
+    told: opened(form),
+    press: 'Fill the form',
+    answer: 'I have the company’s papers, and fill in its name and address.',
+    busy: true,
+  },
+  reading: {
+    label: 'A long answer, read as it comes',
+    told: opened(form),
+    press: 'Summarize',
+    answer: SAYS,
+    busy: true,
+  },
   fixed: { label: 'Fixed', told: opened(typed), press: 'Fix', answer: FIXED },
   clean: { label: 'No mistakes found', told: opened(typed), press: 'Fix', answer: 'OK' },
   translated: {
@@ -126,6 +146,21 @@ export const STATES: Readonly<Record<string, SpotFrame>> = {
     answer:
       'Recibí la factura ayer, ¡gracias! ¿Me puedes enviar también la segunda? Me gustaría pagar las dos esta semana.',
   },
+  long: {
+    label: 'An answer that is taller than the window',
+    told: opened(form),
+    press: 'Summarize',
+    answer: [SAYS, SAYS, SAYS, SAYS].join('\n\n'),
+  },
+  whole: {
+    label: 'All of the talk',
+    told: opened(form),
+    press: 'Summarize',
+    answer: SAYS,
+    steps: true,
+    whole: true,
+  },
+  project: { label: 'Another project', told: opened(typed), project: true },
   replies: { label: 'Replies', told: opened(blank), press: 'Reply', answer: REPLIES },
   says: { label: 'An answer to read', told: opened(form), press: 'Summarize', answer: SAYS },
   asks: {
@@ -158,6 +193,8 @@ export const STATES: Readonly<Record<string, SpotFrame>> = {
     told: opened(form),
     press: 'Summarize',
     answer: SAYS,
+    steps: true,
+    whole: true,
     enlarges: true,
   },
   runs: {
@@ -167,17 +204,25 @@ export const STATES: Readonly<Record<string, SpotFrame>> = {
     busy: true,
     asks: 'run',
   },
-  works: { label: 'The stack, small', ...LEFT },
-  'works-lines': { label: 'The stack, unfolded', ...LEFT, lines: true },
-  'works-asks': { label: 'A press asked from another app', ...LEFT, asks: 'press' },
-  'works-runs': { label: 'A command asked from another app', ...LEFT, asks: 'run' },
-  'works-open': { label: 'Open, with the stack', ...LEFT, next: blank },
-  'works-open-lines': {
-    label: 'Open, with the stack unfolded',
+  folded: { label: 'Folded, with nothing at work', told: null },
+  'folded-pointed': { label: 'Folded, under the pointer', told: null, pointed: true },
+  works: { label: 'Folded, with other apps', ...LEFT },
+  'works-lines': {
+    label: 'Folded with other apps, under the pointer',
     ...LEFT,
-    next: blank,
-    lines: true,
+    pointed: true,
   },
+  'works-asks': {
+    label: 'A press asked from another app',
+    ...LEFT,
+    asks: 'press',
+  },
+  'works-runs': {
+    label: 'A command asked from another app',
+    ...LEFT,
+    asks: 'run',
+  },
+  'works-open': { label: 'Open, with the stack', ...LEFT, next: blank },
   'works-open-asks': {
     label: 'Open, and another app asks',
     ...LEFT,

@@ -1,7 +1,7 @@
 /**
  * An action's `Done` as the `window` tool answers it, the same in every host: its report and page
- * as one text, with the picture when there is one; steps that stopped at one that missed are the
- * agent's to read as an error.
+ * as one text, with the picture when there is one; one that missed is the agent's to read as an
+ * error.
  */
 import type { WindowAnswer } from '@localix-code/runtime'
 
@@ -15,8 +15,8 @@ const doneText = (done: Done): string =>
 const answerOf = (done: Done): WindowAnswer =>
   done.shot === undefined ? doneText(done) : { text: doneText(done), images: [done.shot] }
 
-/** Action `action`'s answer: steps that missed one are an `Error` with what they did. */
-export function answered(action: string, done: Done): WindowAnswer {
-  if (action === 'steps' && done.missed) throw new Error(doneText(done))
+/** An action's answer: one that missed what it was to do is an `Error` with what it did. */
+export function answered(done: Done): WindowAnswer {
+  if (done.missed) throw new Error(doneText(done))
   return answerOf(done)
 }

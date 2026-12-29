@@ -22,6 +22,8 @@ struct Seen {
     let focus: Node?
     /// Where the person was in it.
     let place: CGRect?
+    /// It is another than the one that was looked at.
+    var moved = false
 
     var id: pid_t { app.processIdentifier }
 
@@ -29,7 +31,14 @@ struct Seen {
     func isInFront() async -> Bool {
         guard app.isActive else { return false }
         let (id, root) = (id, root)
-        return await off { Node(app: id).node(kAXFocusedWindowAttribute) == root }
+        // A menu of the app's own lies over its window, and takes the keys from it: that is no other window.
+        return await off { Node(app: id).node(kAXFocusedWindowAttribute) == root || Window.hasMenu(of: id) }
+    }
+
+    /// It is the desktop, which is no window of the Finder's.
+    func isDesktop() async -> Bool {
+        let root = root
+        return app.bundleIdentifier == "com.apple.finder" ? await off { root.string(kAXRoleAttribute) != kAXWindowRole } : false
     }
 
     /// Whether it can be asked still.
@@ -61,8 +70,7 @@ struct Looking {
             return (root, Round(focus, in: root, mute: mute))
         }
         (self.root, self.focus) = (root, focus)
-        let about = Look.App(id: app.bundleIdentifier ?? "", name: app.localizedName ?? "")
-        look = Look(window: root.map { String(CFHash($0.raw)) } ?? "", spot: .init(app: about, window: round.window, path: round.path, fields: round.fields))
+        look = Look(window: root.map { String(CFHash($0.raw)) } ?? "", spot: .init(app: .init(app), window: round.window, path: round.path, fields: round.fields))
         look.spot.chosen = .init(text: round.selected.first(Field.most), rows: round.rows.count)
         place = round.frame
         if focus != nil, let field = try? Field(round.focus, of: app) {
@@ -122,7 +130,7 @@ struct Looking {
     }
 
     /// An icon says its file itself, a row by one of its cells.
-    private nonisolated static func file(of row: Node) -> String? {
+    nonisolated static func file(of row: Node) -> String? {
         var line = [row]
         for _ in 0 ..< 4 {
             for node in line {

@@ -3,6 +3,8 @@
  * as the message goes: what its button wants seen of the app is asked of the shell then, and what
  * the session has seen already is not said to it again.
  */
+import type { DraftPart } from '@localix-code/contracts'
+
 import { preferences } from '../lib/preferences.ts'
 import { languageName, targetOf } from '../wing/language.ts'
 import type { Seen } from './brief.ts'
@@ -11,10 +13,23 @@ import type { Deed, Sight } from './deed.ts'
 import type { DeedId } from './deeds.ts'
 import { DEEDS } from './deeds.ts'
 import { IDEA_ASK } from './idea.ts'
-import type { SpotPort } from './spot-port.ts'
+import type { SpotPort, SpotShot } from './spot-port.ts'
 import type { SpotState } from './spot-state.ts'
 
 export const deedOf = (at: string): Deed | null => (at in DEEDS ? DEEDS[at as DeedId] : null)
+
+/** What the person is told where a picture was wanted; null: the message goes, with it or without. */
+export const PICTURED: { readonly [K in SpotShot['kind']]: string | null } = {
+  shot: null,
+  unseen: null,
+  sees: 'Allow Localix Wing to see other apps, then press it again.',
+}
+
+/** The picture as a part of the message, if one was taken. */
+export const pictureOf = (shot: SpotShot | null): readonly DraftPart[] =>
+  shot !== null && 'data' in shot
+    ? [{ kind: 'image', mime: shot.mime, data: shot.data, name: null }]
+    : []
 
 const READS: { readonly [S in Sight]: (port: SpotPort, desk: number) => Promise<Seen> } = {
   spot: () => Promise.resolve({}),

@@ -2,7 +2,7 @@
  * What acting in a tab changed on its page, told against the outline the agent last read whole: a
  * line diff, each change after the line above it, so that of several equal lines (a game's zeros, a
  * list's repeated items) the one that changed is known by its place. A call that moved nothing says
- * so; when much changed, the page is read whole again.
+ * so; when much changed, the page is read whole again, less its long parts that stand as they were.
  */
 
 /** Lines of a page's changes at most; past them, the page is read whole. */
@@ -10,6 +10,9 @@ const CHANGES = 30
 
 /** The most line pairs the diff compares; past it, the page is read whole. */
 const PAIRS = 4_000_000
+
+/** So many lines in a row that stand as they were read are told by the first of them. */
+const STANDS = 10
 
 const HEAD = '### Page changes since you last read it whole (untrusted content)'
 
@@ -112,6 +115,36 @@ export function changes(before: string, after: string): string | null {
   return text.length <= after.length ? `${HEAD}\n${text}` : null
 }
 
+/** The page whole, each long part of it that stands as the agent read it told by its first line: a
+ *  window's sidebar is not said again with every folder opened beside it. */
+export function folded(before: string, after: string): string {
+  const lines = diffLines(before.split('\n'), after.split('\n'))
+  if (lines === null) return after
+  const out: string[] = []
+  let run: string[] = []
+  const flush = () => {
+    const [first = '', ...rest] = run
+    if (run.length < STANDS) out.push(...run)
+    else
+      out.push(
+        first,
+        `${/^\s*/.exec(first)?.[0] ?? ''}… ${rest.length} more lines, as you read them`,
+      )
+    run = []
+  }
+  for (const { mark, text } of lines) {
+    if (mark === '-') continue
+    if (mark === ' ') {
+      run.push(text)
+      continue
+    }
+    flush()
+    out.push(text)
+  }
+  flush()
+  return out.join('\n')
+}
+
 /** A tab's page as the agent knows it: as it last read it whole, and as the latest call left it. */
 export class Seen {
   private constructor(
@@ -124,11 +157,12 @@ export class Seen {
     return new Seen(page, page)
   }
 
-  /** What the call that left `page` changed (null when the page is to be read whole again), and
-   *  the page as the agent knows it from then. */
-  after(page: string): { readonly said: string | null; readonly seen: Seen } {
+  /** What the call that left `page` changed, or the page anew where that is much, and the page as the
+   *  agent knows it from then. */
+  after(page: string): { readonly said: string; readonly seen: Seen } {
     if (this.last === page) return { said: UNCHANGED, seen: this }
     const said = changes(this.whole, page)
-    return { said, seen: said === null ? Seen.read(page) : new Seen(this.whole, page) }
+    if (said !== null) return { said, seen: new Seen(this.whole, page) }
+    return { said: folded(this.whole, page), seen: Seen.read(page) }
   }
 }

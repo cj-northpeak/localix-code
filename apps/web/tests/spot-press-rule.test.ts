@@ -4,7 +4,13 @@
  */
 import { expect, test } from 'bun:test'
 
-import { asksFirst, asksInSettings, asksOfMenu, keyToAsk } from '../src/host/spot/press-rule.ts'
+import {
+  asksFirst,
+  asksInSettings,
+  asksOfMenu,
+  isLeave,
+  keyToAsk,
+} from '../src/host/spot/press-rule.ts'
 
 const click = (role: string, name: string) => asksFirst({ op: 'click', role, name })
 const there = (op: 'click' | 'type' | 'select' | 'hover', role: string, name: string) =>
@@ -63,4 +69,11 @@ test('Return where it only finds or chooses is pressed', () => {
   expect(keyToAsk(['Enter'], { role: 'textbox', name: 'Search in messages' })).toBeNull()
   expect(keyToAsk(['Enter'], { role: 'textbox', name: 'Message' })).toBe('Enter')
   expect(keyToAsk(['Meta+Enter'], { role: 'searchbox', name: '' })).toBe('Meta+Enter')
+})
+
+test('what gives another program a leave is told by its name', () => {
+  for (const name of ['Allow', 'Don’t Allow', 'Always Allow', 'Разрешить', 'Запретить', 'Erlauben'])
+    expect([name, isLeave(name)]).toEqual([name, true])
+  for (const name of ['Clock', 'Wi‑Fi', 'Clear All', 'Reply', 'Shallow'])
+    expect([name, isLeave(name)]).toEqual([name, false])
 })

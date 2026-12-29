@@ -9,6 +9,7 @@ import type { SessionId } from '@localix-code/contracts'
 import { DEEDS } from './deeds.ts'
 import { givesText } from './result.ts'
 import type { Look } from './spot-port.ts'
+import { scopeOf } from './spot-scope.ts'
 import type { Asked } from './spot-state.ts'
 
 export interface KeptTalk {
@@ -45,3 +46,20 @@ export function answers({ asked, look }: KeptTalk, now: Look): boolean {
   const gives = asked === 'own' ? null : DEEDS[asked].gives
   return gives === null || !givesText(gives) || now.text === look.text
 }
+
+/** Whether what the person did in the app was for the window: they chose something there, or went to
+ *  another field with nothing asked yet. Else they have gone on with their own work. */
+export function choosesIn(now: Look, last: Look, asked: Asked | null): boolean {
+  const field = fieldOf(now)
+  return scopeOf(now).chosen || (asked === null && field !== null && field !== fieldOf(last))
+}
+
+/** An answer that is to be put in stands until something else is chosen. */
+export const putsIn = (asked: Asked | null): boolean =>
+  asked !== null && asked !== 'own' && givesText(DEEDS[asked].gives)
+
+/** What was asked last, where its answer is still of what stands there now. */
+export const stillAsked = (
+  { session, asked, look }: Omit<KeptTalk, 'session'> & { readonly session: SessionId | null },
+  now: Look,
+): Asked | null => (session !== null && answers({ session, asked, look }, now) ? asked : null)

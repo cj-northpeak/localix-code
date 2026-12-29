@@ -57,8 +57,19 @@ const SETS = new Set([
 
 const PRESSES: ReadonlySet<ActOp> = new Set<ActOp>(['click', 'double'])
 
-/** In the system's settings: roles whose press only leads to another page of them. */
-const LEADS = new Set(['tab', 'row', 'cell', 'listitem', 'treeitem', 'heading', 'text', 'link'])
+/** In the system's settings: roles whose press only leads to another page of them; and an icon of the
+ *  menu bar, which shows what it has. */
+const LEADS = new Set([
+  'tab',
+  'row',
+  'cell',
+  'listitem',
+  'treeitem',
+  'heading',
+  'text',
+  'link',
+  'icon',
+])
 
 /** Buttons there that lead back, by their whole name. */
 const LEAVES =
@@ -66,6 +77,19 @@ const LEAVES =
 
 /** What changes nothing there, whatever it is done to. */
 const LOOKS: ReadonlySet<ActOp> = new Set<ActOp>(['hover', 'context'])
+
+/** What gives another program a leave of the system's, or takes one from it. */
+const LEAVE = new RegExp(
+  [
+    String.raw`\b(allow|authori[sz]e|erlauben|zulassen|autoriser|permitir|consenti|toestaan|zezwól|izin ver)`,
+    '|разреш|запрет|дозвол|заборон|允许|允許|許可|허용',
+  ].join(''),
+  'iu',
+)
+
+/** Whether a control of the system's own, by its name, answers its question about a permission: that
+ *  is the person's alone, and no agent is asked about for. */
+export const isLeave = (name: string): boolean => LEAVE.test(name)
 
 export interface Pressed {
   readonly op: ActOp
@@ -89,12 +113,28 @@ export function asksFirst({ op, role, name }: Pressed): boolean {
   return words === '' || YES.test(words) || UNREAD.test(words)
 }
 
+/** Whether the person is asked before something is dropped on a control of that name: on the Trash it
+ *  is deleted, on a person or a channel it may be sent. */
+export const asksDrop = (onto: string): boolean => GRAVE.test(onto) || UNREAD.test(onto)
+
 /** Whether the person is asked before that command of the app's menu, told by its own name: what
  *  stands before it in the path only says where it is. */
 export function asksOfMenu(path: readonly string[]): boolean {
   const name = path.at(-1) ?? ''
   return GRAVE.test(name) || UNREAD.test(name)
 }
+
+/** What is done to all that is chosen in the app, by its name: a file moved to the Trash, a message
+ *  sent; and what is not, though it has such a word (Empty Trash, Delete All). */
+const OF_CHOSEN =
+  /\b(delete|remove|erase|(to|into) (the )?(trash|bin)|send|share|publish|post|merge)\b|удал|в корзин|отправ|подел|опублик/iu
+const OF_ALL = /\b(all|every|empty)\b|\bвсе\b|(^|\s)всё?(\s|$)|очист/iu
+
+/** Whether a command of that name is of what is chosen, which the person is then told. */
+export const isOfChosen = (name: string): boolean => OF_CHOSEN.test(name) && !OF_ALL.test(name)
+
+/** Whether keys pressed together delete what is chosen. */
+export const deletes = (chord: string): boolean => /(^|\+)(backspace|delete)$/i.test(chord)
 
 /** What a control the keys went to last says of Return there. */
 export type At = Pick<Pressed, 'role' | 'name'> | null

@@ -31,7 +31,7 @@ test('a text that was not put in brings the window back; one opened meanwhile is
   waits[1]?.({ kind: 'done' })
   await turns()
   expect(talk.state()).toMatchObject({ stage: 'open', putting: false, note: null })
-  expect(called).not.toContain('leave')
+  expect(called).not.toContain('folds')
 })
 
 test('a text put in leaves; an idea is kept only where the person has it on, and undone', async () => {
@@ -65,7 +65,7 @@ test('a text put in leaves; an idea is kept only where the person has it on, and
     'unkeep /w/shop/ideas/2026-12/27-a.md',
     'put instead the cat',
     'release 1',
-    'leave',
+    'folds',
   ])
   expect(talk.state().stage).toBe('gone')
 })

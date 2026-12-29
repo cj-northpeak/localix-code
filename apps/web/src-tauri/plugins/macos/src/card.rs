@@ -2,8 +2,15 @@
 //! the app under it stays in front, on every space and over a full screen. A window cannot be made one after it was
 //! begun, so the panel is the app's own and the page is moved into it, glass under it; the window it came from is never
 //! shown. The page never changes its size: it is drawn a moment after it is told of one, and a corner drawn by it would come
-//! and go. The card is cut out of it here, with its round corners and its line. All of it on the main thread.
+//! and go. The card is cut out of it here, with its round corners and its line, and glides from one height to the next
+//! (`card/moves.rs`). All of it on the main thread.
 
+mod full;
+mod ground;
+mod moves;
+mod pointer;
+
+use ground::{ground, lined, rounded};
 use std::cell::{Cell, RefCell};
 use std::ptr::NonNull;
 
@@ -15,17 +22,13 @@ use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_se
 use objc2_app_kit::{
     NSAppearance, NSAppearanceCustomization as _, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
     NSApplication, NSAutoresizingMaskOptions, NSBackingStoreType, NSColor, NSEvent, NSEventMask,
-    NSPanel, NSScreen, NSView, NSVisualEffectBlendingMode, NSVisualEffectMaterial,
-    NSVisualEffectState, NSVisualEffectView, NSWindow, NSWindowCollectionBehavior,
-    NSWindowDelegate, NSWindowStyleMask, NSWorkspace,
-    NSWorkspaceDidActivateApplicationNotification,
+    NSPanel, NSScreen, NSView, NSWindow, NSWindowCollectionBehavior, NSWindowDelegate,
+    NSWindowStyleMask, NSWorkspace, NSWorkspaceDidActivateApplicationNotification,
 };
 use objc2_foundation::{NSNotification, NSPoint, NSRect, NSSize};
 
 /// Over the menus of other apps, as the system's own search is.
 const LEVEL: isize = 101;
-/// How round its corners are.
-const CORNER: f64 = 12.0;
 /// The page's size: no smaller than the card ever is (`spot.css`).
 const PAGE: NSSize = NSSize {
     width: 480.0,
@@ -59,10 +62,19 @@ pub enum Keys {
     Lent,
     /// It stands over every app, only to be noticed, and a press on it takes none.
     Never,
+    /// As [`Keys::Never`], and has nothing to say: it leaves a full screen alone.
+    Quiet,
+}
+
+impl Keys {
+    /// It is folded into its corner.
+    const fn folded(self) -> bool {
+        matches!(self, Self::Never | Self::Quiet)
+    }
 }
 
 /// What the person does while the card is seen.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Told {
     /// They go to another app.
     Away,
@@ -72,6 +84,10 @@ pub enum Told {
     Went,
     /// They clicked or typed there. Which key it was is not looked at.
     Touched,
+    /// The pointer came to the card, or left it. The page itself hears of none while the card has no keys.
+    Pointed(bool),
+    /// They dragged the folded card here.
+    Moved(Frame),
 }
 
 type Hears = Box<dyn Fn(Told)>;
@@ -82,8 +98,6 @@ struct Held {
     page: Retained<NSView>,
     /// What cuts the card out of the page.
     cut: Retained<NSView>,
-    /// What the page lies on.
-    ground: Retained<NSView>,
     /// The window the page came from, which has it back before it is closed.
     from: Retained<NSWindow>,
 }
@@ -118,7 +132,7 @@ define_class!(
         /// A window with no title has the keys only where it says so.
         #[unsafe(method(canBecomeKeyWindow))]
         fn can_become_key(&self) -> bool {
-            HAS.get() != Keys::Never
+            !HAS.get().folded()
         }
     }
 
@@ -184,12 +198,21 @@ pub fn stand(address: usize, hears: Hears) -> bool {
     // Glass has a shadow of its own; the window casts that of what has none.
     panel.setHasShadow(!shadowed);
     clear.addSubview(&ground);
-    page.setAutoresizingMask(NSAutoresizingMaskOptions::ViewNotSizable);
+    // Its right edge stays with the card's, as its foot does: the page is drawn in that corner.
+    page.setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinXMargin);
     page.setFrame(NSRect::new(NSPoint::ZERO, PAGE));
-    let cut = NSView::new(main);
+    let cut = pointer::sight(main);
     rounded(&cut);
     cut.addSubview(&page);
     clear.addSubview(&cut);
+    // Both follow the panel, on its way to another size too.
+    for part in [&ground, &cut] {
+        part.setFrame(clear.bounds().inset(MARGIN));
+        part.setAutoresizingMask(
+            NSAutoresizingMaskOptions::ViewWidthSizable
+                | NSAutoresizingMaskOptions::ViewHeightSizable,
+        );
+    }
     // The window has given its page away, and whoever asks one with no content view for it ends the app.
     from.setContentView(Some(&NSView::new(main)));
     CARD.with(|card| {
@@ -197,11 +220,12 @@ pub fn stand(address: usize, hears: Hears) -> bool {
             panel,
             page,
             cut,
-            ground,
             from,
         });
     });
     follow_front();
+    pointer::drags();
+    full::watch();
     true
 }
 
@@ -215,7 +239,7 @@ fn follow_front() {
     let heard = RcBlock::new(|_: NonNull<NSNotification>| {
         steady(|| {
             with(|held| {
-                if held.panel.isVisible() && HAS.get() != Keys::Never && in_front() != UNDER.get() {
+                if held.panel.isVisible() && !HAS.get().folded() && in_front() != UNDER.get() {
                     (held.panel.ivars())(Told::Away);
                 }
             });
@@ -235,66 +259,28 @@ fn follow_front() {
     FRONT.set(Some(token));
 }
 
-/// What the page lies on: the system's glass where there is any, else its material; and whether it has its own shadow.
-fn ground(main: MainThreadMarker) -> (Retained<NSView>, bool) {
-    if let Some(glass) = AnyClass::get(c"NSGlassEffectView") {
-        // SAFETY: a view's own `alloc` and `init`; the class is a subclass of NSView, and `cornerRadius` is its own.
-        unsafe {
-            let made: Allocated<AnyObject> = msg_send![glass, alloc];
-            let made: Retained<AnyObject> = msg_send![made, init];
-            let _: () = msg_send![&*made, setCornerRadius: CORNER];
-            return (Retained::cast_unchecked(made), true);
-        }
-    }
-    let material = NSVisualEffectView::new(main);
-    material.setMaterial(NSVisualEffectMaterial::Popover);
-    material.setBlendingMode(NSVisualEffectBlendingMode::BehindWindow);
-    material.setState(NSVisualEffectState::Active);
-    rounded(&material);
-    (Retained::into_super(material), false)
-}
-
-/// Nothing of the view is past its round corners.
-fn rounded(view: &NSView) {
-    view.setWantsLayer(true);
-    if let Some(layer) = view.layer() {
-        layer.setCornerRadius(CORNER);
-        layer.setMasksToBounds(true);
-    }
-}
-
-/// The line round the card, in the colour the system has for one between two of its own surfaces.
-fn lined(held: &Held) {
-    let line = RcBlock::new(|| {
-        if let Some(layer) = held.cut.layer() {
-            layer.setBorderWidth(1.0);
-            layer.setBorderColor(Some(&NSColor::separatorColor().CGColor()));
-        }
-    });
-    let looks = held.panel.effectiveAppearance();
-    looks.performAsCurrentDrawingAppearance(&line);
-}
-
 /// Shows it at `frame`, or moves it there: the foot of the page is what stays.
 pub fn show(frame: Frame, keys: Keys) {
     with(|held| {
-        if matches!(keys, Keys::Never | Keys::Lent) && held.panel.isKeyWindow() {
+        let seen = held.panel.isVisible();
+        if (keys.folded() || keys == Keys::Lent) && held.panel.isKeyWindow() {
             // Gone and there again within one drawing, it has given the keys to the app in front.
             out(held);
+            held.panel.orderFrontRegardless();
         }
         let last = HAS.replace(keys);
-        if keys != Keys::Never && (last == Keys::Never || !held.panel.isVisible()) {
+        if !keys.folded() && (last.folded() || !seen) {
             UNDER.set(in_front());
         }
-        let card = NSRect::new(
-            NSPoint::new(MARGIN, MARGIN),
-            NSSize::new(frame.width, frame.height),
-        );
-        held.ground.setFrame(card);
-        held.cut.setFrame(card);
-        held.page.setFrameOrigin(NSPoint::ZERO);
+        let room = held.cut.bounds().size.width;
+        (held.page).setFrameOrigin(NSPoint::new(room - PAGE.width, 0.0));
         lined(held);
-        held.panel.setFrame_display(placed(frame), true);
+        let to = pointer::held(&held.panel, placed(moves::within(frame, PAGE)));
+        moves::bring(
+            &held.panel,
+            to,
+            seen && moves::grows(held.panel.frame(), to),
+        );
         if keys == Keys::Taken {
             held.panel.makeKeyAndOrderFront(None);
             held.panel
@@ -302,6 +288,7 @@ pub fn show(frame: Frame, keys: Keys) {
         } else {
             held.panel.orderFrontRegardless();
         }
+        full::minds(&held.panel);
         listen(matches!(keys, Keys::Taken | Keys::Left));
     });
 }
@@ -368,6 +355,8 @@ fn look(panel: &Panel) {
 pub fn hide() {
     listen(false);
     with(out);
+    // Out of sight it has nothing under the pointer, and is told of it anew.
+    pointer::lost();
 }
 
 fn out(held: &Held) {
@@ -385,6 +374,8 @@ pub fn gone() {
             center.removeObserver(token.as_ref());
         }
     }
+    pointer::gone();
+    full::gone();
     if let Some(held) = CARD.take() {
         held.from.setContentView(Some(&held.page));
         held.panel.setDelegate(None);
@@ -402,11 +393,27 @@ fn first(page: &NSView) -> Option<Retained<NSView>> {
     (0..all.count()).find_map(|at| first(&all.objectAtIndex(at)))
 }
 
+/// How high the first screen is.
+fn top() -> f64 {
+    MainThreadMarker::new()
+        .and_then(|main| NSScreen::screens(main).firstObject())
+        .map_or(0.0, |screen| screen.frame().size.height)
+}
+
+/// Where the card is in a panel at `at`.
+fn standing(at: NSRect) -> Frame {
+    let NSRect { origin, size } = at.inset(MARGIN);
+    Frame {
+        x: origin.x,
+        y: top() - origin.y - size.height,
+        width: size.width,
+        height: size.height,
+    }
+}
+
 /// The system counts from the bottom of the first screen.
 fn placed(frame: Frame) -> NSRect {
-    let top = MainThreadMarker::new()
-        .and_then(|main| NSScreen::screens(main).firstObject())
-        .map_or(0.0, |screen| screen.frame().size.height);
+    let top = top();
     NSRect::new(
         NSPoint::new(frame.x, top - frame.y - frame.height),
         NSSize::new(frame.width, frame.height),

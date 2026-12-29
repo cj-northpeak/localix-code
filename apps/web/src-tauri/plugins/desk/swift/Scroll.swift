@@ -43,6 +43,13 @@ struct Pane: Sendable {
         self.frame = root.frame.map { $0.intersection(frame) }.flatMap { $0.isNull ? nil : $0 } ?? frame
     }
 
+    /// The pane that `node` is scrolled out of sight in; none, it is in sight, or in none.
+    init?(hiding node: Node) {
+        guard let at = node.frame, let root = node.node(kAXWindowAttribute), Self.holding(node) != nil,
+              let pane = Pane(round: node, in: root), !pane.frame.contains(CGPoint(x: at.midX, y: at.midY)) else { return nil }
+        self = pane
+    }
+
     private static func holding(_ node: Node) -> Node? {
         let round = node.upwards().filter { $0.string(kAXRoleAttribute).map(panes.contains) == true }
         return round.first { $0.node(kAXVerticalScrollBarAttribute) != nil } ?? round.first
@@ -108,12 +115,33 @@ struct Pane: Sendable {
         // A page moves a moment after its bar is told to.
         let moved = heard ? await Paste.until(within: .milliseconds(300)) { await off { held() != was } } : false
         if !moved, !(bar != nil && room > 1 && abs(min(room, max(0, end)) - was.above) < 1) {
-            try await hand.front()
             let ends: [String: Double] = ["top": -1_000_000, "bottom": 1_000_000]
-            let far = ends[to] ?? (end - was.above)
-            await Pointer.wheel(at: CGPoint(x: frame.midX, y: frame.midY), by: far)
+            try await wheel(by: ends[to] ?? (end - was.above), hand)
         }
         return await stand(since: was)
+    }
+
+    /// The wheel turned over the pane where nothing lies over it: another app's window there would be scrolled instead.
+    private func wheel(by far: Double, _ hand: Hand) async throws(Words) {
+        try await hand.inSight()
+        let (frame, app) = (frame, hand.app)
+        guard let point = await off({ Self.open(frame, of: app, among: Window.shown().filter(Self.takesWheel)) }) else {
+            throw Words("covered: a window of another app lies over what scrolls")
+        }
+        await Pointer.wheel(at: point, by: far)
+    }
+
+    /// The system has clear windows of its own over all of the screen, which let the wheel through: only an app's count, and
+    /// the card, which is ours.
+    static func takesWheel(_ window: Window) -> Bool { window.layer == 0 || window.owner == getpid() }
+
+    /// A place of the pane where the app's own window is the one in front, its middle before all.
+    static func open(_ frame: CGRect, of app: pid_t, among windows: [Window]) -> CGPoint? {
+        let places = [(0.5, 0.5), (0.25, 0.5), (0.5, 0.25), (0.25, 0.25), (0.75, 0.25), (0.75, 0.5), (0.5, 0.75), (0.25, 0.75), (0.75, 0.75)]
+        return places.lazy.map { CGPoint(x: frame.minX + frame.width * $0.0, y: frame.minY + frame.height * $0.1) }.first { point in
+            // A desktop is among no windows.
+            Hand.owner(at: point, among: windows).map { $0 == app } ?? true
+        }
     }
 
     /// The control brought into sight, by the app itself.
@@ -122,8 +150,7 @@ struct Pane: Sendable {
         if await !hand.does("AXScrollToVisible", node) {
             guard let at = await off({ node.frame }) else { throw Words("it is nowhere on the screen") }
             if !frame.contains(CGPoint(x: at.midX, y: at.midY)) {
-                try await hand.front()
-                await Pointer.wheel(at: CGPoint(x: frame.midX, y: frame.midY), by: at.midY - frame.midY)
+                try await wheel(by: at.midY - frame.midY, hand)
             }
         }
         return await stand(since: was)

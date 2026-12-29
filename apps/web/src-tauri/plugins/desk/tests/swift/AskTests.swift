@@ -88,8 +88,12 @@ struct AskTests {
 
     @MainActor @Test func aWindowNobodyLookedAtIsNotAsked() async {
         let front = Front(clipboard: Paste(on: .withUniqueName(), press: { _ in }, touches: { 0 }))
-        for what in ["around", "act", "keys", "press-command"] {
-            let came = await withCheckedContinuation { told in front.ask(what, Data("{}".utf8)) { told.resume(returning: $0) } }
+        let asked = [
+            ("around", "{}"), ("around", #"{"waits":"Saved","within":5000}"#), ("outline", #"{"place":"system"}"#),
+            ("outline", #"{"at":{"x":1,"y":1,"width":2,"height":2}}"#), ("act", "{}"), ("keys", "{}"), ("press-command", "{}"), ("chosen", "{}"),
+        ]
+        for (what, args) in asked {
+            let came = await withCheckedContinuation { told in front.ask(what, Data(args.utf8)) { told.resume(returning: $0) } }
             #expect(came == .failure(.closed))
         }
     }

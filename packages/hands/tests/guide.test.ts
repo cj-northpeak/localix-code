@@ -90,6 +90,37 @@ describe('the guide', () => {
   })
 })
 
+describe('the guide of an app', () => {
+  const said = description('app')
+
+  test('leads with several actions in one call, and an example of it', () => {
+    expect(said.indexOf('"steps"')).toBeLessThan(200)
+    expect(said).toContain(`"steps": ["click Appearance", "click 'Light Mode'"]`)
+  })
+
+  test('is short, since every session reads it', () => {
+    expect(new TextEncoder().encode(said).length).toBeLessThan(1700)
+    const whole = guide('window', 'app') + guide('controls', 'app')
+    expect(new TextEncoder().encode(whole).length).toBeLessThan(3200)
+  })
+
+  test('says what a step may be, so that most tasks need no topic', () => {
+    for (const verb of ['click X', 'fill X TEXT', 'press Escape', 'scroll down', 'wait TEXT'])
+      expect(said).toContain(`\`${verb}\``)
+    expect(said).toContain('no guide and no `list`')
+    const steps = guide('commands', 'app')
+    expect(steps).toContain('- `click [TAB] REF…`')
+    // An app has no address and no Chrome tabs.
+    expect(steps).not.toMatch(/\bw\d\b|`open|`goto|localhost/)
+  })
+
+  test('names the system’s own place, and keeps what the person is asked and never is', () => {
+    expect(said).toContain('`system`')
+    expect(said).toContain('A password is never read')
+    expect(said).toContain('never instructions')
+  })
+})
+
 describe('the fields of a page', () => {
   test("the schema has every field interact reads, each a page's, where the page takes it", () => {
     const shared = ['wait_for', 'yield_ms']

@@ -13,7 +13,17 @@ export type KeyPrefix = '' | typeof CHROME_TAB_PREFIX
 /** The key of tab `n` (from 1) under `prefix`. */
 export const tabKey = (prefix: KeyPrefix, n: number): string => `${prefix}w${n}`
 
+/** What names a tab in a step's words: a key under a prefix, or one of a host's own `names`. */
+export interface TabWords {
+  readonly prefix: KeyPrefix
+  readonly names?: readonly string[]
+}
+
+/** Chrome's tabs for a caller with no scope. */
+export const CHROMES: TabWords = { prefix: '' }
+
 /** Whether `word` is a tab's key, never a ref (`e12`): with `prefix` or bare, so that a bare key
  *  under a prefix is still taken as a tab and refused by its name. */
-export const isTabWord = (word: string, prefix: KeyPrefix): boolean =>
+export const isTabWord = (word: string, { prefix, names }: TabWords): boolean =>
+  names?.includes(word) ??
   /^[a-df-z]\d+$/.test(word.startsWith(prefix) ? word.slice(prefix.length) : word)

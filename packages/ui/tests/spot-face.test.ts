@@ -1,0 +1,95 @@
+/**
+ * What the window over other apps is drawn as at each moment: one line while the agent works, the
+ * question it asks, an answer to read; and what that one line says, in the agent's own words.
+ */
+import { describe, expect, test } from 'bun:test'
+
+import type { Item, SessionId, SessionRow } from '@localix-code/contracts'
+
+import { answerOf, askedIn, faceOf, isLong, projectsOf, saysOf } from '../src/spot/spot-face.ts'
+
+const user = (words: string) =>
+  ({ kind: 'user', echo: 'confirmed', parts: [{ kind: 'text', text: words }] }) as unknown as Item
+const text = (markdown: string) => ({ kind: 'text', markdown, subagent: null }) as unknown as Item
+const thought = (markdown: string) =>
+  ({ kind: 'thought', markdown, startedAt: 1, subagent: null }) as unknown as Item
+const tool = (title: string) => ({ kind: 'tool', tool: 'read', title }) as unknown as Item
+
+const at = { asks: false, busy: false, asked: true, open: false }
+
+describe('the face', () => {
+  test('nothing asked yet, it is a field; asked, a line, and then the answer', () => {
+    expect(faceOf({ ...at, asked: false })).toBe('fresh')
+    expect(faceOf({ ...at, busy: true })).toBe('works')
+    expect(faceOf(at)).toBe('answer')
+  })
+
+  test('a question comes before all else, whether the talk is unfolded or not', () => {
+    expect(faceOf({ ...at, busy: true, asks: true })).toBe('asks')
+    expect(faceOf({ ...at, busy: true, asks: true, open: true })).toBe('asks')
+  })
+
+  test('unfolded, the talk is read while the agent works on', () => {
+    expect(faceOf({ ...at, busy: true, open: true })).toBe('answer')
+  })
+
+  test('an agent begun by another device works in a window where nothing was asked', () => {
+    expect(faceOf({ ...at, asked: false, busy: true })).toBe('works')
+  })
+})
+
+describe('the line', () => {
+  test('it says what came last: a step by its title, words by their last sentence begun', () => {
+    expect(saysOf([user('tidy up'), text('I look at the desktop.')])).toBe('I look at the desktop.')
+    expect(saysOf([user('a'), text('All is there.\n\n---\n-')])).toBe('All is there.')
+    expect(saysOf([user('tidy up'), text('I look.'), tool('List the files')])).toBe(
+      'List the files',
+    )
+    expect(saysOf([user('a'), text('First.\n\n- **Two** files `a.ts`')])).toBe('Two files a.ts')
+  })
+
+  test('a thought is not said, nor what was said to an older question', () => {
+    expect(saysOf([user('a'), text('Old.'), user('b')])).toBeNull()
+    expect(saysOf([user('a'), thought('hm')])).toBeNull()
+  })
+
+  test('words past a line or two are read as an answer', () => {
+    expect(isLong('Done.')).toBe(false)
+    expect(isLong('One paragraph.\n\nAnother.')).toBe(true)
+    expect(isLong('word '.repeat(60))).toBe(true)
+  })
+})
+
+describe('the answer', () => {
+  test('it is the last one alone, its steps with it for what they changed', () => {
+    const items = [user('a'), text('Old.'), user('b'), tool('Edit'), text('Done.')]
+    expect(answerOf(items)).toEqual(items.slice(3))
+  })
+
+  test('the head says what was asked, the app’s chip left out', () => {
+    const chip = { kind: 'ref', ref: { kind: 'view', at: 'own', label: 'Mail' } }
+    const asked = { ...user(' Summarize '), parts: [chip, { kind: 'text', text: ' Summarize ' }] }
+    expect(askedIn([user('old'), asked as unknown as Item, text('x')])).toBe('Summarize')
+    expect(askedIn([])).toBe('')
+  })
+})
+
+const row = (cwd: string, orderAt: number) =>
+  ({ id: `${cwd}${orderAt}` as SessionId, cwd, orderAt }) as unknown as SessionRow
+
+describe('the projects', () => {
+  test('the one of now first, then those worked in last, each once and by a name that tells it', () => {
+    const rows = [row('/a/shop', 1), row('/a/site', 9), row('/b/shop', 5), row('/a/site', 2)]
+    expect(projectsOf('/a/shop', rows)).toEqual([
+      { path: '/a/shop', name: 'shop', near: '/a' },
+      { path: '/a/site', name: 'site', near: null },
+      { path: '/b/shop', name: 'shop', near: '/b' },
+    ])
+  })
+
+  test('with none open, those worked in last', () => {
+    expect(projectsOf(null, [row('/a/site', 9), row('', 10)]).map(({ path }) => path)).toEqual([
+      '/a/site',
+    ])
+  })
+})

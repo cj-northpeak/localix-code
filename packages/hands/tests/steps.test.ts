@@ -39,6 +39,21 @@ describe('planSteps', () => {
     expect(() => planSteps([{ script: 'x' }])).toThrow('step 1: a browser tab takes no `script`')
   })
 
+  test('the tab the call names is that of its steps, until one names another or opens one', () => {
+    const app = { prefix: '', names: ['app', 'system'] } as const
+    expect(planSteps(['click e6', { click: 'e7' }], app, 'system')).toEqual([
+      { action: 'interact', tab: 'system', click: 'e6' },
+      { action: 'interact', tab: 'system', click: 'e7' },
+    ])
+    const tabs = planSteps(['click system Clock', 'read'], app, 'app').map((step) => step['tab'])
+    expect(tabs).toEqual(['system', 'system'])
+    expect(planSteps(['open a.example', 'click e1'], undefined, 'w1')).toEqual([
+      { action: 'open', url: 'a.example' },
+      { action: 'interact', click: 'e1' },
+    ])
+    expect(planSteps(['click e6'])).toEqual([{ action: 'interact', click: 'e6' }])
+  })
+
   test('refuses what is wrong before any step runs', () => {
     expect(() => planSteps([])).toThrow('`steps` is a list of steps')
     expect(() => planSteps(Array.from({ length: 17 }, () => 'click e1'))).toThrow(
@@ -58,6 +73,10 @@ describe('planSteps', () => {
     )
   })
 })
+
+const personStops = () => {
+  throw new Error('stopped')
+}
 
 describe('runSteps', () => {
   test('a line a step, and the last one whole', async () => {
@@ -91,6 +110,28 @@ describe('runSteps', () => {
       return done('w1: Clicked e1.')
     })
     expect(await failure(run)).toContain('1. w1: Clicked e1.\n2. there is no tab w9')
+  })
+
+  test('each step is told whether it is the last, and one that ran late has its page read', async () => {
+    const lasts: boolean[] = []
+    const run = async (_: unknown, last: boolean): Promise<Done> => {
+      lasts.push(last)
+      return done('w1: Clicked.', {
+        state: null,
+        later: async () => done('read', { state: 'the page now' }),
+      })
+    }
+    await runSteps(planSteps(['click e1', 'click e2']), run)
+    expect(lasts).toEqual([false, true])
+    const times = [0, 70_000]
+    const late = await runSteps(planSteps(['click e1', 'click e2']), run, undefined, () =>
+      Number(times.shift()),
+    )
+    expect(late.state).toBe('the page now')
+    expect(late.report).toContain("The call's 60 s ran out")
+    // The person stopped it: nothing more is looked at.
+    const left = await runSteps(planSteps(['click e1', 'click e2']), run, personStops)
+    expect([left.state, left.missed]).toEqual([null, true])
   })
 
   test('one step answers as itself', async () => {

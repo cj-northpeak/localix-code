@@ -62,7 +62,7 @@ export function machineOf(frame: SpotFrame) {
           ? []
           : [{ ...answerOf, markdown: frame.answer, streaming: false }]
       const asked = intent.parts.flatMap((part) => ('text' in part ? [part] : []))
-      const items = [{ ...user, parts: asked }, ...(frame.enlarges ? shot() : []), ...answered]
+      const items = [{ ...user, parts: asked }, ...(frame.steps ? shot() : []), ...answered]
       const goesOn = frame.busy || (frame.leaves && prompts === 1)
       const tells = (state: 'running' | 'idle') => {
         const now = { ...session, id, items, turn: { ...session.turn, state } }

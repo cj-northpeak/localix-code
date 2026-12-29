@@ -79,6 +79,10 @@ describe('stepOf', () => {
   test('what is wrong says how the step is written', () => {
     expect(() => stepOf('fill e4')).toThrow('fill: e4 has no text: fill [TAB] REF TEXT [REF TEXT]…')
     expect(() => stepOf('press Enter --wait')).toThrow('press: no option `--wait`')
+    expect(() => stepOf('press safari Enter', { prefix: '', names: ['app', 'system'] })).toThrow(
+      'press: `safari` is no key and none of the tabs, which are app and system',
+    )
+    expect(stepOf('press down enter')).toEqual({ action: 'interact', keys: ['down', 'enter'] })
     expect(() => stepOf('wait ready --ms soon')).toThrow('`--ms` takes a number, not `soon`')
     expect(() => stepOf('show w2')).toThrow('no command `show`')
     expect(() => stepOf('close w2')).toThrow('no command `close`')
@@ -91,14 +95,22 @@ describe('stepOf', () => {
 
 describe('a step under a prefix', () => {
   test('takes a tab keyed with it first, and a bare key too, to be refused by name', () => {
-    expect(stepOf('wait c:w3 ready', 'c:')).toEqual({
+    expect(stepOf('wait c:w3 ready', { prefix: 'c:' })).toEqual({
       action: 'interact',
       tab: 'c:w3',
       wait_for: 'ready',
     })
-    expect(stepOf('click c:w1 e6', 'c:')).toEqual({ action: 'interact', tab: 'c:w1', click: 'e6' })
-    expect(stepOf('click w1 e6', 'c:')).toEqual({ action: 'interact', tab: 'w1', click: 'e6' })
-    expect(stepOf('wait c:w3', 'c:')).toEqual({ action: 'interact', wait_for: 'c:w3' })
+    expect(stepOf('click c:w1 e6', { prefix: 'c:' })).toEqual({
+      action: 'interact',
+      tab: 'c:w1',
+      click: 'e6',
+    })
+    expect(stepOf('click w1 e6', { prefix: 'c:' })).toEqual({
+      action: 'interact',
+      tab: 'w1',
+      click: 'e6',
+    })
+    expect(stepOf('wait c:w3', { prefix: 'c:' })).toEqual({ action: 'interact', wait_for: 'c:w3' })
   })
 
   test('with none, a prefixed word is no tab', () => {

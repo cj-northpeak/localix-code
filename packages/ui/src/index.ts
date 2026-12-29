@@ -98,6 +98,7 @@ export type { NoticeAnswer, NoticePress } from './workspace/notice-answers.ts'
 export type { WorkNow } from './workspace/work-notice.ts'
 export { takeAnywhereKeys } from './workspace/anywhere.ts'
 export type { AnywhereKeyId } from './workspace/key-table.ts'
+export { keyLabel } from './workspace/keys.ts'
 // The text of other apps, where the host's shell has a way there: its small window, and what is open.
 export type { WingNow, WingPort, WingThere } from './wing/wing-port.ts'
 export { followOpenNow } from './wing/open-now.ts'

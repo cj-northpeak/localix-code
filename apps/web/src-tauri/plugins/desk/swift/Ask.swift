@@ -11,13 +11,21 @@ extension Front {
             do throws(Words) { again(any: try Self.read(AgainAsk.self, args).any, told) } catch { told(.failure(error)) }
             return
         }
-        // Of the window that is seen now, though its turn may come once another is.
-        let (before, seen) = (asking, seen)
-        asking = Task {
+        // Of what is seen now, though its turn may come once another is.
+        let (before, turn) = (asking, seen?.turn)
+        // Words may be long in coming, and hold up nobody.
+        let waits = what == "around" ? try? JSONDecoder().decode(WaitAsk.self, from: args) : nil
+        let shuts = what == "shut" ? try? JSONDecoder().decode(ShutAsk.self, from: args) : nil
+        let task = Task {
             await before?.value
             do throws(Words) {
-                guard let seen else { throw .closed }
-                try await stands(seen)
+                guard let turn else { throw .closed }
+                let seen = try await followed(turn)
+                if let waits { return told(.success(try Self.written(try await wait(waits, in: seen)))) }
+                if let shuts {
+                    await shut(shuts, in: seen)
+                    return told(.success(try Self.written(None())))
+                }
                 let answer = try await answer(what, args, seen)
                 guard self.seen?.turn == seen.turn else { throw .closed }
                 told(.success(answer))
@@ -25,11 +33,7 @@ extension Front {
                 told(.failure(error))
             }
         }
-    }
-
-    private func stands(_ seen: Seen) async throws(Words) {
-        guard self.seen?.turn == seen.turn else { throw .closed }
-        try await seen.stands()
+        if waits == nil, shuts == nil { asking = task }
     }
 
     private struct None: Codable {}
@@ -51,23 +55,23 @@ extension Front {
             let most = min(200_000, max(0, try Self.read(AroundAsk.self, args).most ?? 12000))
             return try Self.written(await off { Around(focus, in: root, mute: mute, most: most) })
         case "outline":
-            let ask = try Self.read(Outline.Ask.self, args)
-            let (refs, name) = (refs, seen.app.bundleIdentifier ?? "")
-            let (came, after) = await off { () -> (Result<Outline, Words>, Refs) in
-                var refs = refs
-                do throws(Words) {
-                    return (.success(try Outline(of: root, (Node(app: id), name), ask, mute: mute, &refs)), refs)
-                } catch { return (.failure(error), refs) }
-            }
-            if self.seen?.turn == seen.turn { self.refs = after }
-            return try Self.written(try came.get())
+            // It is heard from the first look on: by the first act it is known what makes a noise by itself.
+            let (ear, ask) = (ear(of: id), try Self.read(Outline.Ask.self, args))
+            // A name is looked for again where it is not there yet; what is read whole is what the agent goes by.
+            if ask.named == nil, ask.at == nil { await ear.rested() }
+            return try Self.written(try await outline(ask, seen, mute))
         case "act":
             let ask = try Self.read(ActAsk.self, args)
-            try await settled(seen, quiet) { hand throws(Words) in try await self.act(ask, hand, oneLine: mute) }
-            return try Self.written(None())
+            if ask.place == .system { return try Self.written(Done(adds: try await overAll(ask, seen, quiet))) }
+            let adds = try await worked(seen, quiet) { hand throws(Words) in try await self.act(ask, hand, seen, oneLine: mute) }
+            if ActAsk.presses.contains(ask.op) { ear(of: id).leads() }
+            return try Self.written(await done(seen, adds: adds))
         case "keys":
             let ask = try Self.read(KeysAsk.self, args)
-            return try Self.written(Pressed(pressed: try await press(ask, seen, quiet)))
+            if ask.place == .system { return try Self.written(Done(pressed: try await overAll(ask, seen))) }
+            let pressed = try await worked(seen, quiet) { hand throws(Words) in try await self.press(ask, hand, seen) }
+            ear(of: id).leads()
+            return try Self.written(await done(seen, pressed: pressed))
         case "scroll":
             let ask = try Self.read(ScrollAsk.self, args)
             let node = try ask.ref.map { ref throws(Words) in try refs.node(ref, ask.epoch) }
@@ -75,14 +79,21 @@ extension Front {
             guard ask.to == "view" else { return try Self.written(try await pane.scroll(ask.to, by: hand(seen, quiet: quiet))) }
             guard let node else { throw Words("to bring a control into view, its ref is needed") }
             return try Self.written(try await pane.show(node, by: hand(seen, quiet: quiet)))
+        case "chosen": return try Self.written(await chosen(seen))
+        case "picture": return try Self.written(try await picture(of: Bar.owners()))
         case "commands":
+            let path = try Self.read(CommandsAsk.self, args).path
             let came = await off { () -> Result<Commands, Words> in
-                do throws(Words) { return .success(try Commands(of: Node(app: id))) } catch { return .failure(error) }
+                do throws(Words) {
+                    let app = Node(app: id)
+                    guard let path else { return .success(try Commands(of: app)) }
+                    return .success(try Commands(of: app, along: path))
+                } catch { return .failure(error) }
             }
             return try Self.written(try came.get())
         case "press-command":
             let path = try Self.read(CommandAsk.self, args).path
-            try await settled(seen, quiet) { hand throws(Words) in
+            try await worked(seen, quiet) { hand throws(Words) in
                 // An app hears of its own menu wherever it is.
                 if !quiet { try await hand.front() }
                 let why = await off { () -> Words? in
@@ -91,33 +102,100 @@ extension Front {
                 }
                 if let why { throw why }
             }
-            return try Self.written(None())
+            ear(of: id).leads()
+            return try Self.written(await done(seen))
         default: throw Words("there is no such question: \(what.first(40))")
         }
     }
 
-    /// Does what changes the app, and waits until it is done with that.
-    private func settled(_ seen: Seen, _ quiet: Bool, _ work: @MainActor (Hand) async throws(Words) -> Void) async throws(Words) {
-        let ear = await Quiet(to: seen.id)
-        defer { ear.stop() }
-        try await work(hand(seen, quiet: quiet))
-        await ear.settled()
+    private func outline(_ ask: Outline.Ask, _ seen: Seen, _ mute: Bool) async throws(Words) -> Outline {
+        let owners = ask.place == .system ? Bar.owners() : nil
+        // What the picture shows is known by where the window stood then.
+        var point: CGPoint?
+        if owners == nil, let at = ask.at { point = try await self.point(at) }
+        let (known, root, app) = (owners == nil ? refs : over, seen.root, (node: Node(app: seen.id), id: seen.app.bundleIdentifier ?? ""))
+        let (came, after) = await off { [point] () -> (Result<Outline, Words>, Refs) in
+            var refs = known
+            do throws(Words) {
+                if let owners { return (.success(Outline(of: owners, ask, &refs)), refs) }
+                if let point { return (.success(try Outline(at: point, in: root, app, mute: mute, &refs)), refs) }
+                return (.success(try Outline(of: root, app, ask, mute: mute, &refs)), refs)
+            } catch { return (.failure(error), refs) }
+        }
+        var told = try came.get()
+        if self.seen?.turn == seen.turn { if owners == nil { refs = after } else { over = after } }
+        if owners == nil {
+            told.app = .init(seen.app)
+            isUnread = false
+        }
+        return told
     }
 
-    private func act(_ ask: ActAsk, _ hand: Hand, oneLine: Bool) async throws(Words) {
+    /// Where on the screen a place of the last picture is.
+    private func point(_ at: At) async throws(Words) -> CGPoint {
+        guard let shown else { throw Shown.none }
+        return try shown.point(at, now: await off { Window.frame(of: shown.window) })
+    }
+
+    /// Does what changes the app, and goes on in the window that it brings.
+    private func worked<T: Sendable>(_ seen: Seen, _ quiet: Bool, _ work: @MainActor (Hand) async throws(Words) -> T) async throws(Words) -> T {
+        // What was meant for the app before is not done in this one.
+        if isUnread { throw Words("moved: \(Look.App(seen.app).name) has come in front, and is what is worked in now: read it first") }
+        await leads(seen, quiet: quiet)
+        return try await settled(seen.id, hand(seen, quiet: quiet)) { hand throws(Words) in
+            let came = try await work(hand)
+            led(at: Paste.touches())
+            return came
+        }
+    }
+
+    /// Does what changes an app, and waits until it is done with that.
+    func settled<T: Sendable>(_ app: pid_t, _ hand: Hand, _ work: @MainActor (Hand) async throws(Words) -> T) async throws(Words) -> T {
+        let ear = ear(of: app)
+        await ear.begins()
+        defer { ear.ends() }
+        let came = try await work(hand)
+        await ear.settled()
+        return came
+    }
+
+    private func act(_ ask: ActAsk, _ hand: Hand, _ seen: Seen, oneLine: Bool) async throws(Words) -> String? {
+        if let at = ask.at {
+            try await press(ask.op, at, hand, seen)
+            return nil
+        }
         guard let ref = ask.ref else {
             guard ask.op == "insert" else { throw Words("to \(ask.op.first(20)) a control, its ref is needed") }
-            return try await hand.insert(ask.value ?? "", oneLine: oneLine)
+            try await hand.insert(ask.value ?? "", oneLine: oneLine)
+            return nil
         }
-        let node = try refs.node(ref, ask.epoch)
-        let to = ask.op == "drag" ? try refs.node(ask.value ?? "", ask.epoch) : nil
-        if await off({ node.gone }) { throw Words("stale: the control is gone") }
-        try await hand.act(ask.op, on: node, to: to, ask.value ?? "")
+        return try await act(ask, on: ref, of: refs, hand)
     }
 
-    private func press(_ ask: KeysAsk, _ seen: Seen, _ quiet: Bool) async throws(Words) -> Int {
+    func act(_ ask: ActAsk, on ref: String, of refs: Refs, _ hand: Hand) async throws(Words) -> String? {
+        let node = try refs.node(ref, ask.epoch)
+        // It may be named of another outline than the one it is dragged from.
+        let to = ask.op == "drag" ? try refs.node(ask.value ?? "", nil) : nil
+        if await off({ node.gone }) { throw Words("stale: the control is gone") }
+        return try await hand.act(ask.op, on: node, to: to, ask.value ?? "", asked: ask.asked == true)
+    }
+
+    /// Presses where no control stands. The person has said yes to that alone: one that has come there since is not pressed.
+    private func press(_ op: String, _ at: At, _ hand: Hand, _ seen: Seen) async throws(Words) {
+        try await hand.front()
+        let point = try await point(at)
+        let (root, app) = (seen.root, Node(app: seen.id))
+        let found = await off { () -> Result<Element?, Words> in
+            var refs = Refs("")
+            do throws(Words) { return .success(try Outline.control(at: point, in: root, app, mute: true, &refs)) } catch { return .failure(error) }
+        }
+        guard try found.get() == nil else { throw Words("stale: a control has come there: name the place again") }
+        try await hand.press(op, at: point)
+    }
+
+    private func press(_ ask: KeysAsk, _ hand: Hand, _ seen: Seen) async throws(Words) -> Int {
         let (chords, id) = (try ask.chords(), seen.id)
-        try await hand(seen, quiet: quiet).front()
+        try await hand.front()
         let isSecret = await off { (try? Field.focus(in: id)).flatMap { Facts($0) }?.isSecret == true }
         if isSecret, chords.contains(where: \.types) { throw Words("it holds a secret: the person types that themself") }
         let (wait, end) = (Duration.milliseconds(min(2000, max(0, ask.delay ?? 60))), ContinuousClock.now + KeysAsk.time)
@@ -133,18 +211,20 @@ extension Front {
 
     private func hand(_ seen: Seen, quiet: Bool) -> Hand {
         let behind: @MainActor @Sendable () async -> Bool = { if quiet { await !seen.isInFront() } else { false } }
-        return Hand(app: seen.id, clipboard: clipboard, behind: behind) { [weak self] () async throws(Words) in
+        let front = { @MainActor @Sendable [weak self] (keys: Bool) async throws(Words) in
             guard let self, self.seen?.turn == seen.turn else { throw .closed }
             if await behind() {
                 throw Words("the person is in another window, and this can only be done with \(seen.app.localizedName ?? "the app") in front: do what can be done without it, then stop and say what is left")
             }
-            do throws(Untaken) { try await self.toFront(seen.app, field: false) } catch {
+            do throws(Untaken) { try await self.toFront(seen.app, field: false, keys: keys) } catch {
                 throw Words(error == .away ? "the app did not come to the front" : "the window over the app still has the keys")
             }
         }
+        return Hand(app: seen.id, clipboard: clipboard, behind: behind, front: { () async throws(Words) in try await front(true) },
+                    inSight: { () async throws(Words) in try await front(false) })
     }
 
-    private static func read<T: Decodable>(_ type: T.Type, _ args: Data) throws(Words) -> T {
+    static func read<T: Decodable>(_ type: T.Type, _ args: Data) throws(Words) -> T {
         do { return try JSONDecoder().decode(type, from: args) } catch { throw Words("the question is not as it is asked: \(why(error))") }
     }
 

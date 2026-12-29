@@ -72,6 +72,7 @@ impl Platform for Wing {
                 anywhere::anywhere_shot,
                 anywhere::anywhere_release,
                 anywhere::anywhere_bring,
+                anywhere::anywhere_open,
                 anywhere::anywhere_keep,
                 anywhere::anywhere_unkeep,
                 anywhere::anywhere_files,

@@ -198,7 +198,7 @@ final class Paste {
     }
 
     /// The system counts them as they are made, before any app hears of them.
-    private static func touches() -> Int {
+    static func touches() -> Int {
         [CGEventType.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown]
             .reduce(0) { $0 + Int(CGEventSource.counterForEventType(.combinedSessionState, eventType: $1)) }
     }

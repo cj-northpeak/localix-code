@@ -1,4 +1,5 @@
 // What an outline says of a window, and what a name finds in it: of a tree of the test's own.
+import CoreGraphics
 import Testing
 @testable import LocalixDesk
 
@@ -104,6 +105,48 @@ struct OutlineTests {
         #expect(Element.saying("", in: [card]).isEmpty)
     }
 
+    /// A file's name on a Mac is a field that has none itself.
+    @Test func aFieldWithNoNameIsToldByWhatStandsInIt() {
+        let file = control("textbox", "", "e1", value: " note\n.txt " + String(repeating: "x", count: 100))
+        #expect(Element(file)?.says == "note .txt " + String(repeating: "x", count: 70))
+        #expect(Element(control("textbox", "Subject", "e2", value: "Re:"))?.says == nil)
+        #expect(Element(control("textbox", "", "e3"))?.says == nil && Element(control("slider", "", "e4", value: "0.5"))?.says == nil)
+        let row = Element(control("row", "note.txt | Today | 4 bytes", "e5"))
+        #expect(row?.isCalled("Note.txt") == true && row?.isCalled("note") == false && row?.isCalled("") == false)
+    }
+
+    /// The line under a list of three hundred, which the walk of all of it does not come to.
+    @Test func aLineInSightIsFoundThoughAListIsLong() {
+        let sight = [control("row", "file-001.txt", "e1"), Item(role: "text", name: "300 items, 34 GB available", ref: "e9")]
+        let seen = Element.called("300 items", in: sight)
+        #expect(seen.map(\.ref) == ["e9"])
+        let found = Outline([sight[0]], title: "", url: "", named: "300 items", epoch: "1.1", seen: seen).elements
+        #expect(found.map(\.ref) == ["e1", "e9"])
+        // A control that has the words is meant before a line that has them too.
+        let button = control("button", "Show 300 items", "e2")
+        #expect(Outline([button, sight[1]], title: "", url: "", named: "300 items", epoch: "1.1").elements.map(\.ref) == ["e2"])
+    }
+
+    @Test func aMenuIsToldAsItIsSeen() {
+        let line = control("menuitem", "", "e2")
+        #expect(lines([control("menuitem", "Open", "e1"), line, control("menuitem", "Copy", "e3")]) == """
+        - menuitem "Open" [ref=e1]
+        - menuitem "Copy" [ref=e3]
+        """)
+        // The second of a pair is in its place while Option is held.
+        let place = { (y: Double) in CGRect(x: 0, y: y, width: 100, height: 20) }
+        let all: [(String, CGRect?)] = [("Compress", place(0)), ("Compress", place(0)), ("Copy", place(20)), ("a", nil), ("b", nil)]
+        #expect(Walk.shown(all, at: { $0.1 }).map(\.0) == ["Compress", "Copy", "a", "b"])
+    }
+
+    @Test func aNameIsFoundAtTheEndOfALongList() {
+        let files = (0 ..< 4000).map { control("button", "f\($0).txt", "e\($0)") }
+        let found = Outline(files, title: "", url: "", named: "f3999", epoch: "1.1").elements
+        #expect(found.count == Element.most && found.first?.name == "f3999.txt")
+        let read = Outline(files, title: "", url: "", named: nil, epoch: "1.1").elements
+        #expect(read.first?.name == "f0.txt" && read.count == Element.most)
+    }
+
     @Test func aRoleIsInTheWordsOfAPage() {
         #expect(Item.role("AXTextField", "AXSecureTextField") == "textbox")
         #expect(Item.role("AXTextField", "AXSearchField") == "searchbox")
@@ -121,8 +164,17 @@ struct OutlineTests {
         #expect(refs.ref(for: other) != ref && refs.ref(for: one) == ref)
         #expect(try refs.node(ref, first) == one)
         #expect(try refs.node(ref, nil) == one)
+        // To look a name up is no other outline: what was read holds, however many names a call goes by.
+        for id in Int32(3) ..< 9 {
+            refs.goOn()
+            _ = refs.ref(for: Node(app: id))
+        }
+        #expect(try refs.node(ref, first) == one)
         refs.begin()
         #expect(throws: Words.self) { try refs.node(ref, first) }
+        refs.begin()
+        // It was out of sight for two of them, and is called as before.
+        #expect(refs.ref(for: one) == ref)
         #expect(throws: Words("no control has the ref e99")) { try refs.node("e99", nil) }
     }
 }

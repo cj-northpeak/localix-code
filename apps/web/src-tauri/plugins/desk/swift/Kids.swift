@@ -24,12 +24,18 @@ enum Kids {
             let shown = all ? [] : node.nodes(kAXVisibleRowsAttribute, most: 200)
             let rows = shown.isEmpty ? node.nodes(kAXRowsAttribute, most: all ? 500 : 200) : shown
             let head = node.node(kAXHeaderAttribute).map { [$0] } ?? []
-            return rows.isEmpty ? node.nodes(kAXChildrenAttribute, most: 500) : head + rows
+            return rows.isEmpty ? node.nodes(kAXChildrenAttribute, most: 500) : menu(over: node) + head + rows
         case kAXListRole, kAXGridRole:
             let shown = all ? [] : node.nodes(kAXVisibleChildrenAttribute, most: 200)
-            return shown.isEmpty ? node.nodes(kAXChildrenAttribute, most: 500) : shown
+            return shown.isEmpty ? node.nodes(kAXChildrenAttribute, most: 500) : menu(over: node, but: shown) + shown
         default:
             return node.nodes(kAXChildrenAttribute)
         }
+    }
+
+    /// The menu that a right click has opened on a list: it is told after all of the list's rows, and is none of them.
+    private static func menu(over list: Node, but told: [Node] = []) -> [Node] {
+        guard Window.hasMenu(of: list.owner) else { return [] }
+        return list.last(kAXChildrenAttribute, most: 3).filter { $0.string(kAXRoleAttribute) == kAXMenuRole && !told.contains($0) }
     }
 }

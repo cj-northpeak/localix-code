@@ -20,8 +20,8 @@ export interface Work {
   readonly seen: boolean
 }
 
-/** What of the stack stands while the window is shut: what needs the person or goes on. A talk that
- *  is over and read waits for them, and is there when the window is open. */
+/** What of the stack stands while the window is folded: what needs the person or goes on. A talk that
+ *  is over and read is behind the window's own button, in its app. */
 export const atRest = (works: readonly Work[]): readonly Work[] =>
   works.filter(({ ended, seen }) => !ended || !seen)
 
@@ -46,6 +46,11 @@ export interface SpotState {
   readonly kept: { readonly title: string; readonly file: string } | null
   /** The stack: the talks of the other apps, one for each. */
   readonly works: readonly Work[]
+  /** The pointer is on the folded window, or a talk there has just ended: it is lines for a moment. */
+  readonly pointed: boolean
+  readonly news: boolean
+  /** The person put the folded window away, until the next time they open it. */
+  readonly away: boolean
 }
 
 export const NOTHING: SpotState = {
@@ -62,4 +67,7 @@ export const NOTHING: SpotState = {
   note: null,
   kept: null,
   works: [],
+  pointed: false,
+  news: false,
+  away: false,
 }

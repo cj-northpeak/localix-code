@@ -28,8 +28,6 @@ export interface Turned {
   readonly result: Result | null
   readonly idea: Idea | null
   readonly busy: boolean
-  /** What the agent is at, in its own words; null, it says nothing of it. */
-  readonly does: string | null
   /** Its words as they are read, for Copy. */
   readonly said: string
 }
@@ -98,8 +96,7 @@ export function turnedOf(
   const last = lastTurn(items)
   const busy = BUSY[turn.state]
   const { text: answer, idea } = ideaIn(wordsOf(last), !busy)
-  const does = busy ? (last.findLast((item) => 'tool' in item)?.title ?? null) : null
-  const turned = { idea, busy, does, said: answer.trim() }
+  const turned = { idea, busy, said: answer.trim() }
   if (gives === null) {
     const put = fenced(answer)
     return { ...turned, result: put === null ? null : text(put) }

@@ -3,24 +3,29 @@
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use localix_desk::{How, Leave, Put};
-use serde_json::Value;
+use serde_json::{Value, json};
 use tauri::{AppHandle, Manager as _, State};
 use tokio::sync::oneshot;
 
 use super::Anywhere;
-use super::on::On;
 use super::place::Size;
 
 /// The page gave the window back, or it was never looked at.
 const GONE: &str = "the window is no longer open";
 
+/// So long a menu that was opened in the app is left open for what is picked there next.
+const MENU_MS: u64 = 15_000;
+
 /// The questions of the desk that a page may ask, and whether the app needs its keys for it.
-const ASKED: [(&str, bool); 9] = [
+const ASKED: [(&str, bool); 12] = [
     ("again", false),
     ("icon", false),
     ("around", false),
     ("outline", false),
     ("commands", false),
+    ("picture", false),
+    ("chosen", false),
+    ("shut", false),
     ("scroll", false),
     ("act", true),
     ("keys", true),
@@ -53,7 +58,8 @@ pub(crate) fn anywhere_look(state: State<'_, Anywhere>, light: bool, follows: bo
 }
 
 /// A question about the window that `desk` is of, or something done in it. With `quiet` in `args` the person is not at it:
-/// it is done without taking their keys, their pointer or what they have in front, or not at all.
+/// it is done without taking their keys, their pointer or what they have in front, or not at all. What the system shows over
+/// every app (`place` is `system`) needs no app's keys, and shuts as any window takes them.
 #[tauri::command]
 pub(crate) async fn anywhere_ask(
     app: AppHandle,
@@ -65,22 +71,31 @@ pub(crate) async fn anywhere_ask(
         .into_iter()
         .find(|(name, _)| *name == what)
         .ok_or_else(|| format!("no question is called {what}"))?;
-    let keys = keys && args["quiet"] != true;
+    let keys = keys && args["quiet"] != true && args["place"] != "system";
     let state = app.state::<Anywhere>();
     let held = state.with(|on| {
         let held = on.desk(desk)?;
-        if keys {
-            on.aside();
-        }
-        Some(held)
+        let time = if keys { on.aside() } else { 0 };
+        Some((held, time))
     });
-    let held = held.flatten().ok_or(GONE)?;
+    let (held, time) = held.flatten().ok_or(GONE)?;
     let (tell, told) = oneshot::channel();
     held.ask(name, args, Box::new(move |came| drop(tell.send(came))));
     drop(held);
     let came = told.await.map_err(|why| why.to_string())?;
-    if keys {
-        state.with(On::returns);
+    if keys && came.as_ref().is_ok_and(|came| came["menu"] == true) {
+        // It would shut as the window takes the keys, before anything in it is picked.
+        let until = json!({ "within": MENU_MS });
+        let app = app.clone();
+        let back = move |_| {
+            app.state::<Anywhere>().with(|on| on.returns(time));
+        };
+        match state.with(|on| on.desk(desk)).flatten() {
+            Some(held) => held.ask("shut", until, Box::new(back)),
+            None => back(Ok(Value::Null)),
+        }
+    } else if keys {
+        state.with(|on| on.returns(time));
     }
     came
 }
@@ -115,14 +130,20 @@ pub(crate) fn anywhere_release(state: State<'_, Anywhere>, desk: u64) {
     state.with(|on| on.release(desk));
 }
 
+/// The person pressed the folded window: it opens over the app in front.
+#[tauri::command]
+pub(crate) fn anywhere_open(state: State<'_, Anywhere>) {
+    state.open();
+}
+
 /// The person asks back the window that is worked in.
 #[tauri::command]
 pub(crate) fn anywhere_bring(state: State<'_, Anywhere>, desk: u64) {
     state.with(|on| on.bring(desk));
 }
 
-/// The window as large as its page drew it; `keys`, it has them; `corner`, it is the stack alone, only
-/// to be noticed.
+/// The window as large as its page drew it; `keys`, it has them; `corner`, it is folded, only to
+/// be noticed, and `quiet`, there is nothing in it to notice.
 #[tauri::command]
 pub(crate) fn write_size(
     state: State<'_, Anywhere>,
@@ -130,11 +151,12 @@ pub(crate) fn write_size(
     height: f64,
     keys: bool,
     corner: bool,
+    quiet: bool,
 ) {
     let size = Size { width, height };
     state.with(|on| {
         if corner {
-            on.corner(size);
+            on.corner(size, quiet);
         } else {
             on.show(size, keys);
         }

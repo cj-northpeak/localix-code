@@ -37,14 +37,28 @@ struct Field: Sendable {
         "org.alacritty", "com.github.wez.wezterm", "dev.warp.Warp-Stable", "co.zeit.hyper",
     ]
 
-    /// Apps whose windows show secrets.
-    private static let secrets: Set = [
-        "com.1password.1password", "com.agilebits.onepassword7", "com.bitwarden.desktop",
-        "com.apple.Passwords", "com.apple.keychainaccess",
+    /// Apps whose windows show secrets, each with its helpers, by how their names begin.
+    private static let secrets = [
+        "com.1password.", "com.agilebits.onepassword", "com.bitwarden.", "com.apple.passwords", "com.apple.keychainaccess",
+        "com.dashlane.", "com.lastpass.", "org.keepassxc.", "me.proton.pass", "in.sinew.enpass", "com.nordpass.",
+        "com.markmcguill.strongbox",
+    ]
+
+    /// What the system asks with: for a password, a fingerprint or a permission. The person answers that alone.
+    private static let askers: Set = [
+        "com.apple.securityagent", "com.apple.usernotificationcenter", "com.apple.localauthentication.uiagent",
+        "com.apple.coreservices.uiagent", "com.apple.accessibility.universalaccessauthwarn", "com.apple.loginwindow",
+        "com.apple.security.keychain-circle-notification",
     ]
 
     static func terminal(_ app: NSRunningApplication) -> Bool { terminals.contains(app.bundleIdentifier ?? "") }
-    static func secret(_ app: NSRunningApplication) -> Bool { secrets.contains(app.bundleIdentifier ?? "") }
+    static func secret(_ app: NSRunningApplication) -> Bool { secret(app.bundleIdentifier ?? "") }
+
+    /// By the app's own name for the system: nothing of it is read or pressed.
+    static func secret(_ id: String) -> Bool {
+        let id = id.lowercased()
+        return askers.contains(id) || secrets.contains(where: id.hasPrefix)
+    }
 
     /// No text of the app is read or put right, and its window is not seen.
     static func closed(_ app: NSRunningApplication) -> Bool { terminal(app) || secret(app) }

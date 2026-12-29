@@ -32,6 +32,7 @@ function control(value: unknown): Control {
     ref: str(value, 'ref'),
     role: str(value, 'role'),
     name: str(value, 'name'),
+    ...(typeof value['says'] === 'string' ? { says: value['says'] } : {}),
     ...(value['dialog'] === true ? { dialog: true } : {}),
     ...(value['away'] === true ? { away: true } : {}),
     ...(typeof value['of'] === 'string' ? { of: value['of'] } : {}),
@@ -40,11 +41,13 @@ function control(value: unknown): Control {
 }
 
 /** The `act` call's value: what a dropdown the page drew itself is, when the act was a choice in
- *  one. */
+ *  one; and what there is to say of an act that was done. */
 export function readActed(value: unknown): Acted {
-  const drawn = isObject(value) ? value['drawn'] : undefined
-  if (!isObject(drawn)) return {}
-  return { drawn: { open: drawn['open'] === true, typed: drawn['typed'] === true } }
+  if (!isObject(value)) return {}
+  const { drawn, adds } = value
+  const told = typeof adds === 'string' ? { adds } : {}
+  if (!isObject(drawn)) return told
+  return { ...told, drawn: { open: drawn['open'] === true, typed: drawn['typed'] === true } }
 }
 
 /** The `scroll` call's value: where the pane stands now, in screens of it. */

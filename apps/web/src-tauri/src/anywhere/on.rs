@@ -3,8 +3,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use localix_desk::Desk;
 use localix_steady::steady;
@@ -12,12 +11,10 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager as _, WebviewUrl, WebviewWindowBuilder};
 
+use super::heard::hears;
 use super::now::{Now, Told};
-use super::place::{Rect, Size, area_of, corner};
-use super::{Anywhere, CARD, Heard, Manner, System, tell};
-
-/// So long after the last click or key in the app under the window it is looked at again.
-const SETTLED: Duration = Duration::from_millis(150);
+use super::place::{Corner, Rect, Size, area_of, corner, corner_of};
+use super::{Anywhere, CARD, Manner, System, tell};
 
 pub(super) struct On {
     /// Each window that is worked in, by the number of the opening it was looked at for: until the page gives it back.
@@ -32,12 +29,18 @@ pub(super) struct On {
     stands: bool,
     /// The room of the screen they were on last.
     area: Option<Rect>,
+    /// Where in that room its lower right corner is, and the file that is kept in.
+    corner: Corner,
+    kept: PathBuf,
     /// It was shown and not hidden since: a press of the shortcut goes by what the person sees.
     seen: bool,
-    /// Its size as last drawn.
+    /// Its size as last drawn, and how it stood folded.
     size: Size,
+    folded: Manner,
     /// The app has its keys for a moment: something is done there.
     aside: bool,
+    /// How often it had them so far: what ends an earlier time ends no later one.
+    asides: u64,
     /// The window has the keys. Told by it as it gets and loses them, maybe while this is worked on: so by itself.
     keys: Arc<AtomicBool>,
     /// It is to take them as it is shown next.
@@ -64,6 +67,8 @@ impl On {
         let folder = app.path().app_cache_dir().map_err(|why| why.to_string())?;
         let folder = folder.join("talks");
         std::fs::create_dir_all(&folder).map_err(|why| why.to_string())?;
+        let kept = app.path().app_config_dir().map_err(|why| why.to_string())?;
+        let kept = kept.join("corner.json");
         let page = WebviewUrl::App("index.html?card=1".into());
         let window = WebviewWindowBuilder::new(app, CARD, page)
             .title("Localix Wing")
@@ -89,9 +94,16 @@ impl On {
             front: None,
             stands: false,
             area: None,
+            // None yet, or none that can be read: the screen's own corner.
+            corner: (std::fs::read(&kept).ok())
+                .and_then(|kept| serde_json::from_slice(&kept).ok())
+                .unwrap_or_default(),
+            kept,
             seen: false,
             size: Size::default(),
+            folded: Manner::Quiet,
             aside: false,
+            asides: 0,
             keys,
             takes: false,
             turn: 0,
@@ -120,7 +132,7 @@ impl On {
         tell(&self.app, "anywhere://looks", looks);
     }
 
-    /// It is called by its icon or from Localix Code: it opens, whatever stands.
+    /// It is called by its icon, its folded window or from Localix Code: it opens, whatever stands.
     pub(super) fn call(&mut self) {
         self.called = !self.hears;
         if self.hears {
@@ -266,11 +278,36 @@ impl On {
         self.put(size, manner);
     }
 
-    /// Shows the stack alone, in the same corner, unless the window is open.
-    pub(super) fn corner(&mut self, size: Size) {
+    /// Shows the window folded, in the same corner, unless it is open. `quiet`: nothing in it goes on or waits.
+    pub(super) fn corner(&mut self, size: Size, quiet: bool) {
         if self.front.is_none() {
-            self.put(size, Manner::Corner);
+            self.folded = if quiet { Manner::Quiet } else { Manner::Corner };
+            self.size = size;
+            self.put(size, self.folded);
         }
+    }
+
+    /// The person dragged the folded window to `at`: it stands and opens there from now on.
+    pub(super) fn moved(&mut self, at: Rect) {
+        let monitors = self.app.available_monitors().unwrap_or_default();
+        let areas: Vec<Rect> = monitors.iter().map(room).collect();
+        let Some(area) = area_of(at, &areas) else {
+            return;
+        };
+        (self.area, self.corner) = (Some(area), corner_of(area, at));
+        if let Err(why) = self.keep() {
+            eprintln!("Localix Wing: its place was not kept: {why}");
+        }
+        if self.front.is_none() {
+            self.put(self.size, self.folded);
+        }
+    }
+
+    fn keep(&self) -> std::io::Result<()> {
+        if let Some(folder) = self.kept.parent() {
+            std::fs::create_dir_all(folder)?;
+        }
+        std::fs::write(&self.kept, serde_json::to_vec(&self.corner)?)
     }
 
     /// On the screen it stood on last, or on the first where that is there no more.
@@ -281,24 +318,27 @@ impl On {
         else {
             return;
         };
-        let (over, at) = (self.system.over, corner(area, size));
+        let (over, at) = (self.system.over, corner(area, self.corner, size));
         on_main(&self.app, move || over.show(at, manner));
     }
 
-    /// The app has its keys again and the window stays in sight: something is typed or pressed there.
-    pub(super) fn aside(&mut self) {
+    /// The app has its keys again and the window stays in sight: something is typed or pressed there. Which time this
+    /// is, for [`Self::returns`].
+    pub(super) fn aside(&mut self) -> u64 {
+        self.asides += 1;
         if !self.stands || self.aside {
-            return;
+            return self.asides;
         }
         // Where the person had gone into the app themselves, the keys stay there after.
         self.takes = self.keys.swap(false, Ordering::Relaxed);
         self.aside = true;
         self.put(self.size, Manner::Aside);
+        self.asides
     }
 
-    /// The window has the keys again after [`Self::aside`], if it is still open.
-    pub(super) fn returns(&mut self) {
-        if std::mem::take(&mut self.aside) {
+    /// The window has the keys again after that [`Self::aside`], if it is still open and nothing else is done by now.
+    pub(super) fn returns(&mut self, time: u64) {
+        if self.asides == time && std::mem::take(&mut self.aside) {
             self.show(self.size, true);
         }
     }
@@ -333,7 +373,7 @@ impl On {
     }
 
     /// The person did something in the app under the window: its page is told, which asks again what they have chosen.
-    fn touched(&self) {
+    pub(super) fn touched(&self) {
         let there = self.stands && !self.aside && !self.keys.load(Ordering::Relaxed);
         if let Some(desk) = self.front.filter(|_| there) {
             tell(&self.app, "anywhere://touched", json!({ "desk": desk }));
@@ -353,30 +393,6 @@ impl Drop for On {
             }
         });
     }
-}
-
-/// What the window hears of the person comes to its page, and to `keys`, which says whether it has them.
-fn hears(app: &AppHandle, keys: &Arc<AtomicBool>) -> Box<dyn Fn(Heard) + Send + Sync> {
-    let (app, keys, last) = (app.clone(), Arc::clone(keys), Arc::new(AtomicU64::new(0)));
-    Box::new(move |heard| match heard {
-        Heard::Away => {
-            keys.store(false, Ordering::Relaxed);
-            tell(&app, "anywhere://closed", ());
-        }
-        Heard::Came => keys.store(true, Ordering::Relaxed),
-        Heard::Went => keys.store(false, Ordering::Relaxed),
-        Heard::Touched => {
-            let (app, last) = (app.clone(), Arc::clone(&last));
-            let this = last.fetch_add(1, Ordering::Relaxed) + 1;
-            tauri::async_runtime::spawn(async move {
-                tokio::time::sleep(SETTLED).await;
-                // The last of several is the one it has come to.
-                if last.load(Ordering::Relaxed) == this {
-                    app.state::<Anywhere>().with(|on| on.touched());
-                }
-            });
-        }
-    })
 }
 
 /// Whether a press of the shortcut shuts the window, or opens one. One that is `open` and was `looked` for but is not `seen`

@@ -133,7 +133,7 @@ export function sharedHands(
     const act = (action: Action) => async (input: Input) => {
       try {
         if (action !== 'guide') held.allowed(null)
-        return answered(action, await doers[action](input))
+        return answered(await doers[action](input))
       } catch (error) {
         deps.log(
           `window ${action}: ${error instanceof Error ? error.message.split('\n')[0] : String(error)}`,

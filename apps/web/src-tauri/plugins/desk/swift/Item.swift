@@ -18,8 +18,10 @@ struct Item: Equatable, Sendable {
     /// What a person sets or presses, or picks of several.
     static let controls: Set = [
         "textbox", "searchbox", "combobox", "checkbox", "radio", "switch", "slider", "spinbutton", "button", "link", "tab",
-        "menuitem", "option", "row", "cell",
+        "menuitem", "option", "row", "cell", icon,
     ]
+    /// One in the menu bar: a press on it shows what it has, and that is all.
+    static let icon = "icon"
     /// They are known by what stands in them, where they have no name of their own.
     private static let filled: Set = ["row", "cell", "option", "button", "link", "menuitem", "tab", "heading"]
     /// So many things in one that can be pressed are a page or a pane, and no button.
@@ -85,8 +87,8 @@ struct Item: Equatable, Sendable {
             (item.role, item.ref) = (nil, nil)
             return item.kids.isEmpty ? nil : item
         case let role? where Self.controls.contains(role):
-            // A row, a cell or a picture that can be pressed and says nothing is of no use to anybody.
-            return item.name.isEmpty && item.kids.isEmpty && ["row", "cell", "option"].contains(role) ? nil : item
+            // A row or a cell that says nothing is of no use to anybody, nor is the line between two commands of a menu.
+            return item.name.isEmpty && item.kids.isEmpty && ["row", "cell", "option", "menuitem"].contains(role) ? nil : item
         default: return item.kids.isEmpty && item.name.isEmpty ? nil : item
         }
     }
@@ -119,9 +121,15 @@ struct Element: Encodable, Equatable, Sendable {
     var away: Bool?
     /// Where several have the name, or it has none: the words of its row, or those before it.
     var of: String?
+    /// What stands in a field that has no name to go by: a file's name is one, on a Mac.
+    var says: String?
+
+    /// So many of them are told.
+    static let most = 1500
 
     /// What is set, whose words stand before it.
     private static let set: Set = ["switch", "checkbox", "combobox", "slider", "spinbutton", "textbox"]
+    private static let fields: Set = ["textbox", "searchbox", "combobox", "spinbutton"]
 
     static func all(of items: [Item]) -> [Element] {
         var all: [(element: Element, row: String)] = []
@@ -144,22 +152,49 @@ struct Element: Encodable, Equatable, Sendable {
         }
     }
 
-    /// What is no control but says `name`, and nothing more: the innermost of each. Of the tree as it was walked.
-    static func saying(_ name: String, in items: [Item]) -> [Element] {
+    /// Where there are more than are told, those that have the name that is looked for come first, each still in its order.
+    static func first(_ all: [Element], by name: String?) -> [Element] {
+        guard let name, !name.tidy.isEmpty, all.count > most else { return all }
+        return all.filter { $0.has(name) } + all.filter { !$0.has(name) }
+    }
+
+    /// Its name, or what it says, has that in it.
+    func has(_ name: String) -> Bool { "\(self.name)\n\(says ?? "")".lowercased().contains(name.tidy.lowercased()) }
+
+    /// What is no control but says `name`, and nothing more: the innermost of each. `among`: other words too, if they are few
+    /// enough to be a line. Of the tree as it was walked.
+    static func saying(_ name: String, among: Bool = false, in items: [Item]) -> [Element] {
         let wanted = name.tidy.lowercased()
         guard !wanted.isEmpty else { return [] }
         return items.flatMap { item in
-            let inside = saying(name, in: item.kids)
-            guard inside.isEmpty, let role = item.role, !Item.controls.contains(role), item.words.tidy.lowercased() == wanted,
+            let inside = saying(name, among: among, in: item.kids)
+            guard inside.isEmpty, let role = item.role, !Item.controls.contains(role) else { return inside }
+            let words = item.words.tidy.lowercased()
+            guard words == wanted || (among && words.utf16.count <= 200 && words.contains(wanted)),
                   var element = Element(item) else { return inside }
             (element.role, element.name) = ("text", item.words.tidy)
             return [element]
         }
     }
 
+    /// What is called that and nothing more, a control or words alone; else a line that says it among others.
+    static func called(_ name: String, in walked: [Item]) -> [Element] {
+        let called = all(of: walked.compactMap { $0.told() }).filter { $0.isCalled(name) } + saying(name, in: walked)
+        return called.isEmpty ? saying(name, among: true, in: walked) : called
+    }
+
     init?(_ item: Item) {
         guard let ref = item.ref, let role = item.role else { return nil }
         (self.ref, self.role, name) = (ref, role, item.name)
         (dialog, away) = (item.dialog ? true : nil, item.away ? true : nil)
+        guard item.name.isEmpty, Self.fields.contains(role), let value = item.value?.tidy, !value.isEmpty else { return }
+        says = value.first(80)
+    }
+
+    /// `name` is all it is called: by its name, by the first cell of a row, or by what it says.
+    func isCalled(_ name: String) -> Bool {
+        let wanted = name.tidy.lowercased()
+        let names = [self.name, self.name.components(separatedBy: " | ")[0], says ?? ""]
+        return !wanted.isEmpty && names.contains { $0.tidy.lowercased() == wanted }
     }
 }

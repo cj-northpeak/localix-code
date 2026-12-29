@@ -114,8 +114,8 @@ test('left at work it goes on in the stack, and says it is done until they come 
   tell(opened(titled('Sent'), 2, 1))
   expect(now()).toEqual(['s1', 'fix'])
   talk.leave()
-  // Read, it is out of the way, and in the stack where the window is open elsewhere.
-  expect(called.at(-1)).toBe('leave')
+  // Read, it is behind the folded window's button, and in the stack where the window is open elsewhere.
+  expect(called.at(-1)).toBe('folds')
   expect(atRest(talk.state().works)).toEqual([])
   tell(opened(inApp('Slack'), 3))
   expect(talk.state().works).toMatchObject([{ session: 's1', seen: true }])
@@ -128,7 +128,7 @@ test('put away from the stack, a talk is still its app’s', async () => {
   const [work] = talk.state().works
   if (work === undefined) throw new Error('the stack is empty')
   talk.dismiss(work)
-  expect(called.slice(-2)).toEqual(['release 1', 'leave'])
+  expect(called.at(-1)).toBe('release 1')
   tell(opened(LOOK, 2))
   expect(now()).toEqual(['s1', 'fix'])
 })
@@ -147,7 +147,10 @@ test('what they choose in the app under the open window is what is asked about',
 })
 
 test('a click in the app leaves an answer to be put in where it is', async () => {
-  const { tell, talk, asks, called, now } = begun(() => ({ ...LOOK, text: '' }))
+  const { tell, talk, asks, called, now } = begun(() => ({
+    ...LOOK,
+    text: '',
+  }))
   await asks(LOOK, 1, 's1', true)
   tell(opened(LOOK, 2))
   tell({ kind: 'touched', desk: 2 })
@@ -166,6 +169,69 @@ test('a click in the app where the agent is at work folds the window, and does n
   expect(talk.state().stage).toBe('gone')
   expect(talk.state().works).toMatchObject([{ session: 's1', ended: false }])
   expect(of('cancel')).toEqual([])
+})
+
+test('the person who goes on in the app folds the window, and one who chooses there does not', async () => {
+  let sees = LOOK
+  const { tell, tells, talk, writes, answer } = begun(() => sees)
+  const page: Look = { ...LOOK, text: '', spot: { ...LOOK.spot, path: [] } }
+  const touches = async (look: Look) => {
+    sees = look
+    tell({ kind: 'touched', desk: Number(talk.state().desk) })
+    await turns()
+    return talk.state().stage
+  }
+  tell(opened(page, 1))
+  answer()
+  // Another field is what they would ask about; typing in it is their own work.
+  expect(await touches(LOOK)).toBe('open')
+  expect(await touches({ ...LOOK, text: 'teh cat s' })).toBe('gone')
+  // A question half written waits while they look something up.
+  tell(opened(page, 2))
+  writes('s1', 'is it true that')
+  expect(await touches(page)).toBe('open')
+  writes('s1', '')
+  expect(await touches(page)).toBe('gone')
+  // An answer that is only read is left by a click, and stays where words are chosen.
+  tell(opened(inApp('Slack', page), 3))
+  if (talk.state().session === null) answer()
+  const session = talk.state().session ?? ('' as never)
+  const parts = [{ kind: 'text', text: 'what is this?' }] as const
+  talk.post({ type: 'prompt', session, key: 'k' as never, parts })
+  await turns()
+  tells(session, turn('running'))
+  tells(session, turn('idle'))
+  const chosen = { ...page.spot.chosen, text: 'Do you like it?' }
+  expect(await touches({ ...page, spot: { ...page.spot, chosen } })).toBe('open')
+  expect(await touches(page)).toBe('gone')
+})
+
+test('folded, it says what has ended for a moment, and is lines under the pointer', async () => {
+  const { tell, tells, talk, asks, due } = begun()
+  await asks(LOOK, 1, 's1', false)
+  due.length = 0
+  tells('s1', turn('idle'))
+  expect(talk.state().news).toBe(true)
+  for (const run of due.splice(0)) run()
+  expect(talk.state().news).toBe(false)
+  tell({ kind: 'pointed', is: true })
+  expect(talk.state().pointed).toBe(false)
+  for (const run of due.splice(0)) run()
+  expect(talk.state().pointed).toBe(true)
+  // On its way past the pointer changes nothing.
+  tell({ kind: 'pointed', is: false })
+  tell({ kind: 'pointed', is: true })
+  for (const run of due.splice(0)) run()
+  expect(talk.state().pointed).toBe(true)
+})
+
+test('put away, the folded window is back the next time it is opened', () => {
+  const { tell, talk, called } = begun()
+  talk.hide()
+  expect([talk.state().away, called.at(-1)]).toEqual([true, 'leave'])
+  tell(opened())
+  talk.leave()
+  expect([talk.state().away, called.at(-1)]).toEqual([false, 'folds'])
 })
 
 test('one just asked is at work before its agent has said so', async () => {

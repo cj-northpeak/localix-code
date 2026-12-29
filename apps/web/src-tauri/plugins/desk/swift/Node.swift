@@ -28,9 +28,12 @@ struct Node: Hashable, @unchecked Sendable {
         return DispatchQueue.main.sync(execute: ask)
     }
 
-    private var isOurs: Bool {
+    private var isOurs: Bool { owner == getpid() }
+
+    /// The process it is of; 0, where nobody says.
+    var owner: pid_t {
         var owner: pid_t = 0
-        return AXUIElementGetPid(raw, &owner) == .success && owner == getpid()
+        return AXUIElementGetPid(raw, &owner) == .success ? owner : 0
     }
 
     /// What stands on a page of ours says so by a name no other control has, set or not; a menu has none, and says no
@@ -77,6 +80,15 @@ struct Node: Hashable, @unchecked Sendable {
     func nodes(_ name: String, most: Int = 1000) -> [Node] {
         var out: CFArray?
         guard there({ AXUIElementCopyAttributeValues(raw, name as CFString, 0, most, &out) }) == .success else { return [] }
+        return (out as? [AnyObject] ?? []).compactMap { Node($0) }
+    }
+
+    /// The last `most` of a list.
+    func last(_ name: String, most: Int) -> [Node] {
+        var (count, out) = (CFIndex(0), CFArray?.none)
+        guard there({ AXUIElementGetAttributeValueCount(raw, name as CFString, &count) }) == .success, count > 0 else { return [] }
+        let from = max(0, count - most)
+        guard there({ AXUIElementCopyAttributeValues(raw, name as CFString, from, most, &out) }) == .success else { return [] }
         return (out as? [AnyObject] ?? []).compactMap { Node($0) }
     }
 

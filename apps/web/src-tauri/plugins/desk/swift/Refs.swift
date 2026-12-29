@@ -1,5 +1,5 @@
-// The names an outline gives its controls, and the elements they are of. One keeps its name from one outline to the next, so
-// that what changed is seen; a name holds for the two last outlines, while its element lives.
+// The names an outline gives its controls, and the elements they are of. One keeps its name from one outline to the next, and
+// has it again as it comes back into sight, so that what changed is seen; it is acted on by a name of the two last outlines.
 import Foundation
 
 @available(macOS 13, *)
@@ -7,10 +7,13 @@ struct Refs: Sendable {
     private struct Epoch: Sendable {
         let name: String
         var nodes: [String: Node] = [:]
-        var refs: [Node: String] = [:]
     }
 
+    /// So many names are remembered, of whatever outline.
+    private static let most = 20_000
+
     private var epochs: [Epoch] = []
+    private var names: [Node: String] = [:]
     private var last = 0
     private let prefix: String
 
@@ -25,17 +28,20 @@ struct Refs: Sendable {
         epochs = epochs.suffix(1) + [Epoch(name: "\(prefix).\(last)")]
     }
 
+    /// More names are given in the outline there is; the first one is begun.
+    mutating func goOn() { if epochs.isEmpty { begin() } }
+
     private var count = 0
 
     mutating func ref(for node: Node) -> String {
         guard let at = epochs.indices.last else { return "" }
-        if let ref = epochs.lazy.compactMap({ $0.refs[node] }).first {
-            (epochs[at].refs[node], epochs[at].nodes[ref]) = (ref, node)
-            return ref
+        if names[node] == nil {
+            count += 1
+            if names.count >= Self.most { names = [:] }
+            names[node] = "e\(count)"
         }
-        count += 1
-        let ref = "e\(count)"
-        (epochs[at].refs[node], epochs[at].nodes[ref]) = (ref, node)
+        let ref = names[node] ?? ""
+        epochs[at].nodes[ref] = node
         return ref
     }
 

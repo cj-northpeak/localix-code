@@ -214,7 +214,10 @@ export function Transcript(props: {
   const rows = shown.rows
   const opened = subagents.shown ? subagents.byId.get(subagents.shown) : undefined
   const settled = useSettledIds(session)
-  const follow = useFollow(scroller, content, session.id, rows[0]?.id)
+  const follow = useFollow(scroller, content, session.id, {
+    firstId: rows[0]?.id,
+    from: small?.reads ?? 'end',
+  })
   const running = RUNNING[session.turn.state]
   const changes = useMemo(() => summariesByPlace(items, running), [items, running])
   // The live failure is said over the composer, with what can be done about it.

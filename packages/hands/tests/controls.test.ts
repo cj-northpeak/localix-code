@@ -147,16 +147,44 @@ describe('named', () => {
     })
   })
 
+  test('a row is called by its first cell, and what has no name by what it holds', () => {
+    const files = [
+      { ref: 'e1', role: 'row', name: 'note.txt | Today | 4 bytes' },
+      { ref: 'e2', role: 'textbox', name: '', says: 'note.txt' },
+      { ref: 'e3', role: 'row', name: 'note.txt.bak | Today | 4 bytes' },
+    ]
+    expect(named(files, 'note.txt')).toEqual({ ref: 'e1' })
+    expect(named(files, 'note.txt', 'type')).toEqual({ ref: 'e2' })
+    expect(named(files.slice(1), 'Note.txt')).toEqual({ ref: 'e2' })
+  })
+
+  test('a menu command that is not there is offered from the other menus', () => {
+    const menus = [
+      { ref: 'm1', role: 'menuitem', name: 'View › as List' },
+      { ref: 'm2', role: 'menuitem', name: 'File › Close' },
+    ]
+    expect(named(menus, 'Window › As List')).toMatchObject({
+      why: 'no control is named "Window › As List"; the closest: "View › as List" [m1]',
+    })
+  })
+
   test('a miss says the closest names', () => {
     expect(named(elements, 'reate')).toEqual({
       why: 'no control is named "reate"; the closest: "Create account" [e2], "Create" [e3]',
+      none: true,
     })
-    expect(named(elements, 'Pay')).toEqual({ why: `no control is named "Pay"; ${FURTHER}` })
+    expect(named(elements, 'Pay')).toEqual({
+      why: `no control is named "Pay"; ${FURTHER}`,
+      none: true,
+    })
   })
 
   test('while a dialog covers the page only its controls are named', () => {
     const covered = [...elements, { ref: 'e9', role: 'button', name: 'Close', dialog: true }]
-    expect(named(covered, 'Create')).toEqual({ why: `no control is named "Create"; ${FURTHER}` })
+    expect(named(covered, 'Create')).toEqual({
+      why: `no control is named "Create"; ${FURTHER}`,
+      none: true,
+    })
     expect(named(covered, 'Close')).toEqual({ ref: 'e9' })
   })
 })

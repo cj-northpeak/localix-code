@@ -14,6 +14,8 @@ import type { SettingsFrame, SpotFrame } from './spot-states.ts'
 import { opened, SETTINGS, STATES } from './spot-states.ts'
 
 const none = () => undefined
+/** The window's own moments are shorter; an agent may take longer to begin. */
+const MOMENT_MS = 10_000
 const forever = () => new Promise<never>(none)
 
 /** Settings' section of Wing, or the button that opens it and the first steps it leads to. */
@@ -145,6 +147,7 @@ export function drawSpot(root: HTMLElement, name: string): void {
     shot: () => Promise.resolve({ kind: 'unseen' }),
     put: forever,
     size: none,
+    open: none,
     leave: none,
     release: none,
     bring: none,
@@ -154,15 +157,21 @@ export function drawSpot(root: HTMLElement, name: string): void {
     unkeep: none,
     warn: none,
   }
-  localStorage.setItem('lx-spot-stack', frame.lines ? 'lines' : 'icons')
-  const talk = new SpotTalk(store, port)
+  // What stands only for a moment is over at once, and the frame is of what stays.
+  const talk = new SpotTalk(store, port, undefined, (run, ms) => {
+    const timer = setTimeout(run, ms > MOMENT_MS ? ms : 0)
+    return () => clearTimeout(timer)
+  })
   mountSpot(root, { store, port, talk })
   void (async () => {
     await drawn()
     if (frame.press !== undefined) await pressed(root, frame.press)
+    if (frame.whole) (await button(root, '.lx-spot-asked'))?.click()
+    if (frame.project) (await button(root, '.lx-spot-project'))?.click()
     const first = talk.state().session
     await leaves(root, frame, talk, (told) => tell(told))
     await stands(root, frame, first, store)
+    if (frame.pointed) tell({ kind: 'pointed', is: true })
     if (frame.more !== undefined) {
       const dots = await comes(() => root.querySelector<HTMLElement>('[aria-label="More"]'))
       dots?.click()

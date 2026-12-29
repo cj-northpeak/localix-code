@@ -6,10 +6,10 @@
  * the agent's own, or the in-app browser's pages in the window beside the chat. Chrome's tabs are
  * named as they are keyed, under `prefix` (`keys.ts`).
  */
-import { APP, CONTROLS } from './guide-app.ts'
+import { APP, CONTROLS, STEPS } from './guide-app.ts'
 import { beside, INSIDE, overview, own, pages, TABS } from './guide-texts.ts'
 import type { KeyPrefix } from './keys.ts'
-import { commandsGuide } from './short.ts'
+import { appCommands, commandsGuide } from './short.ts'
 
 /** Where the hands act: beside a chat in Chrome (`w1`), in Chrome tabs of the agent's own, in the
  *  window's own pages (the in-app browser), or in the app under the small window over it. */
@@ -41,7 +41,7 @@ const FIRST: Readonly<Record<Where, (prefix: KeyPrefix) => string>> = {
 /** Every topic by name, the overview first; the person's tabs have a topic beside a chat alone. */
 const topics = (where: Where, prefix: KeyPrefix): Readonly<Record<string, string>> => ({
   window: OVERVIEWS[where](prefix),
-  commands: commandsGuide(prefix),
+  commands: where === 'app' ? appCommands(STEPS) : commandsGuide(prefix),
   ...(where === 'app' ? { controls: CONTROLS } : { pages: pages(where !== 'window') }),
   ...PERSONAL[where],
 })

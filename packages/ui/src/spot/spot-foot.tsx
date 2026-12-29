@@ -1,13 +1,12 @@
 /**
  * The one line under the field of the window over other apps: what matters now and nothing else.
- * What can be done here, while nothing is asked; what the agent is at, with Stop; what to do with its
- * answer. While the person writes the composer's own tools stand in the
+ * What can be done here and in which project, while nothing is asked; what to do with an answer; Stop,
+ * while one is read as it comes. While the person writes the composer's own tools stand in the
  * same place (`slots.tsx` `Small`), so the window keeps its height.
  */
 import type { ReactNode } from 'react'
 import { useMemo } from 'react'
 
-import { SendButton } from '../composer/send-button.tsx'
 import { Button, IconButton } from '../controls/button.tsx'
 import { Menu } from '../controls/menu.tsx'
 import { Icon } from '../icons/icon.tsx'
@@ -70,17 +69,12 @@ function Row({ children, name }: { readonly children: ReactNode; readonly name: 
   )
 }
 
-function AtWork({ does, stop }: { readonly does: string | null; readonly stop: () => void }) {
-  return (
-    <Row name="The agent is at work">
-      <span className="lx-spinner" aria-hidden="true" />
-      <span className="lx-spot-note" role="status">
-        {does ?? 'Thinking'}
-      </span>
-      <SendButton stop ready={false} queues={false} sent={0} press={stop} />
-    </Row>
-  )
-}
+const AtWork = ({ stop }: { readonly stop: () => void }) => (
+  <Row name="The agent is at work">
+    <span className="lx-spot-gap" />
+    <IconButton icon="stop" size="sm" label="Stop" onClick={stop} />
+  </Row>
+)
 
 /** The buttons at hand, the first one Return's, and the rest in a menu. */
 function Fresh(props: {
@@ -89,8 +83,9 @@ function Fresh(props: {
   readonly chat: (() => void) | null
   readonly model: () => void
   readonly restore: () => void
+  readonly project: ReactNode
 }) {
-  const { offers, press, chat, model, restore } = props
+  const { offers, press, chat, model, restore, project } = props
   const mac = onMac()
   return (
     <Row name="What to do here">
@@ -112,6 +107,8 @@ function Fresh(props: {
         model={model}
         restore={restore}
       />
+      <span className="lx-spot-gap" />
+      {project}
     </Row>
   )
 }
@@ -155,7 +152,6 @@ function Note(props: {
 /** What the window's answer is, as far as its line needs. */
 export interface Answered {
   readonly busy: boolean
-  readonly does: string | null
   /** What Copy takes; null, there is nothing. */
   readonly copies: string | null
   /** Puts the text in; null, there is none to put in, or a row of several is pressed. */
@@ -173,20 +169,31 @@ export function SpotFoot(props: {
   readonly answer: Answered
   /** Something was asked in this talk. */
   readonly begun: boolean
-  /** A question stands over the line. */
+  /** A question stands in the field's place, and the window's first line has Stop. */
   readonly asks: boolean
+  /** The project a new session is of, and the way to another. */
+  readonly project: (restore: () => void) => ReactNode
   readonly stop: () => void
   readonly model: () => void
   /** The keys go back to the field. */
   readonly restore: () => void
 }) {
-  const { state, talk, offers, answer, begun, asks, stop, model, restore } = props
+  const { state, talk, offers, answer, begun, asks, project, stop, model, restore } = props
   const chat = begun ? talk.chat : null
   const { copies, put } = answer
-  if (asks) return <AtWork does="Waits for you" stop={stop} />
-  if (answer.busy) return <AtWork does={answer.does} stop={stop} />
+  if (asks) return null
+  if (answer.busy) return <AtWork stop={stop} />
   if (state.asked === null)
-    return <Fresh offers={offers} press={talk.press} chat={chat} model={model} restore={restore} />
+    return (
+      <Fresh
+        offers={offers}
+        press={talk.press}
+        chat={chat}
+        model={model}
+        restore={restore}
+        project={project(restore)}
+      />
+    )
   return (
     <Row name="What to do next">
       <More deeds={offers.all} press={talk.press} chat={chat} model={model} restore={restore} />

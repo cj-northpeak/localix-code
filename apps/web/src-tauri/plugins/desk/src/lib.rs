@@ -40,9 +40,13 @@ pub trait Desk: Send + Sync {
     /// `look` tells the place the person is in, and never refuses for want of a text. The others are about the window it
     /// took, until [`Desk::forget`] or another look: `again` (the place anew, once they did something in that app; null, where
     /// they left it, or, but for `any`, there is no text and nothing chosen, and then the last look stands), `icon` (the app's
-    /// picture, as a data address), `around` (its words round the place), `outline` (its controls, each with a ref),
-    /// `act` (on one of them), `keys`, `scroll`, `commands` (the app's menu) and `press-command`. They are answered one after
-    /// another, each in some seconds at most, with what it has by then. A text that is looked at is one that
+    /// picture, as a data address), `around` (its words round the place; with `waits`, whether such words or a control so
+    /// named are there, waited for at most `within` milliseconds), `outline` (its controls, each with a ref; with `at`, the
+    /// one control at a place of the last picture), `act` (on one of them, or `at` a place where none stands), `keys`,
+    /// `scroll`, `commands` (the app's menu, or the one that a `path` leads to) and `press-command`. With `place` `system`,
+    /// `outline`, `act` and a wait are about what the system shows over every app: the menu bar's icons and what they have
+    /// open. They are answered one after another, but for a wait, which holds up no other; each in some seconds at most,
+    /// with what it has by then. A text that is looked at is one that
     /// [`Desk::put`] and [`Desk::shot`] are for, as one that is read.
     ///
     /// An `Err` is words an agent or a person can read; of `look`, one of `reads` (the system does not let the app),

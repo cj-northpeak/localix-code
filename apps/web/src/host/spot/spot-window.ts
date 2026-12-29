@@ -9,7 +9,7 @@ import { isSettings, mountSpot, SpotTalk } from '@localix-code/ui'
 import { machineWindow } from '../machine-window.ts'
 import type { Reaching } from '../platform/port.ts'
 import type { SpotShell } from '../platform/tauri-spot.ts'
-import type { AppUnder } from './app-page.ts'
+import type { AppUnder } from './app-known.ts'
 import { appWindow } from './app-window.ts'
 
 /** What the window makes is Localix Wing's, no chat of Localix Code's. */
@@ -44,10 +44,11 @@ export function startSpot(root: HTMLElement, shell: SpotShell, connect: Reaching
     const at = talk.under(chat)
     return at && { desk: at.desk, name: at.app.name, settings: isSettings(at.app) }
   }
-  /** Where the person is not at the talk, its agent takes neither their keys nor what is in front. */
+  /** Where the person is not at the talk, its agent takes neither their keys nor what is in front, but
+   *  for what they have just said yes to. */
   const minding = (chat: string): SpotShell => ({
     ...shell,
-    ask: (desk, what, args) => shell.ask(desk, what, { ...args, quiet: !talk.isOpen(chat) }),
+    ask: (desk, what, args) => shell.ask(desk, what, { quiet: !talk.isOpen(chat), ...args }),
   })
   const machine = machineWindow({
     // Each session names its own folder: the window has no project.

@@ -122,7 +122,7 @@ function windowHands(parts: WindowPagesParts, calls: PageCalls, chat: string): W
   const act =
     (action: HandAction): WindowAct =>
     (input) =>
-      calls.run(async (call) => answered(action, await actsOf(call).doers[action](input)))
+      calls.run(async (call) => answered(await actsOf(call).doers[action](input)))
   return {
     kinds: ['browser'],
     description: description('window'),

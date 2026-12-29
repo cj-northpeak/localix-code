@@ -11,6 +11,7 @@ import type { Gives } from '../src/spot/deed.ts'
 import { linesOf, mended, numbered } from '../src/spot/mend.ts'
 import { piecesOf } from '../src/spot/pieces.ts'
 import { turnedOf } from '../src/spot/result.ts'
+import { askedIn } from '../src/spot/spot-face.ts'
 import { shownSession } from '../src/spot/spot-shown.ts'
 
 const LONG = `First one is realy long, so that it goes past what one line may hold, and then some more of it. Second is right. Thrid is not!  And here is what comes after all of them, long too.
@@ -93,14 +94,11 @@ describe('an answer', () => {
     expect(turned([user, text('It is a cat.')], 'says').result).toBeNull()
   })
 
-  test('says what the agent is at until its words come', () => {
+  test('has no text until its words come', () => {
     const reads = turned([user, tool('Read prices.md')], 'instead', 'running')
-    expect([reads.result, reads.does, reads.busy]).toEqual([null, 'Read prices.md', true])
-    expect(turned([user], 'mends', 'running')).toMatchObject({ result: null, does: null })
-    expect(turned([user, tool('Read'), text('Yes.')], null)).toMatchObject({
-      does: null,
-      said: 'Yes.',
-    })
+    expect([reads.result, reads.busy]).toEqual([null, true])
+    expect(turned([user], 'mends', 'running')).toMatchObject({ result: null })
+    expect(turned([user, tool('Read'), text('Yes.')], null)).toMatchObject({ said: 'Yes.' })
     // What was said before a tool's run is no part of the text.
     const items = [user, text('Let me look.'), tool('Read'), text('It is €5.')]
     expect(turned(items, 'instead').result).toEqual({ kind: 'text', text: 'It is €5.' })
@@ -133,6 +131,8 @@ describe('an answer', () => {
     const asked = { ...user, parts: [app, { kind: 'text', text: ' Fix' }] }
     const [ask] = shownSession({ items: [asked] } as unknown as SessionView).items
     expect(ask).toMatchObject({ parts: [{ kind: 'text', text: 'Fix' }] })
+    // So does the window's first line, which has no room for what the agent was told of the app.
+    expect(askedIn(ask === undefined ? [] : [ask])).toBe('Fix')
     const plain = text('As it came.')
     expect(shownSession({ items: [plain] } as unknown as SessionView).items[0]).toBe(plain)
   })

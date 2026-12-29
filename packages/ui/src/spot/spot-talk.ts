@@ -16,37 +16,27 @@ import type { DeedId } from './deeds.ts'
 import { DEEDS } from './deeds.ts'
 import { dropHandsAsk } from './hands-ask.ts'
 import type { Idea } from './idea.ts'
+import { keepIdea } from './idea-kept.ts'
 import { chatOfTalk } from './spot-chat.ts'
 import type { KeptTalk } from './spot-kept.ts'
-import { answers, talkAt } from './spot-kept.ts'
+import { answers, choosesIn, putsIn, stillAsked, talkAt } from './spot-kept.ts'
 import { chipOf, hasSomething } from './spot-scope.ts'
-import type { Look, SpotHow, SpotNow, SpotPort, SpotShot, SpotTold } from './spot-port.ts'
+import type { Look, SpotHow, SpotNow, SpotPort, SpotTold } from './spot-port.ts'
+import { Folded } from './spot-folded.ts'
 import type { Hold } from './spot-holds.ts'
 import { SpotHolds } from './spot-holds.ts'
 import type { Later } from './spot-session.ts'
 import { later, SpotSessions } from './spot-session.ts'
 import type { SpotState, Work } from './spot-state.ts'
-import { atRest, NOTHING } from './spot-state.ts'
-import { givesText, hasBegun } from './result.ts'
-import { deedOf, spotViews, wantsIdea } from './spot-view.ts'
+import { NOTHING } from './spot-state.ts'
+import { hasBegun } from './result.ts'
+import { deedOf, PICTURED, pictureOf, spotViews } from './spot-view.ts'
 
 /** How long an agent may take to begin. */
 const STARTS_MS = 30_000
 
 /** The chip's address for the person's own words; a deed's is its id. */
 const OWN = 'own'
-
-/** What the person is told where a picture was wanted; null: the message goes, with it or without. */
-const PICTURED: { readonly [K in SpotShot['kind']]: string | null } = {
-  shot: null,
-  unseen: null,
-  sees: 'Allow Localix Wing to see other apps, then press it again.',
-}
-
-const pictureOf = (shot: SpotShot | null): readonly DraftPart[] =>
-  shot !== null && 'data' in shot
-    ? [{ kind: 'image', mime: shot.mime, data: shot.data, name: null }]
-    : []
 
 type Told = { readonly [K in SpotTold['kind']]: (what: Extract<SpotTold, { kind: K }>) => void }
 type Mine = { readonly [T in Intent['type']]?: (intent: Extract<Intent, { type: T }>) => void }
@@ -58,6 +48,7 @@ export class SpotTalk {
   /** The talks that were left, the last one first. */
   private kept: readonly KeptTalk[] = []
   private readonly holds: SpotHolds
+  private readonly folded: Folded
   /** Asked, and its agent has not begun yet: with how much the talk held as it was asked. */
   private readonly starting = new Map<SessionId, number>()
   /** The window as something was last asked in it: it may be left before the message goes. */
@@ -75,6 +66,7 @@ export class SpotTalk {
     private readonly wait: Later = later,
   ) {
     this.views = spotViews(port, languages)
+    this.folded = new Folded(wait, (next) => this.set(next))
     this.holds = new SpotHolds(port.release)
     this.sessions = new SpotSessions(store, () => {
       this.kept = this.kept.filter(({ session }) => this.sessions.has(session))
@@ -140,29 +132,22 @@ export class SpotTalk {
     )
   }
 
-  readonly idea = (idea: Idea): void => {
-    const { now, look } = this.now
-    const project = now?.project ?? null
-    if (project === null || look === null || !wantsIdea(this.now)) return
-    void this.port.keep(project, idea, look.spot.window.address ?? look.spot.app.name).then(
-      ({ file, again }) => (again ? undefined : this.set({ kept: { title: idea.title, file } })),
-      (error: unknown) => this.port.warn(`the idea was not kept: ${String(error)}`),
-    )
-  }
+  readonly idea = (idea: Idea): void =>
+    keepIdea(this.port, this.now, idea, (kept) => this.set({ kept }))
 
   readonly undo = (): void => {
-    const { kept } = this.now
-    if (kept !== null) this.port.unkeep(kept.file)
+    if (this.now.kept !== null) this.port.unkeep(this.now.kept.file)
     this.set({ kept: null })
   }
 
-  /** The window shuts and nothing is lost: what was answered waits for its place, and an agent at
-   *  work goes on. */
+  /** The window folds into its corner and nothing is lost: what was answered waits for its place, and
+   *  an agent at work goes on. */
   readonly leave = (): void => {
     const { desk, turn } = this.now
     const works = this.stow()
-    // Before the stack is drawn alone, which the shell shows only once the window is left.
-    this.port.leave(desk, atRest(works).length > 0)
+    this.folded.leaves()
+    // Before it is drawn folded, which the shell shows only once the window is left.
+    this.port.leave(desk, true)
     this.set({ ...NOTHING, turn: turn + 1, works })
     this.sight(null)
     this.sessions.leave()
@@ -193,6 +178,15 @@ export class SpotTalk {
     if (this.now.now !== null) this.anewWith(this.now.now)
   }
 
+  /** The next session is of that project: its agent works among its files. */
+  readonly work = (folder: string): void => {
+    const { now } = this.now
+    if (now === null) return
+    const there = { ...now, project: folder, folder }
+    this.anewWith(there)
+    this.set({ now: there })
+  }
+
   /** The talk goes on as a chat of Localix Code's. The window shuts first: the keys it gives back to
    *  its app are then Localix Code's. */
   readonly chat = (): void => {
@@ -201,6 +195,12 @@ export class SpotTalk {
     if (talk === undefined || look === null) return
     this.leave()
     this.port.chat(chatOfTalk(talk, look))
+  }
+
+  /** The folded window is out of sight until it is opened again. */
+  readonly hide = (): void => {
+    this.set({ away: true })
+    this.port.leave(null, false)
   }
 
   /** The window a talk of the stack is of comes in front, with it. */
@@ -212,8 +212,6 @@ export class SpotTalk {
     if (work === undefined) return
     this.drop(session)
     this.set({ works: this.now.works.filter((each) => each !== work) })
-    const isEmpty = atRest(this.now.works).length === 0
-    if (this.now.stage === 'gone' && isEmpty) this.port.leave(null, false)
   }
 
   /** What the agent of that session may reach; null, the person has taken it back. */
@@ -275,6 +273,7 @@ export class SpotTalk {
       done.includes(work) ? { ...work, ended: true } : work,
     )
     this.set({ works })
+    if (this.now.stage === 'gone') this.folded.ended()
   }
 
   /** The window opens for an app, and goes on with the talk that is kept for it. */
@@ -307,18 +306,19 @@ export class SpotTalk {
     this.sight(look)
   }
 
-  /** The person did something in the app under the open window. An agent at work is let be there,
-   *  and the window goes out of the way; else what they have chosen by now is what is asked about. */
+  /** The person did something in the app under the open window. What they have chosen there is what is
+   *  asked about; else they have gone on with their own work, or the agent is at its, and the window
+   *  goes out of the way. */
   private async touched(desk: number): Promise<void> {
     const { stage, session, asked, look, turn } = this.now
     if (stage !== 'open' || desk !== this.now.desk || look === null) return
     if (session !== null && this.isBusy(session)) return this.leave()
-    // An answer that is to be put in stands until something else is chosen.
-    const stands = asked !== null && asked !== 'own' && givesText(DEEDS[asked].gives)
-    const next = await this.port.again(desk, !stands)
-    if (next === null || turn !== this.now.turn || (stands && !hasSomething(next))) return
-    const goesOn = session !== null && answers({ session, asked, look }, next)
-    this.set({ look: next, asked: goesOn ? asked : null, note: null })
+    const waits = putsIn(asked)
+    const next = await this.port.again(desk, !waits)
+    if (next === null || turn !== this.now.turn || (waits && !hasSomething(next))) return
+    const writes = session !== null && this.isWritten(session)
+    if (!waits && !writes && !choosesIn(next, look, asked)) return this.leave()
+    this.set({ look: next, asked: stillAsked({ session, asked, look }, next), note: null })
     this.sight(next)
   }
 
@@ -337,6 +337,7 @@ export class SpotTalk {
       const { turn, works } = this.now
       this.set({ ...NOTHING, stage: 'refused', turn: turn + 1, why, works })
     },
+    pointed: ({ is }) => this.folded.pointed(is),
     closed: this.leave,
   }
 

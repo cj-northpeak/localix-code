@@ -11,7 +11,7 @@ import { webAddress } from './address.ts'
 import { Seen } from './changes.ts'
 import type { Where } from './guide.ts'
 import { guide } from './guide.ts'
-import { message, runInteract, unread } from './interact.ts'
+import { carryOut, message, runInteract, unread } from './interact.ts'
 import type { KeyPrefix } from './keys.ts'
 import { tabKey } from './keys.ts'
 import type { Done, Interacted, Lies, PagePort, Picture } from './page.ts'
@@ -42,6 +42,8 @@ interface TabsPort<T extends KeyedTab> {
   /** What Chrome's tab keys start with (`keys.ts`), which every answer and the guide say; none
    *  where the tabs are not Chrome's `w` keys (the window's own pages). */
   readonly prefix?: KeyPrefix
+  /** The tabs' own names, where they are no such keys (an app's window): a step may begin with one. */
+  readonly names?: readonly string[]
 }
 
 /** What `open` adds when it made a tab, the chat's tab named by its key `beside`. */
@@ -96,6 +98,13 @@ const text = (input: Input, key: string): string | null => {
 
 const joinedText = (parts: readonly (string | null)[]): string =>
   parts.filter((part) => part !== null && part !== '').join('\n\n')
+
+/** Whether a call is there to tell the page, a part of it or its whole text: nothing else is asked. */
+const asksToRead = (input: Input): boolean =>
+  input['read'] === true ||
+  Object.keys(input).every(
+    (key) => input[key] === undefined || ['action', 'tab', 'within', 'offset'].includes(key),
+  )
 
 /** What an agent last read of each tab, by its key: kept by a host whose every call has ports of its
  *  own. */
@@ -153,17 +162,36 @@ export class HandActs<T extends KeyedTab> {
     return { report: `${tab.key} (browser): ${report}`, state: read.state, missed: false }
   }
 
-  private async interact(input: Input): Promise<Done> {
+  /** `last`: nothing follows it in its call. An app's window takes a while to read, so it is read
+   *  once a call: after the last step, or the one that stopped the rest. */
+  private async interact(input: Input, last = true): Promise<Done> {
     unread(input)
     const goesOn = this.ports.begins?.()
     const tab = this.ports.tabs.get(input['tab'])
     const url = text(input, 'url')
-    const done = await runInteract(
+    const carried = await carryOut(
       this.ports.page(tab),
       input,
       url === null ? null : webAddress(url),
       this.of(tab),
     )
+    const whole = async (): Promise<Done> => this.shown(tab, input, await carried.tell(), goesOn)
+    if (!last && !carried.missed && asksToRead(input)) {
+      // What it was to tell is told with it: only the last step's page stands under them all.
+      const { report, state, missed } = await whole()
+      return { report: joinedText([report, state]), state: null, missed }
+    }
+    if (last || carried.missed || this.ports.where !== 'app') return whole()
+    return { report: `${tab.key}: ${carried.report}`, state: null, missed: false, later: whole }
+  }
+
+  /** A call's answer: what it did, and its page as the agent is to be told it. */
+  private async shown(
+    tab: T,
+    input: Input,
+    done: Interacted,
+    goesOn: (() => void) | undefined,
+  ): Promise<Done> {
     const report = done.report === '' ? `${tab.key}:` : `${tab.key}: ${done.report}`
     const outline = text(input, 'within') === null ? this.told(tab, done) : this.partly(tab, done)
     const state = joinedText([outline, done.text])
@@ -210,9 +238,9 @@ export class HandActs<T extends KeyedTab> {
       this.reads.known.set(tab.key, { ...this.of(tab), issued: null })
       return page
     }
-    const { said, seen } = known?.seen?.after(page) ?? { said: null, seen: Seen.read(page) }
+    const { said, seen } = known?.seen?.after(page) ?? { said: page, seen: Seen.read(page) }
     this.reads.known.set(tab.key, { seen, issued: done.epoch, lies: known?.lies ?? null })
-    return said ?? page
+    return said
   }
 
   /** One part of the page, as asked: the refs in it are the agent's, what it read whole stays. */
@@ -247,7 +275,9 @@ export class HandActs<T extends KeyedTab> {
   /** The call's steps, run in order; what the caller read of its pages is theirs again before
    *  each step, since a step's own reads are not the caller's. */
   private async steps(input: Input): Promise<Done> {
-    const steps = planSteps(input['steps'], this.prefix)
+    const { names } = this.ports.tabs
+    const words = { prefix: this.prefix, ...(names === undefined ? {} : { names }) }
+    const steps = planSteps(input['steps'], words, text(input, 'tab'))
     const goesOn = this.ports.begins?.()
     const caller = this.reads.known
     const giveBack = () => {
@@ -256,7 +286,7 @@ export class HandActs<T extends KeyedTab> {
     giveBack()
     return runSteps(
       steps,
-      (step) => this.step(step),
+      (step, last) => this.step(step, last),
       () => {
         goesOn?.()
         giveBack()
@@ -264,9 +294,10 @@ export class HandActs<T extends KeyedTab> {
     )
   }
 
-  private step(step: Step): Promise<Done> {
+  private step(step: Step, last: boolean): Promise<Done> {
     const action = STEP_ACTIONS.find((name) => name === step['action'])
     if (action === undefined) throw new Error('a step has no action')
+    if (action === 'interact') return this.interact(step, last)
     return this.doers[action](step)
   }
 }

@@ -1,5 +1,41 @@
 # Changelog
 
+## Unreleased
+
+- Localix Wing's window is made anew. While your agent works it is one line that says what the agent is doing,
+  with Stop; press it, or just start typing, to see the whole talk and add to it. A long answer opens at its
+  beginning, with the reply field and the buttons in one row under it, and the steps stay out of the way until you want them.
+- Wing says which project your agent works in and lets you choose another one there.
+- Wing folds instead of closing. Its − is always at the same place, and Esc or ⌃⌥F do the same. Folded, it is a small
+  button in the corner that is always there: press it and the same talk is back. Drag it where it suits you. With nothing at
+  work it stays out of full-screen apps, and the × beside it hides it until you call Wing again.
+- Wing gets out of your way: type or click in the app and it folds by itself. It stays while you choose words or
+  files there, are in the middle of a question, or have a text to put in.
+- Other apps your agents work in are icons beside that button, and a line each, with the agent's last words, when you point
+  at them. When one is done it says so there for a few seconds.
+- Wing is quicker: it does several things in an app in one go, goes on as soon as the app has reacted, and reads
+  its window once, at the end. It sees a short button it waits for, such as “Light”, the moment it is there,
+  and waits by itself for a page that is slow to come.
+- Wing can press a place in a picture of the app. It says what stands there, and asks you first where nothing has a name.
+- Before a file goes to the Trash, Wing's question names it: Press “Move to Trash” for “note.txt” in Finder? Dropping
+  something on the Trash is asked about too, and the agent is told what you agreed to.
+- Wing finds a file or a row by its name alone, presses an app's own Back button, and offers the same command from another
+  menu when it looked in the wrong one. It no longer reads an app's sidebar again after every step.
+- When something Wing does opens another app, such as a file opened from the Finder, it goes on in that app, and its
+  questions name it. It never goes on by itself into a terminal, a password manager or System Settings.
+- Wing changes a file's name for real, sets a slider as near as it goes and says where it stands, and says so when a
+  thing it dragged was not taken. Escape closes a menu it opened, and it finds a line at the foot of a long list.
+- Dragging a file to the Trash in a Finder window's sidebar puts it there, once you agree.
+- A menu Wing opens with a right click stays open until something in it is chosen. If it shuts while you answer a
+  question, it is opened again and the same command is pressed.
+- Wing reaches the icons at the right of the menu bar, Notification Centre and Control Centre. It opens them
+  by itself and asks before it presses anything there. Questions about permissions and passwords stay yours alone.
+- Wing goes on in the window your agent opened in an app, and its picture is of that same window. It scrolls an
+  app without taking the keyboard from you.
+- What the menu bar opens stays open while your agent works in it, comes back after you answer its question, and
+  is closed again with Escape. The agent can take a picture of it.
+- Wing's window changes its height smoothly, and a tall one no longer leaves an empty strip above it.
+
 ## 0.22.0
 
 - Localix Wing: your agent, in any Mac app. It comes inside Localix Code and is an app of its own, with

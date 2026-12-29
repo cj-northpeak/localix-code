@@ -9,6 +9,7 @@ import { createContext, useContext } from 'react'
 import type { Keeper } from './home/keeper.ts'
 import type { MachinesSlot } from './machines/machine-list.ts'
 import type { AppSettings } from './home/settings-app.tsx'
+import type { ReadFrom } from './session/use-follow.ts'
 import type { Welcomed } from './welcome/products.ts'
 
 /** A page of the app a host may show in a place of its own: the plan usage, the agents, localixd. */
@@ -39,8 +40,10 @@ interface HostStart {
  * (Git, tips, what is open), and nothing of the turn under its words, only what needs the person.
  */
 export interface Small {
-  /** What the empty field asks for while the agent is not at work. */
+  /** What the empty field asks for. */
   readonly asks: string
+  /** Where the chat is read from: an answer alone from its top, all of it from its end. */
+  readonly reads: ReadFrom
   /** The line under the field, in the place of the composer's tools; `model` opens their
    *  picker, `restore` gives the keys back to the field. */
   readonly foot: (model: () => void, restore: () => void) => ReactNode

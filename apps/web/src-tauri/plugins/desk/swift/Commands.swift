@@ -9,9 +9,27 @@ struct Command: Encodable, Equatable, Sendable {
     let path: [String]
     let keys: String
     let on: Bool
+
+    @available(macOS 13, *)
+    fileprivate init(_ told: [String: CFTypeRef], _ path: [String]) {
+        self.path = path
+        keys = Commands.keys(
+            told[kAXMenuItemCmdCharAttribute] as? String, code: told[kAXMenuItemCmdVirtualKeyAttribute] as? Int,
+            held: told[kAXMenuItemCmdModifiersAttribute] as? Int ?? 0)
+        on = told[kAXEnabledAttribute] as? Bool ?? true
+    }
 }
 
 struct CommandAsk: Decodable, Sendable { let path: [String] }
+/// The question `commands`: of the whole menu, or of the one that `path` leads to.
+struct CommandsAsk: Decodable, Sendable { var path: [String]? }
+
+/// A line of a menu, which knows what it opens only once it is asked.
+protocol Entry {
+    var title: String { get }
+    /// What stands in the menu it opens; none, for a command.
+    var under: [Self] { get }
+}
 
 @available(macOS 13, *)
 struct Commands: Encodable, Sendable {
@@ -25,24 +43,59 @@ struct Commands: Encodable, Sendable {
         kAXMenuItemCmdVirtualKeyAttribute, kAXChildrenAttribute,
     ]
 
+    /// All of the menu: each closed one is asked, which takes some apps long.
     init(of app: Node) throws(Words) {
-        guard let bar = app.node(kAXMenuBarAttribute) else { throw Words("the app has no menu") }
         var (items, limit) = ([Command](), Limit(Self.time, 5000))
-        func gather(_ node: Node, _ path: [String]) {
+        func gather(_ line: Line, _ path: [String]) {
             guard items.count < Self.most, path.count < 8, limit.spend() else { return }
-            let told = node.many(Self.asked)
+            let told = line.node.many(Self.asked)
             let title = (told[kAXTitleAttribute] as? String ?? "").tidy
             // A line between commands has no words.
             guard !title.isEmpty else { return }
             let under = Self.items(in: (told[kAXChildrenAttribute] as? [AnyObject] ?? []).compactMap { Node($0) })
-            guard under.isEmpty else { return under.forEach { gather($0, path + [title]) } }
-            let keys = Self.keys(
-                told[kAXMenuItemCmdCharAttribute] as? String, code: told[kAXMenuItemCmdVirtualKeyAttribute] as? Int,
-                held: told[kAXMenuItemCmdModifiersAttribute] as? Int ?? 0)
-            items.append(Command(path: path + [title], keys: keys, on: told[kAXEnabledAttribute] as? Bool ?? true))
+            guard under.isEmpty else { return under.forEach { gather(Line(node: $0), path + [title]) } }
+            items.append(Command(told, path + [title]))
         }
-        for menu in bar.nodes(kAXChildrenAttribute).dropFirst() { gather(menu, []) }
+        for menu in try Self.bar(of: app) { gather(menu, []) }
         self.items = items
+    }
+
+    /// The commands beside the one at `path`, itself among them: no other menu is asked.
+    init(of app: Node, along path: [String]) throws(Words) {
+        let (lines, above) = try Self.led(by: path, from: Self.bar(of: app))
+        items = lines.compactMap { line in
+            let told = line.node.many(Self.asked)
+            let title = (told[kAXTitleAttribute] as? String ?? "").tidy
+            guard !title.isEmpty, (told[kAXChildrenAttribute] as? [AnyObject] ?? []).isEmpty else { return nil }
+            return Command(told, above + [title])
+        }
+    }
+
+    /// The menu that `path` leads to: its lines, and the titles above them. Where a part of it is not there, the menu it
+    /// stopped at.
+    static func led<E: Entry>(by path: [String], from bar: [E]) throws(Words) -> (lines: [E], above: [String]) {
+        var (lines, above) = (bar, [String]())
+        for title in path {
+            guard let next = lines.first(where: { same($0.title, title) }) else { break }
+            let under = next.under
+            if under.isEmpty { break }
+            (lines, above) = (under, above + [next.title.tidy])
+        }
+        guard !above.isEmpty else {
+            throw Words("the menu has no \"\((path.first ?? "").first(60))\"; it has: \(bar.map(\.title.tidy).joined(separator: ", ").first(300))")
+        }
+        return (lines, above)
+    }
+
+    private struct Line: Entry {
+        let node: Node
+        var title: String { node.string(kAXTitleAttribute) ?? "" }
+        var under: [Line] { items(in: node.nodes(kAXChildrenAttribute)).map(Line.init) }
+    }
+
+    private static func bar(of app: Node) throws(Words) -> [Line] {
+        guard let bar = app.node(kAXMenuBarAttribute) else { throw Words("the app has no menu") }
+        return bar.nodes(kAXChildrenAttribute).dropFirst().map(Line.init)
     }
 
     /// What stands in the menus of a title, which are elements of their own.
@@ -52,22 +105,14 @@ struct Commands: Encodable, Sendable {
 
     /// The command at `path` is given as if it was picked.
     static func press(_ path: [String], in app: Node) throws(Words) {
-        guard !path.isEmpty, let bar = app.node(kAXMenuBarAttribute) else { throw Words("the app has no such menu") }
-        var kids = Array(bar.nodes(kAXChildrenAttribute).dropFirst())
-        for (at, title) in path.enumerated() {
-            guard let next = kids.first(where: { same($0.string(kAXTitleAttribute) ?? "", title) }) else {
-                throw Words("the menu has no \"\(path[...at].joined(separator: " > ").first(120))\"")
-            }
-            if at < path.count - 1 {
-                kids = items(in: next.nodes(kAXChildrenAttribute))
-                continue
-            }
-            guard next.flag(kAXEnabledAttribute) != false else { throw Words("\"\(title.first(60))\" is off now") }
-            guard items(in: next.nodes(kAXChildrenAttribute, most: 2)).isEmpty else {
-                throw Words("\"\(title.first(60))\" is a menu: name a command in it")
-            }
-            guard next.perform(kAXPressAction) else { throw Words("the app did not take \"\(title.first(60))\"") }
+        guard let title = path.last else { throw Words("the app has no such menu") }
+        let (lines, above) = try led(by: path, from: bar(of: app))
+        guard above.count == path.count - 1, let one = lines.first(where: { same($0.title, title) }) else {
+            guard above.count < path.count else { throw Words("\"\(title.first(60))\" is a menu: name a command in it") }
+            throw Words("the menu has no \"\(path[...above.count].joined(separator: " > ").first(120))\"")
         }
+        guard one.node.flag(kAXEnabledAttribute) != false else { throw Words("\"\(title.first(60))\" is off now") }
+        guard one.node.perform(kAXPressAction) else { throw Words("the app did not take \"\(title.first(60))\"") }
     }
 
     static func same(_ one: String, _ other: String) -> Bool {

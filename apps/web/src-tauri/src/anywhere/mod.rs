@@ -8,6 +8,7 @@
 
 mod commands;
 mod files;
+mod heard;
 mod ideas;
 mod now;
 mod on;
@@ -40,12 +41,14 @@ pub(crate) enum Manner {
     Stays,
     /// It has none for a moment, while something is done in the app under it, and hears nothing.
     Aside,
-    /// Out of the way in the corner of the screen: it never has any, and stands over every app.
+    /// Folded into its corner of the screen: it never has any, and stands over every app.
     Corner,
+    /// Folded, with nothing to say: it leaves a full screen alone.
+    Quiet,
 }
 
 /// What the person does while the card is seen.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Heard {
     /// They go to another app.
     Away,
@@ -55,6 +58,10 @@ pub(crate) enum Heard {
     Went,
     /// They clicked or typed there.
     Touched,
+    /// The pointer came to the card, or left it.
+    Pointed(bool),
+    /// They dragged the folded card here.
+    Moved(Rect),
 }
 
 /// How a system has a window stand over another app and take the keys while that app stays in front. Each call is made
@@ -62,7 +69,7 @@ pub(crate) enum Heard {
 pub(crate) trait Over: Send + Sync {
     /// Makes `window` one; `heard` is told what the person does while it is seen.
     fn stand(&self, window: &WebviewWindow, heard: Box<dyn Fn(Heard) + Send + Sync>) -> bool;
-    /// Shows it there, or moves it: its foot is what stays.
+    /// Shows it there, or moves it: its lower right corner is what stays.
     fn show(&self, at: Rect, manner: Manner);
     /// Out of sight: the keys are the app's in front again.
     fn hide(&self);

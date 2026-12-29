@@ -23,6 +23,18 @@ impl Over for Panel {
                 Told::Came => Heard::Came,
                 Told::Went => Heard::Went,
                 Told::Touched => Heard::Touched,
+                Told::Pointed(is) => Heard::Pointed(is),
+                Told::Moved(Frame {
+                    x,
+                    y,
+                    width,
+                    height,
+                }) => Heard::Moved(Rect {
+                    x,
+                    y,
+                    width,
+                    height,
+                }),
             });
         };
         window
@@ -48,6 +60,7 @@ impl Over for Panel {
             Manner::Stays => Keys::Left,
             Manner::Aside => Keys::Lent,
             Manner::Corner => Keys::Never,
+            Manner::Quiet => Keys::Quiet,
         };
         card::show(frame, has);
     }

@@ -64,7 +64,7 @@ function useFace(props: ComposerFieldProps, short: boolean, phone: boolean): Fie
   const { busy } = c
   return useMemo(
     () => ({
-      placeholder: (busy ? undefined : asks) ?? placeholderOf({ busy, underWay, short }),
+      placeholder: asks ?? placeholderOf({ busy, underWay, short }),
       commands,
       attributes: {
         class: 'lx-composer-input',

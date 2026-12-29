@@ -157,7 +157,7 @@ describe("the person's stop", () => {
         () => page.keys(['Enter'], 0),
         () => page.snapshot(),
         () => page.waitFor('Saved', 100),
-        () => page.toolbar('back'),
+        () => Promise.resolve(page.toolbar?.('back')),
         () => page.goto('https://b.test/'),
       ])
         expect(await failure(next())).toBe('the person stopped your work')
