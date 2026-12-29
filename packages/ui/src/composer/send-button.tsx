@@ -24,8 +24,8 @@ export interface SendButtonProps {
   readonly says?: string
   /** What the square stops, where it is not the chat's turn. */
   readonly stops?: string
-  /** What the round button wears: the arrow, or a check where it ends something. */
-  readonly face?: 'arrow-up' | 'check'
+  /** What the round button wears: the arrow, a check where it ends something, a microphone that is open. */
+  readonly face?: 'arrow-up' | 'check' | 'mic'
 }
 
 /** The button's name: what a press does now. */

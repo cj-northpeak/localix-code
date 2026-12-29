@@ -39,14 +39,14 @@ export const PUTS = {
   reply: deed(
     'Reply',
     'window',
-    'choices',
-    'Write three replies the person could send here next, each different in what it says.',
+    'instead',
+    'Write the one reply the person would most likely send here next, in the voice they write in here.',
   ),
   comment: deed(
     'Comment',
     'window',
-    'choices',
-    'Write three comments the person could leave here, each with a point of its own.',
+    'instead',
+    'Write the one comment worth leaving here: one point of its own, in the person’s voice, as short as the others.',
   ),
   draft: deed(
     'Draft',
@@ -69,8 +69,8 @@ export const PUTS = {
   query: deed(
     'Suggest',
     'window',
-    'choices',
-    'Suggest three searches that would find what the person seems to look for here.',
+    'instead',
+    'Write the one search that would best find what the person seems to look for here.',
   ),
   fillField: deed(
     'Fill in',

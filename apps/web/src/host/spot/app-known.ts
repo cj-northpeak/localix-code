@@ -66,6 +66,8 @@ export interface Known {
   menu: { readonly of: Read; readonly by: ProbeAct } | null
   /** The size of the last picture it was shown, whose places it names; null, none yet. */
   picture: { readonly width: number; readonly height: number } | null
+  /** The person lets it press places of the picture that no control tells of. */
+  isLetIn: boolean
   /** The icon of the menu bar it pressed last, which opened what is acted in after; null, none yet. */
   opener: Read | null
 }
@@ -76,6 +78,7 @@ export const nothingKnown = (): Known => ({
   at: null,
   menu: null,
   picture: null,
+  isLetIn: false,
   opener: null,
 })
 
@@ -96,6 +99,7 @@ export function follow({ desk, stays }: AppUnder, known: Known, reply: unknown):
   // What had the keys, and whose menu was open, was in the other one.
   known.at = null
   known.menu = null
+  known.isLetIn = false
 }
 
 /** The app that is worked in now, by its name and its rules. */

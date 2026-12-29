@@ -81,10 +81,17 @@ function Refused(props: {
   )
 }
 
-/** A press keeps the keys in the field; a text is still selected by the pointer. */
-const keepKeys = (event: MouseEvent) => {
-  if (event.target instanceof Element && event.target.closest('button, [role="button"]'))
-    event.preventDefault()
+/** What is not ground of the window's own: it is pressed, written in, or its text is selected. */
+const HELD =
+  'button, a, input, textarea, [role="button"], [contenteditable], .lx-session, .lx-in-page, .lx-dialog'
+
+/** A press keeps the keys in the field, and a text is still selected by the pointer. On the window's own ground the
+ *  whole of it is dragged. */
+const presses = (port: SpotPort) => (event: MouseEvent) => {
+  const at = event.target
+  if (!(at instanceof Element)) return
+  if (at.closest('button, [role="button"]') !== null) event.preventDefault()
+  else if (event.button === 0 && at.closest(HELD) === null) port.drag()
 }
 
 export function SpotWindow(props: {
@@ -96,13 +103,19 @@ export function SpotWindow(props: {
   const state = useSyncExternalStore(talk.subscribe, talk.state)
   const box = useSize(port, state)
   const gone = state.stage === 'gone'
-  const works = gone ? atRest(state.works) : state.works
+  const works = atRest(state.works)
   const { asks, rest, fold, unfold } = useStack(works, view)
   if (gone && works.length === 0 && state.away) return null
   const stack = { all: rest, talk, port, unfold }
   return (
     <div ref={box} className="lx-spot-room">
-      <div className="lx-ground lx-spot" data-rest={gone || undefined} onMouseDown={keepKeys}>
+      <div
+        className="lx-ground lx-spot"
+        data-rest={gone || undefined}
+        onMouseDown={presses(port)}
+        onPointerDownCapture={talk.coming.stay}
+        onKeyDownCapture={talk.coming.stay}
+      >
         {state.stage === 'refused' ? (
           <Refused why={state.why ?? 'silent'} port={port} talk={talk} />
         ) : (
@@ -113,7 +126,7 @@ export function SpotWindow(props: {
             {gone ? (
               // A question alone is enough to look at.
               asks === undefined || rest.length > 0 ? (
-                <SpotFolded {...stack} lines={state.pointed || state.news} />
+                <SpotFolded {...stack} lines={state.news} />
               ) : null
             ) : (
               <SpotOpen

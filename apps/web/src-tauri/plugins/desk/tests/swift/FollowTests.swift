@@ -45,6 +45,12 @@ struct FollowTests {
         #expect(others.next(front: 9, [new, old], from: nil, touches: 4) == nil && others.next(front: 9, [old], from: nil, touches: 3) == nil)
     }
 
+    /// Opened by its name it has a hold of its own, and the talk that did something before it stays where it was.
+    @Test func anAppThatWasOpenedByItsNameIsOfNoAct() {
+        let led = Led(before: Before(at: Node(app: 1), front: nil, all: [], quiet: false))
+        #expect(led.isBy(nil) && led.isBy(led.since - .seconds(1)) && !led.isBy(led.since + .seconds(1)))
+    }
+
     @MainActor @Test func aNameOfOneLookIsNobodysInTheNext() {
         let paste = Paste(on: .withUniqueName(), press: { _ in }, touches: { 0 })
         var epochs = Set<String>()

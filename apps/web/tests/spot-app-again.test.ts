@@ -11,8 +11,7 @@ import { nothingKnown } from '../src/host/spot/app-known.ts'
 import { appPage } from '../src/host/spot/app-page.ts'
 import { appWindow } from '../src/host/spot/app-window.ts'
 import { systemPage } from '../src/host/spot/system-page.ts'
-
-const SAFARI = { desk: 1, name: 'Safari', settings: false }
+import { placesOf, SAFARI } from './support/desk-shell.ts'
 
 type Asked = Readonly<Record<string, unknown>>
 
@@ -46,23 +45,23 @@ function redrawn(place: 'app' | 'system') {
 
 test('a panel that shuts as the person answers is opened again, and the control pressed in it', async () => {
   const at = redrawn('system')
-  const tools = appWindow(at.port, 's1', () => SAFARI)
+  const tools = appWindow(at.port, 's1', placesOf())
   const system = (input: Asked) => tools.call('window', { tab: 'system', ...input })
   await system({ action: 'interact' })
   await system({ action: 'interact', click: 'e9' })
-  const filled = system({ action: 'interact', fill: { volume: '0.4' } })
+  const sent = system({ action: 'interact', click: 'Send' })
   while (handsAskNow('s1') === null) await Promise.resolve()
   at.shuts()
   // A press on the question as it comes up is not meant for it.
   await Bun.sleep(700)
   handsAskNow('s1')?.allow()
-  expect((await filled).text).toContain('Filled "volume" (e20).')
-  expect(at.acts()).toEqual(['e9', 'e20', 'e9', 'e20'])
+  expect((await sent).text).toContain('Clicked "Send" (e21).')
+  expect(at.acts()).toEqual(['e9', 'e21', 'e9', 'e21'])
 })
 
 test('a ref of a window that was opened anew since is the control of that name', async () => {
   const at = redrawn('system')
-  const tools = appWindow(at.port, 's1', () => SAFARI)
+  const tools = appWindow(at.port, 's1', placesOf())
   await tools.call('window', { action: 'interact', tab: 'system' })
   at.now.look = 2
   const done = await tools.call('window', { action: 'steps', tab: 'system', steps: ['click e9'] })

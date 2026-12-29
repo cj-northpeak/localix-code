@@ -1,6 +1,6 @@
 //! What Localix Code and Localix Wing tell each other, in small files of one folder that only the person can read: what is
-//! open in Localix Code and how it looks (`told.json`), what Wing may do and how it ended (`said.json`), and a text on its
-//! way to a chat (`chat.json`). A file holds what is said last, so whichever of the two starts first finds it there, and
+//! open in Localix Code and how it looks (`told.json`), what Wing may do and how it ended (`said.json`), a text on its
+//! way to a chat (`chat.json`), and the preferences the person chose in Wing (`chosen.json`), which are Localix Code's to keep. A file holds what is said last, so whichever of the two starts first finds it there, and
 //! one that is not there or cannot be read is as if nothing was said.
 
 use std::fs::{self, DirBuilder, OpenOptions};
@@ -11,6 +11,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 use tauri::{AppHandle, Manager as _};
 
 use crate::anywhere::Now;
@@ -47,6 +48,9 @@ struct Chat {
     text: String,
 }
 
+/// Preferences by their names, as the page has them.
+pub(super) type Chosen = Map<String, Value>;
+
 /// The folder of these files.
 #[derive(Clone, Debug)]
 pub(super) struct Record(PathBuf);
@@ -78,15 +82,50 @@ impl Record {
         self.write("chat.json", &Chat { text })
     }
 
-    /// The text on its way to a chat, once: whoever takes it is the only one that has it.
+    /// The text on its way to a chat, once.
     pub(super) fn take(&self) -> Option<String> {
-        let (from, mine) = (self.0.join("chat.json"), self.0.join("chat.taken"));
-        fs::rename(from, &mine).ok()?;
-        let sent = fs::metadata(&mine).and_then(|file| file.modified());
-        let chat = self.read::<Chat>("chat.taken");
+        let (chat, sent) = self.once::<Chat>("chat.json")?;
+        let old = sent.elapsed().is_ok_and(|age| age > FRESH);
+        (!old).then_some(chat.text)
+    }
+
+    /// Lays what was `chosen`, a JSON object of preferences, over what is there and was not taken yet.
+    pub(super) fn prefer(&self, chosen: &str) -> io::Result<()> {
+        let chosen: Chosen = serde_json::from_str(chosen)?;
+        let mut all: Chosen = self.read("chosen.json").unwrap_or_default();
+        all.extend(chosen);
+        self.write("chosen.json", &all)
+    }
+
+    pub(super) fn has_chosen(&self) -> bool {
+        self.0.join("chosen.json").exists()
+    }
+
+    /// What was chosen, once. It waits as long as Localix Code is shut.
+    pub(super) fn take_chosen(&self) -> Option<Chosen> {
+        self.once("chosen.json").map(|(chosen, _)| chosen)
+    }
+
+    /// The person's preferences with what they chose in Wing, whether Localix Code has taken that or not.
+    pub(super) fn looks(&self) -> Option<String> {
+        // In this order: what is taken between the two is in what is told a moment after, of which Wing hears.
+        let chosen: Option<Chosen> = self.read("chosen.json");
+        let looks = self.told().looks;
+        match chosen {
+            Some(chosen) => Some(laid(looks, &chosen)),
+            None => looks,
+        }
+    }
+
+    /// What that file holds and when it was written: whoever takes it is the only one that has it.
+    fn once<T: DeserializeOwned>(&self, name: &str) -> Option<(T, SystemTime)> {
+        let taken = format!("{name}.taken");
+        let mine = self.0.join(&taken);
+        fs::rename(self.0.join(name), &mine).ok()?;
+        let written = fs::metadata(&mine).and_then(|file| file.modified());
+        let held = self.read(&taken);
         let _ = fs::remove_file(&mine);
-        let old = sent.ok()?.elapsed().is_ok_and(|age| age > FRESH);
-        chat.filter(|_| !old).map(|chat| chat.text)
+        Some((held?, written.ok()?))
     }
 
     fn read<T: DeserializeOwned>(&self, name: &str) -> Option<T> {
@@ -111,6 +150,14 @@ impl Record {
     }
 }
 
+/// These preferences, a JSON object, with `chosen` in the place of what they were; `chosen` alone, where there are none.
+pub(super) fn laid(looks: Option<String>, chosen: &Chosen) -> String {
+    let looks = looks.and_then(|looks| serde_json::from_str::<Chosen>(&looks).ok());
+    let mut all = looks.unwrap_or_default();
+    all.extend(chosen.clone());
+    Value::Object(all).to_string()
+}
+
 /// The build of the Wing in `bundle`, told apart from the one before by when its program was made; 0, there is none.
 pub(super) fn build_of(bundle: &Path) -> u64 {
     let program = bundle.join("Contents/MacOS/localix-wing");
@@ -126,6 +173,8 @@ mod tests {
     use std::fs;
     use std::os::unix::fs::PermissionsExt as _;
     use std::time::SystemTime;
+
+    use serde_json::json;
 
     use super::{FRESH, Record, Said, Told};
 
@@ -154,6 +203,34 @@ mod tests {
         assert_eq!(file.permissions().mode() & 0o777, 0o600);
         fs::write(record.0.join("told.json"), "half a fi")?;
         assert_eq!(record.told(), Told::default());
+        Ok(fs::remove_dir_all(record.0)?)
+    }
+
+    #[test]
+    fn what_is_chosen_in_wing_waits_for_localix_code_and_holds_meanwhile() -> Checked {
+        let record = record("chosen");
+        assert_eq!(record.looks(), None);
+        assert!(!record.has_chosen() && record.take_chosen().is_none());
+        record.tell(&Told {
+            looks: Some(r#"{"theme":"dark","wingModel":null}"#.to_owned()),
+            ..Told::default()
+        })?;
+        record.prefer(r#"{"wingModel":{"value":"a"},"talksBy":"voice"}"#)?;
+        record.prefer(r#"{"wingModel":{"value":"b"}}"#)?;
+        assert!(record.prefer("[1]").is_err(), "no preferences");
+        let file = fs::metadata(record.0.join("chosen.json"))?;
+        assert_eq!(file.permissions().mode() & 0o777, 0o600);
+        let looks = record.looks().ok_or("none")?;
+        let looks: serde_json::Value = serde_json::from_str(&looks)?;
+        let with = json!({"theme": "dark", "wingModel": {"value": "b"}, "talksBy": "voice"});
+        assert_eq!(looks, with);
+        assert!(record.has_chosen());
+        let chosen = record.take_chosen().ok_or("none")?;
+        assert_eq!(
+            serde_json::Value::Object(chosen),
+            json!({"wingModel": {"value": "b"}, "talksBy": "voice"})
+        );
+        assert!(record.take_chosen().is_none(), "once");
         Ok(fs::remove_dir_all(record.0)?)
     }
 

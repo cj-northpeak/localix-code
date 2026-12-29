@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 pub(crate) use app::Wing;
-pub(super) use app::{send, voices};
+pub(super) use app::{prefer, send, voices};
 pub(super) use door::Door;
 
 /// The id of its bundle.
@@ -25,7 +25,7 @@ const PLACE: &str = "Contents/Helpers/Localix Wing.app";
 const QUIET: &str = "--quiet";
 /// The name its orders are posted under, each an [`Order`].
 const ORDERS: &str = "ai.localix.wing.order";
-/// The name it says under that it has written anew what it may do.
+/// The name it says under that it has written something anew: what it may do, or what the person has chosen in it.
 const SAID: &str = "ai.localix.wing.said";
 /// Localix Code's own address for a text that goes on in a chat there: the text is in the record, never in the address,
 /// which any page may open.

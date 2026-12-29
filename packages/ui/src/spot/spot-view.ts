@@ -3,7 +3,7 @@
  * as the message goes: what its button wants seen of the app is asked of the shell then, and what
  * the session has seen already is not said to it again.
  */
-import type { DraftPart } from '@localix-code/contracts'
+import type { DraftPart, SessionId } from '@localix-code/contracts'
 
 import { preferences } from '../lib/preferences.ts'
 import { languageName, targetOf } from '../wing/language.ts'
@@ -13,8 +13,10 @@ import type { Deed, Sight } from './deed.ts'
 import type { DeedId } from './deeds.ts'
 import { DEEDS } from './deeds.ts'
 import { IDEA_ASK } from './idea.ts'
+import { isSameApp } from './spot-kept.ts'
 import type { SpotPort, SpotShot } from './spot-port.ts'
 import type { SpotState } from './spot-state.ts'
+import type { Spot } from './spot.ts'
 
 export const deedOf = (at: string): Deed | null => (at in DEEDS ? DEEDS[at as DeedId] : null)
 
@@ -66,7 +68,12 @@ export function wantsIdea(state: SpotState): boolean {
 }
 
 /** `languages`: the person's, their own first. */
-export function spotViews(port: SpotPort, languages: () => readonly string[]) {
+export function spotViews(
+  port: SpotPort,
+  languages: () => readonly string[],
+  /** The apps that talk is and was in. */
+  placesOf: (session: SessionId) => readonly { readonly app: Spot['app'] }[],
+) {
   /** The sessions that were told their part, and what each last saw of the app. */
   const briefed = new Map<string, string>()
   /** Those that were told the names of the project's files. */
@@ -99,6 +106,9 @@ export function spotViews(port: SpotPort, languages: () => readonly string[]) {
       into: at === 'translate' ? languageName(into) : null,
       own: new Intl.DisplayNames(['en'], { type: 'language' }).of(own) ?? own,
       again: last !== undefined,
+      been: (session === null ? [] : placesOf(session)).flatMap(({ app }) =>
+        isSameApp(app, look.spot.app) ? [] : [app.name],
+      ),
     })
     return keepsIdeas(state, deed) ? `${brief}\n\n${IDEA_ASK}` : brief
   }

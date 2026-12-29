@@ -12,6 +12,7 @@ import type { MachinesSlot } from './machines/machine-list.ts'
 import type { AppSettings } from './home/settings-app.tsx'
 import type { ReadFrom } from './session/use-follow.ts'
 import type { Dictate } from './voice/dictation.ts'
+import type { SpokenCommand } from './voice/spoken-words.ts'
 import type { Welcomed } from './welcome/products.ts'
 
 /** A page of the app a host may show in a place of its own: the plan usage, the agents, localixd. */
@@ -53,6 +54,10 @@ export interface Small {
   readonly ask: ReactNode
   /** The key that calls the window is held down: the microphone listens as long. */
   readonly held: boolean
+  /** The person has opened it to speak: the microphone opens with it, for who talks by voice. */
+  readonly listens: boolean
+  /** They said a word that is for the window itself. */
+  readonly told: (command: SpokenCommand) => void
   /** A voice is heard in the field, or, null, is over. */
   readonly heard: (voice: Dictate | null) => void
   /** Why a voice ended by itself, for the window to say in its own line. */

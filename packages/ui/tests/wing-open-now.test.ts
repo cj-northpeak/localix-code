@@ -153,6 +153,7 @@ test('a new chat is told by its draft, and a model of the person’s own goes be
     option: 'model',
     value: 'claude/fast',
     name: 'Fast',
+    level: null,
   })
   at.pass()
   expect(told.at(-1)).toEqual({

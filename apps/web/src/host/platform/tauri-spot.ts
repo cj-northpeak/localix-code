@@ -72,7 +72,8 @@ const now: Decoder<SpotNow> = fields({
   options: array(fields({ option: string, value: string })),
 })
 
-const opened = fields({ desk: number, from: orNull(number), look, now })
+const opened = fields({ desk: number, from: orNull(number), asked: boolean, look, now })
+const gone = fields({ desk: number, look })
 const touched = fields({ desk: number })
 const pointed = fields({ is: boolean })
 const held = fields({ is: boolean })
@@ -83,6 +84,7 @@ const commands = fields({
 })
 const put: Decoder<SpotPut> = tagged<'kind', SpotPut>('kind', {
   done: fields({ kind: literal('done') }),
+  nowhere: fields({ kind: literal('nowhere') }),
   copied: fields({ kind: literal('copied'), why: string }),
 })
 const kept = fields({ file: string, again: boolean })
@@ -135,6 +137,33 @@ function parsed<T>(what: string, decode: Decoder<T>, answer: unknown): T {
 
 const isAddress = (from: string): boolean => /^https?:/.test(from)
 
+/** Hears every event of the window, until the returned call. */
+function hearAll(
+  shell: ShellCalls,
+  heard: (told: SpotTold) => void,
+  log: {
+    readonly warn: (text: string) => void
+    readonly failed: (what: string) => (error: unknown) => void
+  },
+): () => void {
+  const stops = Object.entries(TOLD).map(([name, decode]) =>
+    hearUntil<unknown>(
+      (each) => shell.listen(`anywhere://${name}`, each),
+      (payload) => {
+        const told = decode(payload)
+        if (told === null) log.warn(`anywhere://${name} could not be read`)
+        else heard(told)
+      },
+      log.failed(`anywhere://${name}`),
+    ),
+  )
+  // What is open was told before this page was there to hear it.
+  void shell.invoke('anywhere_hears').catch(log.failed('anywhere_hears'))
+  return () => {
+    for (const stop of stops) stop()
+  }
+}
+
 export function tauriSpot(shell: ShellCalls, warn: (text: string) => void): SpotShell {
   const failed = (what: string) => (error: unknown) => warn(`${what}: ${String(error)}`)
   const tell = (command: string, args?: Readonly<Record<string, unknown>>): void =>
@@ -157,24 +186,7 @@ export function tauriSpot(shell: ShellCalls, warn: (text: string) => void): Spot
         failed('anywhere://looks'),
       ),
     look: (light, follows) => tell('anywhere_look', { light, follows }),
-    hear: (heard) => {
-      const stops = Object.entries(TOLD).map(([name, decode]) =>
-        hearUntil<unknown>(
-          (each) => shell.listen(`anywhere://${name}`, each),
-          (payload) => {
-            const told = decode(payload)
-            if (told === null) warn(`anywhere://${name} could not be read`)
-            else heard(told)
-          },
-          failed(`anywhere://${name}`),
-        ),
-      )
-      // What is open was told before this page was there to hear it.
-      tell('anywhere_hears')
-      return () => {
-        for (const stop of stops) stop()
-      }
-    },
+    hear: (heard) => hearAll(shell, heard, { warn, failed }),
     again: async (desk, any) => {
       const seen = await ask(desk, 'again', { any })
       return seen === null ? null : parsed('again', look, seen)
@@ -197,7 +209,12 @@ export function tauriSpot(shell: ShellCalls, warn: (text: string) => void): Spot
     put: async (desk, text, how) =>
       parsed('write_put', put, await shell.invoke('write_put', { desk, text, how })),
     size: (size) => tell('write_size', { ...size }),
-    open: () => tell('anywhere_open'),
+    open: (from, asked) => tell('anywhere_open', { from, asked }),
+    go: async (app, quiet) =>
+      parsed('anywhere_go', gone, await shell.invoke('anywhere_go', { app, quiet })),
+    where: async (desk) => parsed('where', look, await ask(desk, 'where')),
+    drag: () => tell('anywhere_drag'),
+    prefer: (chosen) => tell('anywhere_prefer', { chosen: JSON.stringify(chosen) }),
     leave: (desk, stays) => tell('write_leave', { desk, stays }),
     release: (desk) => tell('anywhere_release', { desk }),
     bring: (desk) => tell('anywhere_bring', { desk }),

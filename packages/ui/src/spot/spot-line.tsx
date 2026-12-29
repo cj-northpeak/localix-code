@@ -7,15 +7,14 @@ import type { ReactNode } from 'react'
 
 import { IconButton } from '../controls/button.tsx'
 import type { Mark } from './app-icon.tsx'
-import { AppIcon } from './app-icon.tsx'
 import { SpotFold } from './spot-fold.tsx'
 import type { SpotPort } from './spot-port.ts'
+import type { Session } from './spot-sessions.tsx'
+import { SessionStack } from './spot-sessions.tsx'
 import type { SpotTalk } from './spot-talk.ts'
-import type { Spot } from './spot.ts'
 
 export function SpotLine(props: {
-  readonly app: Spot['app']
-  readonly desk: number
+  readonly sessions: readonly Session[]
   readonly port: SpotPort
   readonly mark: Mark
   readonly says: string
@@ -24,7 +23,7 @@ export function SpotLine(props: {
   readonly unfold: () => void
   readonly stop: () => void
 }) {
-  const { app, desk, port, mark, says, others, talk, unfold, stop } = props
+  const { sessions, port, mark, says, others, talk, unfold, stop } = props
   return (
     <div className="lx-spot-line" role="group" aria-label="The agent is at work">
       <button
@@ -34,7 +33,7 @@ export function SpotLine(props: {
         title="Show the session"
         onClick={unfold}
       >
-        <AppIcon app={app} desk={desk} port={port} mark={mark} />
+        <SessionStack all={sessions} port={port} mark={mark} />
         <span className="lx-spot-says" role="status">
           {says}
         </span>

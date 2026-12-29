@@ -13,5 +13,6 @@ export const QUIET: Dictate = {
   keep: nothing,
   asks: false,
   asked: nothing,
+  waits: () => false,
   key: () => false,
 }

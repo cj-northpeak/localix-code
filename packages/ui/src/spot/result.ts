@@ -1,8 +1,10 @@
 /**
  * What the last answer of the window's session comes to: a text to put into the app, by what was
  * asked for (`Gives`), or none, and then the chat itself is shown. What a person asks in words of
- * their own is answered as a chat is; a text meant for the app stands in it between fences
- * (`PUT_FENCE`), so a wish about the last text gives the next one. Pure.
+ * their own is answered as a chat is, and a text meant for the app stands in it between fences
+ * (`PUT_FENCE`). An answer that is that text and nothing else is shown as one, so a wish about the last text
+ * gives the next one; with words around it, or with several, all of it is read, and each text has
+ * its own way in (`spot-shown.ts`). Pure.
  */
 import type { SessionView, Item } from '@localix-code/contracts'
 
@@ -15,17 +17,16 @@ import type { Piece } from './pieces.ts'
 
 /** How a text for the app is marked in an answer of many words. */
 export const PUT_FENCE = 'insert'
-/** What stands between texts to choose from. */
-export const BETWEEN = '---'
 
 export type Result =
   | { readonly kind: 'mended'; readonly pieces: readonly Piece[] }
   | { readonly kind: 'text'; readonly text: string }
-  | { readonly kind: 'choices'; readonly texts: readonly string[] }
 
 export interface Turned {
-  /** Null: there is no text for the app in it. */
+  /** Null: it is no text for the app alone. */
   readonly result: Result | null
+  /** The one text for the app that stands among its words; null, there is none, or there are several. */
+  readonly inside: string | null
   readonly idea: Idea | null
   readonly busy: boolean
   /** Its words as they are read, for Copy. */
@@ -48,21 +49,23 @@ const wordsOf = (items: readonly Item[]): string =>
     .flatMap(said)
     .join('')
 
-const FENCE = new RegExp(`\`\`\`${PUT_FENCE}\\n([\\s\\S]*?)(?:\\n\`\`\`|$)`)
-const fenced = (answer: string): string | null => FENCE.exec(answer)?.[1] ?? null
+const FENCES = new RegExp(`\`\`\`${PUT_FENCE}\\n([\\s\\S]*?)(?:\\n\`\`\`|$)`, 'g')
 
-const partsBy = (answer: string, between: RegExp): readonly string[] =>
-  answer
-    .split(between)
-    .map((part) => part.trim())
-    .filter((part) => part !== '')
-
-/** Three were asked for: a quick model may part them by an empty line alone. */
-const choicesOf = (answer: string, whole: boolean): readonly string[] => {
-  const marked = partsBy(answer, new RegExp(`^\\s*${BETWEEN}\\s*$`, 'm'))
-  const loose = partsBy(answer, /\n\s*\n/)
-  return whole && marked.length === 1 && loose.length === 3 ? loose : marked
+/** The texts for the app in an answer, and whether it says anything besides. */
+function fencesIn(answer: string): { readonly texts: readonly string[]; readonly alone: boolean } {
+  const texts = [...answer.matchAll(FENCES)].map(([, put = '']) => put)
+  return { texts, alone: texts.length === 1 && answer.replaceAll(FENCES, '').trim() === '' }
 }
+
+/** The one text an answer brings, whatever is said around it; null, none or several. */
+const fenced = (answer: string): string | null => {
+  const { texts } = fencesIn(answer)
+  return texts.length === 1 ? (texts[0] ?? null) : null
+}
+
+/** Whether the last answer has a text the person may put in, wherever they go for it. */
+export const bringsText = (items: readonly Item[]): boolean =>
+  fencesIn(wordsOf(lastTurn(items))).texts.length > 0
 
 type Read = (answer: string, typed: string, whole: boolean) => Result | null
 
@@ -78,10 +81,6 @@ const READ: { readonly [G in Gives]: Read | null } = {
   },
   instead: (answer) => text((fenced(answer) ?? answer).trim()),
   after: (answer) => text(fenced(answer) ?? answer),
-  choices: (answer, _typed, whole) => {
-    const texts = choicesOf(answer, whole)
-    return texts.length === 0 ? null : { kind: 'choices', texts }
-  },
 }
 
 /** Whether what was asked for is a text for the app, and no chat to read. */
@@ -96,11 +95,11 @@ export function turnedOf(
   const last = lastTurn(items)
   const busy = BUSY[turn.state]
   const { text: answer, idea } = ideaIn(wordsOf(last), !busy)
-  const turned = { idea, busy, said: answer.trim() }
-  if (gives === null) {
-    const put = fenced(answer)
-    return { ...turned, result: put === null ? null : text(put) }
-  }
+  const { texts, alone } = fencesIn(answer)
+  const [only = null] = texts
+  const inside = gives === null && !alone && texts.length === 1 ? only : null
+  const turned = { idea, busy, said: answer.trim(), inside }
+  if (gives === null) return { ...turned, result: alone && only !== null ? text(only) : null }
   const read = READ[gives]
   return {
     ...turned,

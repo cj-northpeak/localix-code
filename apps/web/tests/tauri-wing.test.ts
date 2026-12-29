@@ -95,6 +95,16 @@ test('a text is come for at the start and each time one is told of', async () =>
   expect(texts).toEqual(['Why?', 'And why?'])
 })
 
+test('what was chosen in Wing is come for the same way', async () => {
+  const { wing, tell } = shell({ wing_chosen: '{"talksBy":"voice"}' })
+  const chosen: string[] = []
+  wing.chosen((text) => chosen.push(text))
+  await turns()
+  tell('chosen')
+  await turns()
+  expect(chosen).toEqual(Array.from({ length: 2 }, () => '{"talksBy":"voice"}'))
+})
+
 test('an app with no Wing has none, and a command that did not go is said', async () => {
   const none = shell({ wing_there: null, wing_on: { rejects: 'no window' } })
   expect(await none.wing.there()).toBeNull()

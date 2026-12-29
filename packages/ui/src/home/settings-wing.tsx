@@ -33,7 +33,13 @@ function ModelRow() {
     const model =
       entry === undefined || draftModel === null
         ? null
-        : { harness: entry.tab.id, option: draftModel.id, value: entry.value, name: entry.short }
+        : {
+            harness: entry.tab.id,
+            option: draftModel.id,
+            value: entry.value,
+            name: entry.short,
+            level: null,
+          }
     setPreference('wingModel', model)
   }
   return (

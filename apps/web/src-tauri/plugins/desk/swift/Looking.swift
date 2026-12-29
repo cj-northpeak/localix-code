@@ -59,14 +59,24 @@ struct Looking {
     let focus: Node?
     private(set) var place: CGRect?
 
-    /// `copies`: an app that tells nothing of its text is asked to copy it, which it is only as the person calls for it.
-    init(at app: NSRunningApplication, copies: Bool = true) async throws(Words) {
+    /// What an app that does not tell it is asked to copy, as a person would.
+    enum Copies {
+        /// The text too, which is only as the person calls for it.
+        case all
+        /// The files that are chosen.
+        case files
+        /// The person did nothing, or is elsewhere: no key is pressed for them.
+        case nothing
+    }
+
+    /// `window`: the one that is meant where the app says of none that it is in front.
+    init(at app: NSRunningApplication, copies: Copies = .all, in window: Node? = nil) async throws(Words) {
         let (id, mute) = (app.processIdentifier, Field.terminal(app))
         let focus: Node?
         do { focus = try await Awake.focus(in: app) } catch { throw Words("silent") }
         let (root, round) = await off {
             let whole = Node(app: id)
-            let root = whole.node(kAXFocusedWindowAttribute) ?? whole.node(kAXMainWindowAttribute) ?? focus?.node(kAXWindowAttribute)
+            let root = whole.node(kAXFocusedWindowAttribute) ?? whole.node(kAXMainWindowAttribute) ?? focus?.node(kAXWindowAttribute) ?? window
             return (root, Round(focus, in: root, mute: mute))
         }
         (self.root, self.focus) = (root, focus)
@@ -74,10 +84,10 @@ struct Looking {
         look.spot.chosen = .init(text: round.selected.first(Field.most), rows: round.rows.count)
         place = round.frame
         if focus != nil, let field = try? Field(round.focus, of: app) {
-            await read(field, writes: !mute && round.path.first?.can.contains("write") == true, app, copies)
+            await read(field, writes: !mute && round.path.first?.can.contains("write") == true, app, copies == .all)
         } else if Self.finder(app) {
-            look.spot.chosen.files = await Self.files(round.rows)
-        } else if copies, Self.saysNothing(round), focus == nil || round.page == nil {
+            look.spot.chosen.files = await Self.files(round.rows, copies: copies != .nothing)
+        } else if copies == .all, Self.saysNothing(round), focus == nil || round.page == nil {
             await copy(from: app, told: focus != nil, mute: mute)
         }
         // A command is put where the caret of a terminal is, and nothing there is put right.
@@ -122,11 +132,11 @@ struct Looking {
 
     private static func finder(_ app: NSRunningApplication) -> Bool { app.bundleIdentifier == "com.apple.finder" }
 
-    /// The files of these rows; where they do not say, as the Finder copies them.
-    private static func files(_ rows: [Node]) async -> [String] {
+    /// The files of these rows; where they do not say, and it `copies`, as the Finder copies them.
+    private static func files(_ rows: [Node], copies: Bool) async -> [String] {
         guard !rows.isEmpty else { return [] }
         let told = await off { rows.prefix(200).compactMap(file) }
-        return told.isEmpty ? await Paste.shared.copiedFiles() : told
+        return told.isEmpty && copies ? await Paste.shared.copiedFiles() : told
     }
 
     /// An icon says its file itself, a row by one of its cells.

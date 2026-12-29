@@ -110,8 +110,9 @@ describe('the guide of an app', () => {
     expect(said).toContain('no guide and no `list`')
     const steps = guide('commands', 'app')
     expect(steps).toContain('- `click [TAB] REF…`')
-    // An app has no address and no Chrome tabs.
-    expect(steps).not.toMatch(/\bw\d\b|`open|`goto|localhost/)
+    // An app is opened by its name: it has no address and no Chrome tabs.
+    expect(steps).toContain('- `open APP`')
+    expect(steps).not.toMatch(/\bw\d\b|`open URL|`goto|localhost/)
   })
 
   test('names the system’s own place, and keeps what the person is asked and never is', () => {

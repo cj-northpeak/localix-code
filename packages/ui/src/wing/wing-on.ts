@@ -11,6 +11,7 @@ import {
   preferences,
   preferencesKept,
   setPreference,
+  takeChosen,
   watchPreferences,
 } from '../lib/preferences.ts'
 import type { SpotLeaves } from '../spot/spot-port.ts'
@@ -62,7 +63,7 @@ export function setWing(next: WingPort): () => void {
       put({ there, on }, false)
       setPreference('wing', meant(there, on))
     }
-    stops = [watchPreferences(follow), next.hear(hear)]
+    stops = [watchPreferences(follow), next.hear(hear), next.chosen(takeChosen)]
   }
   // A shell that cannot say has no Wing, and nothing of it shows.
   next.there().then(begin, () => undefined)

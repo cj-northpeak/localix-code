@@ -20,9 +20,9 @@ const SIGHTS = [
 export type Sight = (typeof SIGHTS)[number]
 
 /** What the answer is: read in the window; the lines of the text that were wrong, put right
- *  (`mend.ts`); a text put in the place of theirs or behind it; three to choose one from; something
+ *  (`mend.ts`); a text put in the place of theirs or behind it, always one; something
  *  done there; or a thought kept among the project's ideas (`idea.ts`). */
-const GIVES = ['says', 'mends', 'instead', 'after', 'choices', 'does', 'keeps'] as const
+const GIVES = ['says', 'mends', 'instead', 'after', 'does', 'keeps'] as const
 export type Gives = (typeof GIVES)[number]
 
 export interface Deed {

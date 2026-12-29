@@ -1,9 +1,8 @@
 /**
  * The sessions of the window over other apps: system ones, in no list (`OwnStart`), made in the
  * folder and with the agent and model of what is open. One is always made ahead, so the window
- * opens on a session that can be asked at once. Each that was talked in is kept for its app
- * (`spot-kept.ts`) until the person begins anew there, one whose agent failed too: the next message
- * goes on with it. Only past a great many does the one left longest ago go.
+ * opens on a session that can be asked at once. Each that was talked in is kept
+ * (`spot-history.ts`), one whose agent failed too: the next message goes on with it. Only past a great many does the one left longest ago go.
  */
 import type { OwnStart, SessionId } from '@localix-code/contracts'
 import { harnessId } from '@localix-code/contracts'
@@ -14,7 +13,7 @@ import type { SpotNow } from './spot-port.ts'
 
 /** How long a session may take to be made before it is asked for again. */
 const MADE_MS = 15_000
-/** How many talks are kept, one for each app: past it the one left longest ago goes. */
+/** How many talks are kept: past it the one left longest ago goes. */
 const KEPT_MOST = 24
 
 export type Later = (run: () => void, ms: number) => () => void
@@ -67,6 +66,12 @@ export class SpotSessions {
   now(now: SpotNow): void {
     this.wanted = now
     this.make()
+  }
+
+  /** What is wanted has changed in the very session that stands: a model was picked there. */
+  agrees(now: SpotNow): void {
+    this.wanted = now
+    if (this.spare !== null) this.made = JSON.stringify(now)
   }
 
   /** The window opens, to go on with the talk `on`. True: it does. */

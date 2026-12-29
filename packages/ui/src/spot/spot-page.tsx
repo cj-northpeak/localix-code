@@ -3,6 +3,7 @@
  * the scope every part of the ui stands in, over the page's own store. What it posts goes by its
  * talk, which knows what was asked where.
  */
+import type { ViewState } from '@localix-code/contracts'
 import { StrictMode, useMemo, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
 
@@ -22,10 +23,20 @@ interface SpotParts {
   readonly microphone?: 'computer'
 }
 
+/** There is no editor nor terminal of its own under the window. */
+const isNoEditors = (intent: string): boolean => !intent.startsWith('code.')
+
+/** A text of an answer goes into the app under the window, as code does into an editor. */
+const withInsert = (view: ViewState): ViewState => ({
+  ...view,
+  host: { ...view.host, intents: [...view.host.intents.filter(isNoEditors), 'code.insert'] },
+})
+
 const SLOTS: Slots = { pickerOverComposer: true }
 
 function SpotPage({ store, talk, port, microphone }: SpotParts) {
-  const { view } = useSyncExternalStore(store.subscribe, store.snapshot)
+  const { view: told } = useSyncExternalStore(store.subscribe, store.snapshot)
+  const view = useMemo(() => withInsert(told), [told])
   const host = useMemo<UiHost>(() => ({ ...store.host, post: talk.post }), [store, talk])
   const slots = useMemo<Slots>(
     () => (microphone === undefined ? SLOTS : { ...SLOTS, microphone }),

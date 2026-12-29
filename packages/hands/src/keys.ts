@@ -25,5 +25,5 @@ export const CHROMES: TabWords = { prefix: '' }
 /** Whether `word` is a tab's key, never a ref (`e12`): with `prefix` or bare, so that a bare key
  *  under a prefix is still taken as a tab and refused by its name. */
 export const isTabWord = (word: string, { prefix, names }: TabWords): boolean =>
-  names?.includes(word) ??
+  names?.some((name) => name.toLowerCase() === word.toLowerCase()) ??
   /^[a-df-z]\d+$/.test(word.startsWith(prefix) ? word.slice(prefix.length) : word)

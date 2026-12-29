@@ -110,7 +110,8 @@ export function presses({ ask, outline, asks, changed, known, app: under }: Pres
     }
     const { role } = control
     const rule = isSettings() ? asksInSettings : asksFirst
-    if (!rule({ op, role, name: control.name })) return null
+    // One with no name may say what it is in other words.
+    if (!rule({ op, role, name: control.name || (control.says ?? '') })) return null
     const does = TURNED.has(role) ? 'Change' : 'Press'
     return allowed(`${does} ${calledOf(control)}${await ofWhat(control)}`, does)
   }
@@ -123,7 +124,7 @@ export function presses({ ask, outline, asks, changed, known, app: under }: Pres
       return steadily(
         { ...one, ...(hasAgreed ? { asked: true } : {}) },
         control,
-        isSettings() || !hasAgreed,
+        under.stays === true || isSettings() || !hasAgreed,
       )
     }
     const acted = await done().catch(async (error: unknown) => {

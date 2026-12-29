@@ -14,6 +14,7 @@ mod ideas;
 mod now;
 mod on;
 mod place;
+mod turns;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -40,7 +41,8 @@ pub(crate) enum Manner {
     Takes,
     /// The keys stay where they are; without them it hears what the person does in the app under it.
     Stays,
-    /// It has none for a moment, while something is done in the app under it, and hears nothing.
+    /// It has none for a moment, while something is done in the app under it, and hears nothing. An app that comes in front by
+    /// that is the one it stands over after.
     Aside,
     /// Folded into its corner of the screen: it never has any, and stands over every app.
     Corner,
@@ -61,7 +63,7 @@ pub(crate) enum Heard {
     Touched,
     /// The pointer came to the card, or left it.
     Pointed(bool),
-    /// They dragged the folded card here.
+    /// They dragged the card here.
     Moved(Rect),
 }
 
@@ -72,6 +74,10 @@ pub(crate) trait Over: Send + Sync {
     fn stand(&self, window: &WebviewWindow, heard: Box<dyn Fn(Heard) + Send + Sync>) -> bool;
     /// Shows it there, or moves it: its lower right corner is what stays.
     fn show(&self, at: Rect, manner: Manner);
+    /// An app is opened for the person, or `is` no more: one that comes in front meanwhile is none they have gone to.
+    fn goes(&self, is: bool);
+    /// The button is down on ground of the page's own: it goes with the pointer until that is let go.
+    fn drag(&self);
     /// Out of sight: the keys are the app's in front again.
     fn hide(&self);
     /// Lets go of the window before it is closed.
@@ -87,6 +93,8 @@ pub(crate) struct System {
     pub(crate) over: &'static dyn Over,
     /// Has a text go on in a chat of Localix Code.
     pub(crate) chat: fn(&AppHandle, String) -> Result<(), String>,
+    /// Has Localix Code keep preferences that were chosen here, a JSON object; its answer is all of them as they are now.
+    pub(crate) prefer: fn(&AppHandle, &str) -> Result<String, String>,
     /// Shows Localix Code's Settings at the languages that can be spoken.
     pub(crate) voices: fn(),
 }
@@ -142,6 +150,11 @@ impl Anywhere {
     pub(crate) fn looks(&self, looks: Option<String>) {
         *held(&self.looks) = looks;
         self.looks_on();
+    }
+
+    /// They were chosen in the window's own page, which goes by them already: told to one that begins later.
+    fn chose(&self, looks: String) {
+        *held(&self.looks) = Some(looks);
     }
 
     fn looks_on(&self) {

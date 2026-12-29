@@ -1,4 +1,5 @@
-// A text put where the last one was read: only where that still stands, and over nothing else.
+// A text put where the last one was read: only where that still stands, and over nothing else. One that is of no such place goes
+// where the caret is.
 import AppKit
 
 /// Why a text was not put in, by the number the C face has for it (`src/mac.rs`).
@@ -15,6 +16,16 @@ enum Untaken: Int32, Error {
     case away
     /// The app did not take it.
     case untaken
+    /// The caret is in nothing that takes a text.
+    case nowhere
+}
+
+/// Where a text goes, by the number the C face has for it (`src/mac.rs`).
+enum Placing: Int32, Sendable {
+    /// In the place of what was read, or behind it.
+    case instead, after
+    /// Where the caret is now, whatever was read.
+    case here
 }
 
 @available(macOS 13, *)
@@ -54,6 +65,19 @@ struct Putting {
             guard await clipboard.copied() == nil else { throw .selected }
             try await paste(text, in: nil) { _ in false }
         case let .blank(field): try await insert(text, in: field)
+        }
+    }
+
+    /// Where the caret is now: in the place of what is selected there.
+    func here(_ text: String) async throws(Untaken) {
+        guard let field = source.field else { return try await paste(text, in: nil) { _ in false } }
+        try await caret(in: field)
+        let range = await field.selected
+        // The same again changes nothing, by which it would be seen to land.
+        if let range, range.length > 0, await field.selectedText == text { return }
+        try await paste(text, in: field) { field in
+            guard let range else { return await field.text.plain.contains(text.plain) }
+            return await field.holds(text, at: NSRange(location: range.location, length: text.utf16.count))
         }
     }
 

@@ -37,9 +37,12 @@ pub trait Desk: Send + Sync {
 
     /// One question about the app in front, by its name; `args` and the answer are JSON.
     ///
-    /// `look` tells the place the person is in, and never refuses for want of a text. The others are about the window it
-    /// took, until [`Desk::forget`] or another look: `again` (the place anew, once they did something in that app; null, where
-    /// they left it, or, but for `any`, there is no text and nothing chosen, and then the last look stands), `icon` (the app's
+    /// `look` tells the place the person is in, and never refuses for want of a text; with `quiet` they have not asked for
+    /// it, nothing is copied for it, and it is refused once they are in another app. `go` opens the `app` of that name and
+    /// tells the same of it: it comes in front, or, with `quiet`, stays behind what they have. The others are about the
+    /// window these took, until [`Desk::forget`] or another look: `again` (the place anew, once they did something in that app; null, where
+    /// they left it, or, but for `any`, there is no text and nothing chosen, and then the last look stands), `where` (the place in
+    /// the app that is worked in now, by which nothing that was looked at changes), `icon` (the app's
     /// picture, as a data address), `around` (its words round the place; with `waits`, whether such words or a control so
     /// named are there, waited for at most `within` milliseconds), `outline` (its controls, each with a ref; with `at`, the
     /// one control at a place of the last picture), `act` (on one of them, or `at` a place where none stands), `keys`,
@@ -49,7 +52,7 @@ pub trait Desk: Send + Sync {
     /// with what it has by then. A text that is looked at is one that
     /// [`Desk::put`] and [`Desk::shot`] are for, as one that is read.
     ///
-    /// An `Err` is words an agent or a person can read; of `look`, one of `reads` (the system does not let the app),
+    /// An `Err` is words an agent or a person can read; of `look`, but for a `quiet` one, one of `reads` (the system does not let the app),
     /// `closed` (a password manager) and `silent` (the app does not answer). `act` and `keys` need the app's own keys: the
     /// card gives them back first, and may stay in sight.
     fn ask(&self, what: &str, args: Value, told: Box<dyn FnOnce(Result<Value, String>) + Send>);
@@ -60,8 +63,8 @@ pub trait Desk: Send + Sync {
     fn shot(&self, told: Box<dyn FnOnce(Option<Vec<u8>>) + Send>);
 
     /// Puts `text` where the last one was read, as `how` says: only while that still stands there, in the same
-    /// conversation, and over nothing the person has selected since. The clipboard is given back. What was read is
-    /// forgotten by it: a text is put once.
+    /// conversation, and over nothing the person has selected since; or, with [`How::Here`], where the caret is now in the
+    /// app that is worked in. The clipboard is given back. What was read is forgotten by it: a text is put once.
     ///
     /// The card is to be hidden as this is called: while a window of the app's has the keys, nothing can be put into
     /// another's, and it is waited for only a second.
@@ -164,6 +167,8 @@ pub enum How {
     Instead,
     /// Behind what was read, which stays as it is.
     After,
+    /// Where the caret is now, in the place of what is selected there: nothing need have been read.
+    Here,
 }
 
 /// What became of a text.
@@ -177,6 +182,8 @@ pub enum Put {
         /// Why, in words for a person.
         why: &'static str,
     },
+    /// The caret is in nothing that takes a text: it is on the clipboard, and the person is to show where it goes.
+    Nowhere,
 }
 
 #[cfg(test)]
@@ -200,9 +207,12 @@ mod tests {
         let copied = Put::Copied { why: "It moved" };
         let told = json!({"kind": "copied", "why": "It moved"});
         assert_eq!(to_value(copied).ok(), Some(told));
+        let told = json!({"kind": "nowhere"});
+        assert_eq!(to_value(Put::Nowhere).ok(), Some(told));
         let told = json!({"reads": false, "sees": false});
         assert_eq!(to_value(Allowed::default()).ok(), Some(told));
         assert_eq!(from_value(json!("after")).ok(), Some(How::After));
+        assert_eq!(from_value(json!("here")).ok(), Some(How::Here));
         assert_eq!(from_value(json!("sees")).ok(), Some(Leave::Sees));
     }
 

@@ -1,0 +1,75 @@
+/**
+ * When a person who speaks hands free has said what they had to: they are silent, and no new word has come
+ * for a moment, a longer one where the last word asks for another ("and", a comma). Who says nothing
+ * at all is waited for a while only. Times are given, none is read here. Pure.
+ */
+
+/** Silent for so long after a word, they are done; after one that is left open, so long. */
+const DONE_MS = 1200
+const OPEN_MS = 2500
+/** So long the voice may still be heard with no word come of it: past it, that is the room. */
+const ROOM_MS = 2500
+/** Silent for so long, it is not a breath between two sounds. */
+const HUSH_MS = 500
+/** Nobody has said a word for so long: they are not speaking to it. */
+const NOBODY_MS = 8000
+
+/** Louder than this part of the loudest so far is a voice. */
+const VOICE_PART = 0.35
+const VOICE_LEAST = 0.06
+
+/** Words nobody ends with, in the languages people speak to it most. */
+const LEFT_OPEN = new Set(
+  [
+    'and or but so because if when that which who the a an of to for with in on at from by my your is are',
+    'и а но или что чтобы если когда который потому как в на с к по для от из у о об за под при мой это',
+    'і й та але або що щоб якщо коли який бо як у з до від про',
+    'und oder aber dass wenn weil der die das ein eine mit für von zu',
+    'et ou mais que si quand le la les un une de du avec pour à',
+    'y o pero que si cuando el la los las un una de con para por',
+  ].flatMap((line) => line.split(' ')),
+)
+
+const lastOf = (text: string): string => /[\p{L}\p{N}’']+$/u.exec(text.toLowerCase())?.[0] ?? ''
+
+/** Whether more is to come, by how it ends. */
+export const isLeftOpen = (text: string): boolean => {
+  const said = text.trim()
+  return /[,:;—–-]$/u.test(said) || LEFT_OPEN.has(lastOf(said))
+}
+
+/** What there is to do, and in how long, if nothing more is heard. */
+export interface Due {
+  readonly does: 'done' | 'nobody'
+  readonly within: number
+}
+
+export class Utterance {
+  private text = ''
+  private wordAt: number
+  private voiceAt = 0
+  private loudest = 0
+
+  constructor(private readonly since: number) {
+    this.wordAt = since
+  }
+
+  heard(text: string, now: number): void {
+    if (text === this.text) return
+    this.text = text
+    this.wordAt = now
+  }
+
+  loud(level: number, now: number): void {
+    this.loudest = Math.max(this.loudest, level)
+    if (level >= Math.max(VOICE_LEAST, this.loudest * VOICE_PART)) this.voiceAt = now
+  }
+
+  due(now: number): Due {
+    if (this.text.trim() === '')
+      return { does: 'nobody', within: Math.max(0, this.since + NOBODY_MS - now) }
+    const pause = isLeftOpen(this.text) ? OPEN_MS : DONE_MS
+    const silent = Math.min(this.voiceAt + HUSH_MS, this.wordAt + pause + ROOM_MS)
+    return { does: 'done', within: Math.max(0, Math.max(this.wordAt + pause, silent) - now) }
+  }
+}

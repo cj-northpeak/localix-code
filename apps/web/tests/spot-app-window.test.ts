@@ -13,7 +13,7 @@ import { nothingKnown } from '../src/host/spot/app-known.ts'
 import { appPage } from '../src/host/spot/app-page.ts'
 import { appWindow } from '../src/host/spot/app-window.ts'
 import type { Asked } from './support/desk-shell.ts'
-import { SAFARI, shell } from './support/desk-shell.ts'
+import { placesOf, SAFARI, shell } from './support/desk-shell.ts'
 import type { SpotShell } from '../src/host/platform/tauri-spot.ts'
 
 let said: string[] = []
@@ -56,27 +56,27 @@ test('a press that may send waits for the person, and is not done when they say 
   expect(at.of('act')).toEqual([['act', { ...press, asked: true }]])
 })
 
-test('Return in a search field finds, and in any other may send', async () => {
+test('Return in a field that is no chat’s is pressed, and where nobody knows it may send', async () => {
   const at = shell()
   const app = page(at.port, false)
   await app.snapshot()
   await app.act({ op: 'type', ref: 'e5', epoch: '1', value: 'cats' })
   await app.keys(['Enter'], 0)
-  expect(said).toEqual([])
   await app.act({ op: 'type', ref: 'e1', epoch: '1', value: 'Ada' })
-  expect(app.keys(['Enter'], 0)).rejects.toThrow('the person said no')
+  await app.keys(['Enter'], 0)
+  expect(said).toEqual([])
+  expect(app.keys(['Meta+Enter'], 0)).rejects.toThrow('the person said no')
 })
 
-test('a field of the system’s settings is changed only once they agree', async () => {
+test('a switch of the system’s settings is turned only once they agree', async () => {
   const at = shell()
   const no = page(at.port, false, true)
   await no.snapshot()
-  const change = no.act({ op: 'type', ref: 'e1', epoch: '1', value: 'Ada' })
-  expect(change).rejects.toThrow('the person said no')
+  await no.act({ op: 'type', ref: 'e1', epoch: '1', value: 'Ada' })
   const turned = no.act({ op: 'click', ref: 'e4', epoch: '1' })
   expect(turned).rejects.toThrow('the person said no')
-  expect(said).toEqual(['Change “Name” in Safari?', 'Change the switch by “Books” in Safari?'])
-  expect(at.of('act')).toEqual([])
+  expect(said).toEqual(['Change the switch by “Books” in Safari?'])
+  expect(at.of('act')).toHaveLength(1)
 })
 
 test('a control the agent never read is not pressed, and nobody is asked about its ref', async () => {
@@ -88,7 +88,7 @@ test('a control the agent never read is not pressed, and nobody is asked about i
 
 test('a control read in one call of the tool is asked about by its name in the next', async () => {
   const at = shell()
-  const tools = appWindow(at.port, 's1', () => SAFARI)
+  const tools = appWindow(at.port, 's1', placesOf())
   await tools.call('window', { action: 'interact' })
   const pressed = tools.call('window', { action: 'interact', click: 'e2' })
   while (handsAskNow('s1') === null) await Promise.resolve()
@@ -113,14 +113,14 @@ test('a menu’s command is found by its path, and one that cannot be undone wai
 })
 
 test('a menu command that is not where it was looked for is offered from the others', async () => {
-  const tools = appWindow(shell().port, 's1', () => SAFARI)
+  const tools = appWindow(shell().port, 's1', placesOf())
   const missed = await tools.call('window', { action: 'interact', click: 'File › Print Preview' })
   expect([missed.isError, missed.text.includes('"View › Print Preview"')]).toEqual([true, true])
 })
 
 test('an app’s own Back is pressed by its name, and a miss is an error', async () => {
   const at = shell()
-  const tools = appWindow(at.port, 's1', () => SAFARI)
+  const tools = appWindow(at.port, 's1', placesOf())
   const back = await tools.call('window', { action: 'interact', click: 'back' })
   expect(back.text).toContain('Clicked "back" (e8).')
   expect(at.of('act')).toEqual([['act', { op: 'click', ref: 'e8', epoch: '1' }]])
@@ -138,7 +138,11 @@ test('the whole text is read a part at a time, and a text looked for', async () 
 
 test('the tool has the app as its one tab, and nothing once the window is shut', async () => {
   let app: typeof SAFARI | null = SAFARI
-  const tools = appWindow(shell().port, 's1', () => app)
+  const tools = appWindow(
+    shell().port,
+    's1',
+    placesOf(() => app),
+  )
   const [info] = tools.list()
   const actions = JSON.stringify(info?.inputSchema)
   expect(actions).not.toContain('"url"')
@@ -147,7 +151,7 @@ test('the tool has the app as its one tab, and nothing once the window is shut',
   expect(read.text).toContain('button "Send" [e2]')
   expect(read.text).not.toContain('toolbar')
   expect((await tools.call('window', { action: 'list' })).text).toContain(
-    'app (app) [shown]: Safari',
+    'Safari (app) [shown]: the app this is about now, also `app`',
   )
   app = null
   const shut = await tools.call('window', { action: 'interact' })
@@ -184,18 +188,19 @@ test('a place of the picture is the control under it, pressed and asked about as
   expect(at.of('act')).toEqual([['act', { op: 'click', ref: 'e2', epoch: '1', asked: true }]])
 })
 
-test('a place with no control always waits for the person, and only a pointer goes there', async () => {
+test('places with no control are let once for the app, and only a pointer goes there', async () => {
   const at = shell([])
   const asks = (words: string) => (said.push(words), Promise.resolve(true))
   const app = appPage(at.port, SAFARI, asks, seen())
   expect(await app.act(click('at 640,380'))).toEqual({ on: 'a place with no name' })
-  expect(said).toEqual(['Click a place with no name in Safari?'])
-  expect(at.of('act')).toEqual([['act', { op: 'click', at: AT }]])
+  await app.act(click('at 640,380'))
+  expect(said).toEqual(['Press places that have no name in Safari?'])
+  expect(at.of('act')).toEqual([1, 2].map(() => ['act', { op: 'click', at: AT }]))
   const typed = app.act({ op: 'type', ref: 'at 640,380', epoch: '1', value: 'Ada' })
   expect(typed).rejects.toThrow('no control stands there')
   const dropped = app.act({ op: 'drag', ref: 'e1', epoch: '1', value: 'at 640,380' })
   expect(dropped).rejects.toThrow('no control stands there')
-  expect(at.of('act').length).toBe(1)
+  expect(at.of('act').length).toBe(2)
 })
 
 test('a place needs a picture the agent has seen', async () => {
@@ -207,11 +212,11 @@ test('a place needs a picture the agent has seen', async () => {
 
 test('a step but the last reads nothing, and its names are looked up as they are then', async () => {
   const at = shell()
-  const tools = appWindow(at.port, 's1', () => SAFARI)
+  const tools = appWindow(at.port, 's1', placesOf())
   const steps = ['click Next', 'fill Name Ada', 'click e3']
   await tools.call('window', { action: 'interact' })
   const done = await tools.call('window', { action: 'steps', steps })
-  expect(done.text).toContain('3. app: Clicked e3.')
+  expect(done.text).toContain('3. Safari: Clicked e3.')
   expect(at.asked.slice(1).map(([what, args]) => [what, (args as Asked)['named']])).toEqual([
     ['outline', 'Next'],
     ['act', undefined],
@@ -223,17 +228,17 @@ test('a step but the last reads nothing, and its names are looked up as they are
 })
 
 test('a step that only reads tells what it read, though more steps follow', async () => {
-  const tools = appWindow(shell().port, 's1', () => SAFARI)
+  const tools = appWindow(shell().port, 's1', placesOf())
   const steps = ['read app --in e1', 'click Next']
   const done = await tools.call('window', { action: 'steps', steps })
-  const [first = '', second = ''] = done.text.split('2. app: ')
+  const [first = '', second = ''] = done.text.split('2. Safari: ')
   expect(first).toContain('button "Send" [e2]')
   expect(second).toContain('Clicked "Next" (e3).')
 })
 
 test('the system’s own place is a tab, where an icon opens, any other press waits and a permission is never given', async () => {
   const at = shell()
-  const tools = appWindow(at.port, 's1', () => SAFARI)
+  const tools = appWindow(at.port, 's1', placesOf())
   expect((await tools.call('window', { action: 'list' })).text).toContain('system (app)')
   const read = await tools.call('window', { action: 'interact', tab: 'system' })
   expect(read.text).toContain('icon "Clock" [e1]')

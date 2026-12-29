@@ -17,7 +17,7 @@ import { draftParts, insertParts } from './draft-parts.ts'
 import type { Placed } from './draft-text.ts'
 import { keyHandler } from './composer-keys.ts'
 import { useAttaching } from './use-attaching.ts'
-import type { DraftChange, FieldRef } from './use-draft.ts'
+import type { DraftChange, DraftState, FieldRef } from './use-draft.ts'
 import { useDraft } from './use-draft.ts'
 import type { MessageField } from './field/message-field.ts'
 import { useImplicit } from './use-implicit.ts'
@@ -28,6 +28,7 @@ import { offerCaret } from '../lib/caret.ts'
 import type { Sent } from '../lib/message-ways.ts'
 import { useMessageWays } from '../lib/message-ways.ts'
 import { useSlots } from '../slots.tsx'
+import type { Said } from '../voice/use-dictation.ts'
 import { useDictation } from '../voice/use-dictation.ts'
 import { likelyOf } from '../voice/words.ts'
 
@@ -93,6 +94,14 @@ function useReached(key: string, field: FieldRef, send: () => Sent | null): numb
   return lit
 }
 
+/** The composer's voice; `said` hears each utterance before the message does (`voice/hands-free.ts`). */
+function useSpoken({ commands }: SessionView, field: FieldRef, update: DraftState['update']) {
+  const { small } = useSlots()
+  const said: Said = useRef(() => 'message')
+  const names = () => likelyOf([...(small?.names ?? []), ...commands.map(({ name }) => name)])
+  return { said, voice: useDictation(field, update, names, said) }
+}
+
 export function useComposer(session: SessionView, options: ComposerOptions) {
   const host = useHost()
   const field = useRef<MessageField>(null)
@@ -101,10 +110,7 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
   const suggest = useSuggest(session.commands)
   const implicit = useImplicit(options.implicitContext)
 
-  const { small } = useSlots()
-  const voice = useDictation(field, update, () =>
-    likelyOf([...(small?.names ?? []), ...session.commands.map(({ name }) => name)]),
-  )
+  const { voice, said } = useSpoken(session, field, update)
 
   const busy = BUSY[session.turn.state]
   const parts = draftParts(draft, implicit.included ? implicit.ref : null)
@@ -160,6 +166,8 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
     ready,
     way,
     voice,
+    said,
+    send,
     stops,
     sent,
     lit,

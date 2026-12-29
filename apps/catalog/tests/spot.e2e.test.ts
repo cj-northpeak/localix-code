@@ -2,7 +2,7 @@
  * The window over other apps as a person uses it, in a browser that draws it: an answer is asked for
  * where the field was, under the line that has Stop; at work it is one line, which a press unfolds and
  * typing gives its field back; a long answer opens at its top; another project is a press away; a question from another app comes out of the
- * stack and folds back into it; folded it is a small button in the corner; a picture opened large goes
+ * stack and folds back into it; the sessions before are a press away; folded it is a small button in the corner; a picture opened large goes
  * back to the talk.
  */
 import type { Page } from '@playwright/test'
@@ -67,9 +67,9 @@ test('a question from another app comes out of the stack, and folds back into it
   await opened(page, 'works-open-asks')
   const ask = page.getByRole('region', { name: 'Safari asks you' })
   await expect(ask).toBeVisible()
-  // The window under it is as it was: its field and what can be done there.
+  // The window under it is as it was: its field, and the answer its own session goes on from.
   await expect(page.locator('.lx-composer-input')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Reply' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Insert' })).toBeVisible()
   await ask.getByRole('button', { name: 'Fold' }).click()
   await expect(ask).toHaveCount(0)
   await page.getByRole('button', { name: 'Safari: Asks you' }).click()
@@ -93,33 +93,40 @@ test('Fold is the last button of the first line, at one place whatever the windo
   await expect(page.locator('.lx-spot-open')).toHaveCount(0)
 })
 
-test('folded it is one small button, with the way to hide it under the pointer', async ({
-  page,
-}) => {
+test('folded it is one small button, with nothing else to press', async ({ page }) => {
   await opened(page, 'folded')
-  const button = page.getByRole('button', { name: 'Open Wing' })
+  await expect(page.getByRole('button', { name: 'Open Wing' })).toBeVisible()
+  await expect(page.getByRole('button')).toHaveCount(1)
   const small = await page.locator('.lx-spot').boundingBox()
   expect(small?.width).toBe(small?.height)
-  await expect(page.getByRole('button', { name: 'Hide' })).toHaveCount(0)
-  await opened(page, 'folded-pointed')
-  await page.getByRole('button', { name: 'Hide' }).click()
-  await expect(button).toHaveCount(0)
 })
 
-test('folded, the other apps are their pictures, and a line each under the pointer', async ({
+test('folded, the other sessions are the pictures of their apps, and it is no taller', async ({
   page,
 }) => {
+  const height = async () => (await page.locator('.lx-spot').boundingBox())?.height
+  await opened(page, 'folded')
+  const alone = await height()
   await opened(page, 'works')
   const stack = page.getByRole('group', { name: 'Sessions in other apps' })
-  const height = async () => (await page.locator('.lx-spot').boundingBox())?.height
   await expect(stack.getByRole('button', { name: 'Safari: Working' })).toBeVisible()
-  const small = await height()
-  await opened(page, 'folded')
-  expect(await height()).toBe(small)
-  await opened(page, 'works-lines')
-  await expect(stack.getByRole('button', { name: 'Stop Safari' })).toBeVisible()
-  await stack.getByRole('button', { name: 'Close Mail' }).click()
-  await expect(stack.getByText('Mail')).toHaveCount(0)
+  expect(await height()).toBe(alone)
+})
+
+test('the sessions before are listed by the stack, and one that is picked goes on', async ({
+  page,
+}) => {
+  await opened(page, 'sessions')
+  const before = page.getByRole('menuitemradio')
+  await expect(before.first()).toHaveAttribute('aria-checked', 'true')
+  const words = (await before.nth(1).textContent()) ?? ''
+  // By the keys alone, which go back to the field.
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(before).toHaveCount(0)
+  await expect(page.locator('.lx-composer-input')).toBeFocused()
+  await page.getByRole('button', { name: /^Sessions: / }).click()
+  await expect(before.first()).toHaveText(words)
 })
 
 for (const [way, back] of [

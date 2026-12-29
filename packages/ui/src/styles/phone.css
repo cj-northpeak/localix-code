@@ -714,7 +714,7 @@ html:is([data-reduced], [data-contrast], [data-level='off'])
 }
 
 /* The value at the row's end, in the second role, with a small chevron saying it opens. */
-.lx-window[data-phone] .lx-settings-choice {
+.lx-settings-choice {
   display: inline-flex;
   align-items: center;
   gap: var(--lx-space-2);
@@ -723,7 +723,7 @@ html:is([data-reduced], [data-contrast], [data-level='off'])
   white-space: nowrap;
 }
 
-.lx-window[data-phone] .lx-settings-choice > .lx-icon {
+.lx-settings-choice > .lx-icon {
   color: var(--lx-fg-faint);
 }
 

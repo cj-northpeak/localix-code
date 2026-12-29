@@ -8,7 +8,7 @@ import type { Spot } from './spot.ts'
 /** What was asked: a button, or the person's own words. */
 export type Asked = DeedId | 'own'
 
-/** A talk of an app that was left: one of the stack in the corner of the screen. */
+/** A talk that was left: one of the stack in the corner of the screen, by the app it is in now. */
 export interface Work {
   readonly session: SessionId
   /** The shell's hold on the window it is of, which the agent's hands act in. */
@@ -38,6 +38,9 @@ export function overIn(
 
 export interface SpotState {
   readonly stage: 'gone' | 'open' | 'refused'
+  /** What it was opened by: the person, their pointer resting on the folded one, or an answer that came.
+   *  Not opened by the person it has no keys. */
+  readonly by: 'person' | 'pointer' | 'answer'
   /** Another opening is another turn. */
   readonly turn: number
   /** The shell's hold on the app under the window; null, it is under none. */
@@ -54,6 +57,8 @@ export interface SpotState {
   readonly session: SessionId | null
   /** Said under the window's answer: a text copied and not put in, an idea that was kept. */
   readonly note: string | null
+  /** Its text had no place: the person is to click where it goes, and comes back to it. */
+  readonly seeks: boolean
   /** A voice is heard in the field. */
   readonly speaks: boolean
   /** The key that calls the window is held down, to speak for as long. */
@@ -63,8 +68,7 @@ export interface SpotState {
   readonly kept: { readonly title: string; readonly file: string } | null
   /** The stack: the talks of the other apps, one for each. */
   readonly works: readonly Work[]
-  /** The pointer is on the folded window, or a talk there has just ended: it is lines for a moment. */
-  readonly pointed: boolean
+  /** A talk of the folded window has just ended, and stands as a line for a moment. */
   readonly news: boolean
   /** The person put the folded window away, until the next time they open it. */
   readonly away: boolean
@@ -72,6 +76,7 @@ export interface SpotState {
 
 export const NOTHING: SpotState = {
   stage: 'gone',
+  by: 'person',
   turn: 0,
   desk: null,
   look: null,
@@ -82,12 +87,12 @@ export const NOTHING: SpotState = {
   putting: false,
   session: null,
   note: null,
+  seeks: false,
   speaks: false,
   held: false,
   fell: null,
   kept: null,
   works: [],
-  pointed: false,
   news: false,
   away: false,
 }

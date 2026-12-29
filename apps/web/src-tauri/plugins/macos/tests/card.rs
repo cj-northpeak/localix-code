@@ -1,8 +1,12 @@
 //! The card takes the page out of the app's window, and that window must still have a content view: whoever asks a
 //! window for its own (every one is asked as the fingers come down on the trackpad) ends the app where there is none.
+//! And the open card says when the pointer comes and goes, though it has not the keys. No window is shown for it.
 
 #[cfg(target_os = "macos")]
 fn main() -> Result<(), &'static str> {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
     use localix_macos::card;
     use objc2::rc::Retained;
     use objc2::{MainThreadMarker, MainThreadOnly as _};
@@ -27,8 +31,17 @@ fn main() -> Result<(), &'static str> {
     };
     let page = window.contentView().ok_or("a new window has a page")?;
 
-    let stands = card::stand(Retained::as_ptr(&window).addr(), Box::new(|_| {}));
+    let told = Rc::new(RefCell::new(Vec::new()));
+    let heard = Rc::clone(&told);
+    let hears = Box::new(move |what| heard.borrow_mut().push(what));
+    let stands = card::stand(Retained::as_ptr(&window).addr(), hears);
     assert!(stands, "the card stands on the window's page");
+    points(main)?;
+    assert_eq!(
+        *told.borrow(),
+        [card::Told::Pointed(true), card::Told::Pointed(false)],
+        "each is told once"
+    );
     let left = window
         .contentView()
         .ok_or("the window the page was taken from still has a content view")?;
@@ -42,6 +55,37 @@ fn main() -> Result<(), &'static str> {
         "the page is back in its window"
     );
     println!("the window behind the card keeps a content view: ok");
+    Ok(())
+}
+
+/// The pointer comes to the card and leaves it, as the system says it to the view it watches: whichever app is in front, and
+/// whichever window has the keys.
+#[cfg(target_os = "macos")]
+fn points(main: objc2::MainThreadMarker) -> Result<(), &'static str> {
+    use objc2::runtime::{AnyClass, NSObjectProtocol as _};
+    use objc2_app_kit::{
+        NSApplication, NSEvent, NSEventModifierFlags, NSEventType, NSTrackingAreaOptions,
+    };
+    use objc2_foundation::NSPoint;
+
+    let class = AnyClass::get(c"LocalixCardSight").ok_or("the card has a view that sees")?;
+    let sight = (NSApplication::sharedApplication(main).windows().iter())
+        .filter_map(|window| window.contentView())
+        .flat_map(|all| all.subviews().to_vec())
+        .find(|view| view.isKindOfClass(class))
+        .ok_or("it stands in the card")?;
+    let areas = sight.trackingAreas();
+    let area = areas.firstObject().ok_or("it is watched")?;
+    let options = area.options();
+    assert!(options.contains(NSTrackingAreaOptions::ActiveAlways));
+    assert!(options.contains(NSTrackingAreaOptions::MouseEnteredAndExited));
+    let event = NSEvent::mouseEventWithType_location_modifierFlags_timestamp_windowNumber_context_eventNumber_clickCount_pressure(
+        NSEventType::MouseMoved, NSPoint::ZERO, NSEventModifierFlags::empty(), 0.0, 0, None, 0, 0, 0.0,
+    )
+    .ok_or("an event is made")?;
+    sight.mouseEntered(&event);
+    sight.mouseEntered(&event);
+    sight.mouseExited(&event);
     Ok(())
 }
 

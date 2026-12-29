@@ -113,7 +113,13 @@ test('a model of its own is chosen from the agents’ and given back to the open
   )
   await act(async () => button(node, 'Same as the open chat')?.click())
   await act(async () => row('Fast')?.click())
-  const chosen = { harness: 'codex', option: 'model', value: 'codex/fast', name: 'Fast' }
+  const chosen = {
+    harness: 'codex',
+    option: 'model',
+    value: 'codex/fast',
+    name: 'Fast',
+    level: null,
+  }
   expect(preferences().wingModel).toEqual(chosen)
   await act(async () => button(node, 'Fast')?.click())
   await act(async () => row('Same as the open chat')?.click())

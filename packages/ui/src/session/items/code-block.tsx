@@ -10,8 +10,9 @@ import type { ComponentPropsWithoutRef, ReactNode } from 'react'
 import { Children, isValidElement } from 'react'
 
 import { useCan } from '../../abilities.tsx'
-import { IconButton } from '../../controls/button.tsx'
+import { Button, IconButton } from '../../controls/button.tsx'
 import { useHost } from '../../host.tsx'
+import { useSlots } from '../../slots.tsx'
 import type { IconName } from '../../lib/icon-names.ts'
 import { isPathLike, splitLines } from '../../lib/linkify.ts'
 import { codeContext } from '../../lib/vscode-context.ts'
@@ -88,6 +89,7 @@ function Actions({ fence }: { readonly fence: Fence }) {
   const host = useHost()
   const { copied, copy, rest } = useCopied(host.post)
   const insert = useCan('code.insert')
+  const { small } = useSlots()
   const toFile = useCan('code.file')
   const toTerminal = useCan('code.terminal')
   const { text, language } = fence
@@ -99,7 +101,12 @@ function Actions({ fence }: { readonly fence: Fence }) {
         run={() => copy(text)}
         onLeave={rest}
       />
-      {insert ? (
+      {insert && small !== undefined ? (
+        // There it is what the text is for, so it says so.
+        <Button small onClick={() => host.post({ type: 'code.insert', text })}>
+          Insert
+        </Button>
+      ) : insert ? (
         <Action
           icon="insert"
           label="Insert at Cursor"

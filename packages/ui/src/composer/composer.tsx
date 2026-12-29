@@ -28,6 +28,10 @@ import { SuggestPopup } from './suggest-popup.tsx'
 import { Toolbar } from './toolbar.tsx'
 import { useComposer } from './use-composer.ts'
 import type { Dictate } from '../voice/dictation.ts'
+import { useWaits } from '../voice/dictation.ts'
+import { useHandsFree } from '../voice/hands-free.ts'
+import { VoiceAnswerProvider } from '../voice/voice-answer.ts'
+import { VoiceAsked } from '../voice/voice-asked.tsx'
 import { useVoiceAround } from '../voice/voice-around.ts'
 import { offerCaret } from '../lib/caret.ts'
 import { useCoarse } from '../lib/screen.ts'
@@ -181,7 +185,9 @@ function Foot({
 }: Omit<ToolbarProps, 'voice'> & { readonly writes: boolean; readonly dictate: Dictate }) {
   const { small } = useSlots()
   const { modelOpen, setModelOpen, restore } = tools
-  const says = small !== undefined && !modelOpen && !writes && dictate.phase === 'idle'
+  const waits = useWaits(dictate)
+  const quiet = dictate.phase === 'idle' || waits
+  const says = small !== undefined && !modelOpen && !writes && quiet
   // The picker opens over its chip, so the chip has to stand before it does, in the same frame.
   const [stood, setStood] = useState(!says)
   useLayoutEffect(() => setStood(!says), [says])
@@ -208,7 +214,11 @@ export function Composer(props: ComposerProps) {
   )
   const restore = useOncePanelGone(useCallback(() => offerCaret(c.field.current?.node), [c.field]))
   const write = useRestoreOnClear(Boolean(stands), c.field)
-  useVoiceAround(c.voice, Boolean(stands))
+  const covered = Boolean(stands)
+  useVoiceAround(c.voice, covered)
+  const { id, items } = session
+  const written = isWritten(c.draft)
+  const answers = useHandsFree({ ...c, session: id, items, written, covered })
   useComposerHandle({
     write,
     mention: c.mention,
@@ -222,7 +232,8 @@ export function Composer(props: ComposerProps) {
   if (stands) {
     return (
       <Instead head={head} later={later}>
-        {stands}
+        <VoiceAnswerProvider value={answers}>{stands}</VoiceAnswerProvider>
+        <VoiceAsked voice={c.voice} />
         {small?.foot(() => setModelOpen(true), restore, c.voice)}
       </Instead>
     )
@@ -240,7 +251,7 @@ export function Composer(props: ComposerProps) {
         underWay={session.items.length > 0}
       />
       <Foot
-        writes={isWritten(c.draft)}
+        writes={written}
         session={session}
         harnesses={harnesses}
         settings={settings}

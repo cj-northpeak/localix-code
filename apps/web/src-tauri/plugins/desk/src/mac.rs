@@ -25,7 +25,7 @@ type ReadTold =
 type AskTold = extern "C" fn(*mut c_void, bool, *const u8, usize);
 /// The question's address; the picture with its size, or null.
 type ShotTold = extern "C" fn(*mut c_void, *const u8, usize);
-/// The question's address; 0 or why the text was copied instead.
+/// The question's address; 0 or why the text was not put in and copied instead.
 type PutTold = extern "C" fn(*mut c_void, i32);
 
 unsafe extern "C" {
@@ -51,7 +51,7 @@ unsafe extern "C" {
         desk: u64,
         text: *const u8,
         size: usize,
-        after: bool,
+        how: i32,
         to: *mut c_void,
         told: PutTold,
     );
@@ -126,9 +126,15 @@ impl Desk for Mac {
     }
 
     fn put(&self, text: &str, how: How, told: Done) {
-        let (from, size, after) = (text.as_ptr(), text.len(), how == How::After);
+        let (from, size) = (text.as_ptr(), text.len());
+        // As `Placing` has them (`swift/Put.swift`).
+        let how = match how {
+            How::Instead => 0,
+            How::After => 1,
+            How::Here => 2,
+        };
         // SAFETY: the text is whole for the call, which copies it; `put` takes the box back, and Swift calls it once.
-        unsafe { localix_desk_put(self.number, from, size, after, address(told), put) }
+        unsafe { localix_desk_put(self.number, from, size, how, address(told), put) }
     }
 
     fn forget(&self) {
@@ -220,14 +226,19 @@ extern "C" fn shot(to: *mut c_void, picture: *const u8, size: usize) {
 extern "C" fn put(to: *mut c_void, why: i32) {
     // SAFETY: Swift hands back what `Desk::put` gave it, once.
     let told = unsafe { kept::<Done>(to) };
-    let put = match why {
-        0 => Put::Done,
-        why => Put::Copied { why: words(why) },
-    };
-    steady(|| told(put));
+    steady(|| told(became(why)));
 }
 
-/// Why a text was copied and not put in, by the number `Untaken` has for it (`swift/Put.swift`).
+/// What became of a text, by the number `Untaken` has for it (`swift/Put.swift`).
+fn became(why: i32) -> Put {
+    match why {
+        0 => Put::Done,
+        7 => Put::Nowhere,
+        why => Put::Copied { why: words(why) },
+    }
+}
+
+/// Why a text was copied and not put in, by the same number.
 fn words(why: i32) -> &'static str {
     match why {
         1 => "The text has changed. Copied instead.",
@@ -244,8 +255,8 @@ mod tests {
     use std::ptr::null;
     use std::sync::mpsc::channel;
 
-    use super::{Mac, Raw, Read, Shot, address, ask, read, shot};
-    use crate::{Allowed, Desk as _, Frame};
+    use super::{Mac, Raw, Read, Shot, address, ask, became, read, shot};
+    use crate::{Allowed, Desk as _, Frame, Put};
 
     /// What `read` hears as Swift tells it these.
     fn told(refused: i32, text: &str, frame: Option<[f64; 4]>) -> Option<super::Taken> {
@@ -293,6 +304,15 @@ mod tests {
         }
         assert_eq!(heard.recv(), Ok(Ok("ответ".as_bytes().to_vec())));
         assert_eq!(heard.recv(), Ok(Err("ответ".to_owned())));
+    }
+
+    #[test]
+    fn a_text_with_no_place_for_it_is_told_apart_from_one_that_was_only_copied() {
+        assert_eq!(became(0), Put::Done);
+        assert_eq!(became(7), Put::Nowhere);
+        for why in 1..7 {
+            assert!(matches!(became(why), Put::Copied { .. }), "{why}");
+        }
     }
 
     #[test]

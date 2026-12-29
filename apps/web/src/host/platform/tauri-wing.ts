@@ -32,6 +32,17 @@ export function tauriWing(shell: ShellCalls, warn: (text: string) => void): Wing
   /** Hears the shell's event `name`, until the returned call. */
   const hears = (name: string, heard: (payload: unknown) => void) =>
     hearUntil<unknown>((each) => shell.listen(name, each), heard, failed(name))
+  /** What Wing sent waits in the shell for the page that comes for it: what started this app was sent
+   *  before any page was there. */
+  const comesFor = (what: 'chat' | 'chosen', heard: (text: string) => void) => {
+    const come = async () => {
+      const text = orNull(string)(await shell.invoke(`wing_${what}`))
+      if (text !== null) heard(text)
+    }
+    const comes = () => void come().catch(failed(`wing_${what}`))
+    comes()
+    return hears(`wing://${what}`, comes)
+  }
   return {
     there: async () => stands(await shell.invoke('wing_there')),
     hear: (heard) =>
@@ -45,16 +56,7 @@ export function tauriWing(shell: ShellCalls, warn: (text: string) => void): Wing
     allow: (what) => ask('wing_allow', { what }),
     now: (now) => ask('wing_now', { now }),
     looks: (looks) => ask('wing_looks', { looks }),
-    chats: (heard) => {
-      // The text waits in the shell for the page that comes for it: one that started this app
-      // was sent before any page was there.
-      const come = async () => {
-        const text = orNull(string)(await shell.invoke('wing_chat'))
-        if (text !== null) heard(text)
-      }
-      const comes = () => void come().catch(failed('wing_chat'))
-      comes()
-      return hears('wing://chat', comes)
-    },
+    chosen: (heard) => comesFor('chosen', heard),
+    chats: (heard) => comesFor('chat', heard),
   }
 }

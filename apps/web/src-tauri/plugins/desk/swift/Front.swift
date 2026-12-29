@@ -40,6 +40,8 @@ final class Front {
     /// one has named is nobody's in the next.
     private var turn = 0
     private static var turns = 0
+    /// Each app that was opened by its name (`Go.swift`), whoever asked for it, and when.
+    static var brought: [pid_t: ContinuousClock.Instant] = [:]
     /// How often the work went on in another app.
     private var moves = 0
     let clipboard: Paste
@@ -68,17 +70,34 @@ final class Front {
         }
     }
 
-    /// Looks where the person is. A text there is kept as one that is read, and the window to be asked about.
-    func look(_ told: @escaping @MainActor (Result<Data, Words>) -> Void) {
+    /// Looks where the person is. A text there is kept as one that is read, and the window to be asked about. `quiet`: they have
+    /// not asked for it, so nothing is copied for them, and once they are in another app it is `closed`.
+    func look(quiet: Bool, _ told: @escaping @MainActor (Result<Data, Words>) -> Void) {
         forget()
         guard Access.reads else { return told(.failure(Words("reads"))) }
         guard let app = NSWorkspace.shared.frontmostApplication else { return told(.failure(Words("silent"))) }
         if Field.secret(app) { return told(.failure(Words("closed"))) }
+        takes(copies: quiet ? .nothing : .all) { (app, nil) } told: { told(quiet && !app.isActive ? .failure(.closed) : $0) }
+    }
+
+    /// Opens the app that is asked for, and looks there as at one the person is in.
+    func go(_ ask: GoAsk, _ told: @escaping @MainActor (Result<Data, Words>) -> Void) {
+        forget()
+        guard Access.reads else { return told(.failure(Words("the system does not let Localix Wing read other apps yet: the person allows it"))) }
+        takes(copies: .nothing) { () async throws(Words) in try await self.opened(ask) } told: { told($0) }
+    }
+
+    /// Takes the window of the app that `comes`, and what is typed there.
+    private func takes(
+        copies: Looking.Copies, _ comes: @escaping @MainActor () async throws(Words) -> (app: NSRunningApplication, window: Node?),
+        told: @escaping @MainActor (Result<Data, Words>) -> Void
+    ) {
         Field.bePatient()
         let asked = turn
         reading = Task {
             do throws(Words) {
-                let looking = try await Looking(at: app)
+                let (app, window) = try await comes()
+                let looking = try await Looking(at: app, copies: copies, in: window)
                 let title = looking.look.spot.window.title
                 if asked != turn || Task.isCancelled {
                     looking.reading?.picture?.cancel()
@@ -102,7 +121,7 @@ final class Front {
         guard let last = seen, last.app.isActive else { return told(Self.nothing) }
         Task {
             do throws(Words) {
-                let looking = try await Looking(at: last.app, copies: false)
+                let looking = try await Looking(at: last.app, copies: .files)
                 // Something else was looked at, read or put meanwhile.
                 guard seen?.turn == last.turn, any || looking.hasSomething else { return told(Self.nothing) }
                 spend()
@@ -146,18 +165,23 @@ final class Front {
     }
 
     /// Puts the text; what was read is forgotten at once, but not the window that was looked at. `told` why it was copied instead.
-    func put(_ text: String, after: Bool, _ told: @escaping @MainActor (Untaken?) -> Void) {
-        let here = here
+    func put(_ text: String, _ how: Placing, _ told: @escaping @MainActor (Untaken?) -> Void) {
+        let (here, app) = (here, seen?.app ?? here?.app)
         spend()
         Task {
             do throws(Untaken) {
+                if how == .here {
+                    guard let app else { throw .nowhere }
+                    try await putHere(text, in: app)
+                    return told(nil)
+                }
                 guard let here else { throw .moved }
                 // In a terminal the end of a line would run it: the person is to do that.
                 guard let text = Field.terminal(here.app) ? text.command : text else { throw .untaken }
                 try await toFront(here.app, field: here.source.field != nil)
                 let (app, title) = (here.app, Field.letters(of: here.title))
                 let putting = Putting(source: here.source, clipboard: clipboard) { await off { Field.letters(of: Field.title(of: app)) } == title }
-                if after { try await putting.after(text) } else { try await putting.instead(text) }
+                if how == .after { try await putting.after(text) } else { try await putting.instead(text) }
                 told(nil)
             } catch {
                 // It is not put where it was not meant to go: the person has it to paste.

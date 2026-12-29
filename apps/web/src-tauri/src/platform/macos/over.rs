@@ -11,6 +11,7 @@ pub(super) const SYSTEM: System = System {
     desk: localix_desk::desk,
     over: &Panel,
     chat: super::wing::send,
+    prefer: super::wing::prefer,
     voices: super::wing::voices,
 };
 
@@ -64,6 +65,14 @@ impl Over for Panel {
             Manner::Quiet => Keys::Quiet,
         };
         card::show(frame, has);
+    }
+
+    fn goes(&self, is: bool) {
+        card::goes(is);
+    }
+
+    fn drag(&self) {
+        card::drag();
     }
 
     fn hide(&self) {

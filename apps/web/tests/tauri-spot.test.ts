@@ -52,7 +52,7 @@ test('what the shell tells is heard until stopped, once the page says it hears',
   const stop = spot.hear((told) => heard.push(told))
   await turns()
   expect(asked).toEqual([['anywhere_hears', null]])
-  tell('opened', { look: LOOK, now: NOW, desk: 1, from: null })
+  tell('opened', { look: LOOK, now: NOW, desk: 1, from: null, asked: true })
   tell('refused', { why: 'closed' })
   tell('pointed', { is: true })
   tell('closed')
@@ -69,7 +69,7 @@ test('what cannot be read is said and never told to the page', async () => {
   const heard: SpotTold[] = []
   spot.hear((told) => heard.push(told))
   await turns()
-  tell('opened', { look: { text: 1 }, now: NOW, desk: 1, from: null })
+  tell('opened', { look: { text: 1 }, now: NOW, desk: 1, from: null, asked: true })
   tell('refused', { why: 'no such reason' })
   expect(heard).toEqual([])
   expect(warned).toEqual([

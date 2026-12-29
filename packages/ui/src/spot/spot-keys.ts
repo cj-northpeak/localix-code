@@ -1,7 +1,6 @@
 /**
  * The keys of the window over other apps, before the composer hears them: with nothing written
- * Return does what the window offers first (a button, else putting the answer in) and the arrows go
- * among the answers; Command and a number presses a button, and with N begins a new session. Escape says no to what the agent's hands
+ * Return does what the window offers first (a button, else putting the answer in); Command and a number presses a button, and with N begins a new session. Escape says no to what the agent's hands
  * ask; else it leaves the window once nothing in it (a menu, a list) wanted it, and Command and W
  * leaves it whatever is open. A letter typed at a window that is one line shows its field and stands
  * in it. An agent at work goes on: only its Stop ends it.
@@ -14,8 +13,6 @@ interface SpotKeyActs {
   readonly empty: () => boolean
   readonly enter: () => void
   readonly deed: (at: number) => void
-  /** Another answer of several; false, there are none. */
-  readonly row: (by: 1 | -1) => boolean
   /** No to the question that stands; false, there is none. */
   readonly refuse: () => boolean
   /** The voice that is heard; null, nobody speaks. */
@@ -26,8 +23,6 @@ interface SpotKeyActs {
   readonly leave: () => void
 }
 
-const ROWS: Readonly<Record<string, 1 | -1>> = { ArrowDown: 1, ArrowUp: -1 }
-
 /** A panel or a list is open, or what has the focus answers keys itself: a control that Return
  *  presses, a question. */
 const isTaken = (event: KeyboardEvent): boolean => {
@@ -35,7 +30,7 @@ const isTaken = (event: KeyboardEvent): boolean => {
   return (
     document.querySelector('.lx-in-page, .lx-dialog') !== null ||
     (at instanceof Element &&
-      (at.closest('button, [role="listbox"], .lx-ask') !== null ||
+      (at.closest('button, [role="menu"], [role="listbox"], .lx-ask') !== null ||
         at.getAttribute('aria-expanded') === 'true'))
   )
 }
@@ -49,14 +44,15 @@ function chordOf(mac: boolean, event: KeyboardEvent, acts: SpotKeyActs): (() => 
   if (event.code === 'KeyW') return acts.leave
   if (event.code === 'KeyN') return acts.anew
   const deed = () => {
-    if (acts.voice() === null) acts.deed(Number(event.key) - 1)
+    if (acts.voice()?.waits() ?? true) acts.deed(Number(event.key) - 1)
   }
   return /^[1-9]$/.test(event.key) ? deed : null
 }
 
 /** What a key does to the voice that is heard; null, nothing. */
 function voicePress(key: string, voice: Spoken | null): (() => void) | null {
-  if (voice === null) return null
+  // One that only waits for a word leaves the keys to the window.
+  if (voice === null || voice.waits()) return null
   return { Escape: voice.cancel, Enter: voice.finish }[key] ?? null
 }
 
@@ -68,9 +64,7 @@ function pressOf(key: string, acts: SpotKeyActs): (() => void) | null {
       if (!acts.refuse()) acts.leave()
     }
   if (acts.write !== null || !acts.empty()) return null
-  if (key === 'Enter') return acts.enter
-  const by = ROWS[key]
-  return by !== undefined && acts.row(by) ? () => undefined : null
+  return key === 'Enter' ? acts.enter : null
 }
 
 /** Hears them until the returned call. */

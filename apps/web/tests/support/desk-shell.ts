@@ -3,6 +3,8 @@
  * own place, and records what it was asked.
  */
 import type { SpotShell } from '../../src/host/platform/tauri-spot.ts'
+import type { AppUnder } from '../../src/host/spot/app-known.ts'
+import type { Places } from '../../src/host/spot/app-window.ts'
 
 const OUTLINE = {
   epoch: '1',
@@ -35,6 +37,16 @@ const SYSTEM = {
 }
 
 export const SAFARI = { desk: 1, name: 'Safari', settings: false }
+
+/** A session that is in that one app, or, null, whose person has left it. */
+export const placesOf = (now: () => AppUnder | null = () => SAFARI): Places => ({
+  under: () => {
+    const app = now()
+    return app === null ? [] : [app]
+  },
+  go: () => Promise.reject(new Error('no such app')),
+  moved: () => Promise.resolve(),
+})
 
 export type Asked = Readonly<Record<string, unknown>>
 

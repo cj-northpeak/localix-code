@@ -283,11 +283,16 @@ against what you last read whole. At most 16 steps, a \`shot\` only last.`
 }
 
 /** The table, a line a verb. */
-const listed = (without: readonly string[] = []): string =>
-  Object.entries(VERBS)
-    .filter(([name]) => !without.includes(name))
-    .map(([, one]) => `- \`${one.synopsis}\`: ${one.says}.`)
+const listed = (verbs: Readonly<Record<string, Pick<Verb, 'synopsis' | 'says'>>> = VERBS): string =>
+  Object.values(verbs)
+    .map(({ synopsis, says }) => `- \`${synopsis}\`: ${says}.`)
     .join('\n')
+
+/** What `open` opens where there are no addresses. */
+const OPENS_APP = {
+  synopsis: 'open APP',
+  says: 'an app by its name, running or not; what follows is done there',
+}
 
 /** The guide's topic of the short commands: the table, then how steps find their tab (a key under
  *  `prefix`) and run. */
@@ -296,5 +301,7 @@ export function commandsGuide(prefix: KeyPrefix = ''): string {
 }
 
 /** The same where the hands act in an app, which has no address: how steps run is `said` by it. */
-export const appCommands = (said: string): string =>
-  `${LEAD}\n${listed(['open', 'goto'])}\n\n${said}`
+export const appCommands = (said: string): string => {
+  const { goto: _, ...verbs } = VERBS
+  return `${LEAD}\n${listed({ ...verbs, open: OPENS_APP })}\n\n${said}`
+}

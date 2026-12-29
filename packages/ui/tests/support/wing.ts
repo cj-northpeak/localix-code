@@ -16,6 +16,7 @@ const heardBy =
 export function fakeWing(there: Partial<WingThere> | null = {}) {
   const called: Called[] = []
   const chats = new Set<(text: string) => void>()
+  const chosen = new Set<(chosen: string) => void>()
   const hearers = new Set<(there: WingThere) => void>()
   const call =
     (name: string) =>
@@ -31,6 +32,7 @@ export function fakeWing(there: Partial<WingThere> | null = {}) {
     allow: call('allow'),
     now: call('now'),
     looks: call('looks'),
+    chosen: heardBy(chosen),
     chats: heardBy(chats),
   }
   return {
@@ -38,6 +40,7 @@ export function fakeWing(there: Partial<WingThere> | null = {}) {
     called,
     /** The calls of `name`, in order. */
     of: (name: string) => called.filter(([each]) => each === name).map(([, ...given]) => given),
+    chooses: (what: object) => chosen.forEach((hears) => hears(JSON.stringify(what))),
     chat: (text: string) => chats.forEach((hears) => hears(text)),
     /** Wing stands so from now on, and says it. */
     stands: (next: Partial<WingThere>) => {

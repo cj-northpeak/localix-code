@@ -84,7 +84,7 @@ fn is_full(panel: &NSPanel) -> bool {
         let NSRect { origin, size } = screen.frame();
         let top = super::top() - origin.y - size.height;
         let at = CGRect::new(CGPoint::new(origin.x, top), size);
-        has_whole(at, i64::from(super::in_front()), &shown())
+        has_whole(at, i64::from(super::under::in_front()), &shown())
     })
 }
 

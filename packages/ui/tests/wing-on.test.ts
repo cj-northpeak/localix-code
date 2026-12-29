@@ -20,6 +20,8 @@ afterEach(() => {
   gone = () => {}
   setPreference('wing', false)
   setPreference('keepIdeas', false)
+  setPreference('wingModel', null)
+  setPreference('talksBy', 'keyboard')
 })
 
 const turns = async () => {
@@ -81,4 +83,16 @@ test('Wing’s page has the person’s preferences as they stand here', async ()
   setPreference('keepIdeas', false)
   takePreferences(told)
   expect(preferences().keepIdeas).toBe(true)
+})
+
+test('what is chosen in Wing’s own window is this app’s from then on, and nothing else of it', async () => {
+  const shell = await begun({ runs: true })
+  setPreference('keepIdeas', true)
+  const wingModel = { harness: 'codex', option: 'model', value: 'fast', name: 'Fast', level: null }
+  shell.chooses({ wingModel, keepIdeas: false, theme: 'dark' })
+  expect(preferences()).toMatchObject({ wingModel, keepIdeas: true, theme: 'system' })
+  shell.chooses({ talksBy: 'voice' })
+  expect(preferences()).toMatchObject({ wingModel, talksBy: 'voice' })
+  // Wing hears it back with the rest, as at any change.
+  expect(shell.of('looks').at(-1)).toEqual([preferencesKept()])
 })

@@ -25,6 +25,7 @@ import { toolbarPlan } from './picker-face.ts'
 import { SendButton } from './send-button.tsx'
 import { UsageRing } from './usage-ring.tsx'
 import type { Dictate } from '../voice/dictation.ts'
+import { useWaits } from '../voice/dictation.ts'
 import { VoiceButton } from '../voice/voice-button.tsx'
 import { VoiceDone } from '../voice/voice-done.tsx'
 
@@ -95,7 +96,8 @@ function RoundButton({ voice, stop, queues, ready, sent, press }: ToolbarProps) 
 export const Toolbar = memo(function Toolbar(props: ToolbarProps) {
   const { session, harnesses, settings, modelOpen, setModelOpen, restore, draft, folder, voice } =
     props
-  const speaks = voice.phase !== 'idle'
+  const waits = useWaits(voice)
+  const speaks = voice.phase !== 'idle' && !waits
   const { favourites } = useAgents()
   const plan = useMemo(
     () => toolbarPlan(session.options, { harnesses, own: session.harness }),

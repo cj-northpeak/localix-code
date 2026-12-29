@@ -18,7 +18,7 @@ export const readyWords = (keys: string): string =>
     ? 'Press the microphone and speak.'
     : `Hold ${keys} in any app and speak, or press the microphone here.`
 
-export type Spoken = Pick<Dictate, 'finish' | 'cancel' | 'keep'>
+export type Spoken = Pick<Dictate, 'finish' | 'cancel' | 'keep' | 'waits'>
 
 export class SpotVoice {
   private voice: Spoken | null = null
@@ -31,6 +31,9 @@ export class SpotVoice {
 
   /** The one that is heard now; null, nobody speaks. */
   readonly now = (): Spoken | null => this.voice
+
+  /** Somebody speaks: one that opened by itself and only waits is no voice yet. */
+  readonly speaks = (): boolean => this.voice !== null && !this.voice.waits()
 
   readonly heard = (voice: Spoken | null): void => {
     this.voice = voice

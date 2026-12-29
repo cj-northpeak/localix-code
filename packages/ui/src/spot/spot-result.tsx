@@ -1,21 +1,16 @@
 /**
  * A text for the app as the agent has made it (`result.ts`), over the window's field: the corrected
- * text with what changed marked, each word given back by a click; a new text; or three to choose
- * from. What is done with it stands under the field (`spot-foot.tsx`).
+ * text with what changed marked, each word given back by a click, or a new text. What is done with it stands under the field (`spot-foot.tsx`).
  */
-import { Fragment, useState } from 'react'
+import { Fragment } from 'react'
 import type { ComponentType } from 'react'
 
-import { AnswerRows } from '../dock/answer-rows.tsx'
 import type { Piece } from './pieces.ts'
 import type { Result } from './result.ts'
 
-/** What is chosen of a result: the words given back, the row marked. */
-export interface Picked {
-  readonly back: ReadonlySet<number>
-  readonly row: number
-}
-export const NONE_PICKED: Picked = { back: new Set(), row: 0 }
+/** The words of a corrected text that were given back. */
+export type Picked = ReadonlySet<number>
+export const NONE_PICKED: Picked = new Set()
 
 const changed = ({ typed, put }: Piece): boolean => typed !== put
 
@@ -23,12 +18,11 @@ type Kind = Result['kind']
 type Of<K extends Kind> = Extract<Result, { kind: K }>
 
 const TEXT: { readonly [K in Kind]: (result: Of<K>, picked: Picked) => string | null } = {
-  mended: ({ pieces }, { back }) =>
+  mended: ({ pieces }, back) =>
     pieces.some(changed)
       ? pieces.map((piece, at) => (back.has(at) ? piece.typed : piece.put)).join('')
       : null,
   text: ({ text }) => text,
-  choices: ({ texts }, { row }) => texts[row] ?? null,
 }
 
 /** The text was right as it was typed. */
@@ -80,24 +74,21 @@ interface BodyProps<R extends Result> {
   readonly busy: boolean
   readonly picked: Picked
   readonly pick: (next: Picked) => void
-  /** Puts this text in; the marked one when none is given. */
-  readonly put: (text?: string) => void
 }
 
 function Mended({ result, picked, pick, busy }: BodyProps<Of<'mended'>>) {
   const { pieces } = result
-  const { back } = picked
   const turn = (at: number) => {
-    const next = new Set(back)
+    const next = new Set(picked)
     if (!next.delete(at)) next.add(at)
-    pick({ ...picked, back: next })
+    pick(next)
   }
   return (
     <p className="lx-spot-text" data-past={busy || undefined}>
       {pieces.map((piece, at) => (
         <Fragment key={at}>
           {changed(piece) ? (
-            <Word piece={piece} back={back.has(at)} turn={() => turn(at)} />
+            <Word piece={piece} back={picked.has(at)} turn={() => turn(at)} />
           ) : (
             piece.put
           )}
@@ -109,28 +100,9 @@ function Mended({ result, picked, pick, busy }: BodyProps<Of<'mended'>>) {
 
 const Text = ({ result }: BodyProps<Of<'text'>>) => <p className="lx-spot-text">{result.text}</p>
 
-function Choices({ result, picked, pick, put }: BodyProps<Of<'choices'>>) {
-  const [moved, setMoved] = useState(false)
-  return (
-    <div className="lx-spot-rows" onPointerMove={() => setMoved(true)}>
-      <AnswerRows
-        label="Choose one"
-        rows={result.texts.map((label, at) => ({ id: String(at), label, note: null }))}
-        role="button"
-        picked={[]}
-        marked={picked.row}
-        // A window that comes under a resting pointer keeps the first row.
-        setMarked={(row) => (moved ? pick({ ...picked, row }) : undefined)}
-        pick={(id) => put(result.texts[Number(id)])}
-      />
-    </div>
-  )
-}
-
 const BODY: { readonly [K in Kind]: ComponentType<BodyProps<Of<K>>> } = {
   mended: Mended,
   text: Text,
-  choices: Choices,
 }
 
 export function SpotResult(props: BodyProps<Result>) {

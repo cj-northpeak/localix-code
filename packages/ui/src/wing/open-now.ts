@@ -14,6 +14,7 @@ import { preferences, watchPreferences } from '../lib/preferences.ts'
 import type { PageStore } from '../page/store.ts'
 import { chatOf } from '../workspace/route.ts'
 import type { Later } from '../workspace/when-linked.ts'
+import { withOwnModel } from './own-model.ts'
 import type { WingNow } from './wing-port.ts'
 import { followWing, wingOn } from './wing-on.ts'
 
@@ -61,9 +62,7 @@ function chatNow({ view, route }: Snapshot): WingNow {
 function openNow(shown: Snapshot): WingNow {
   const chat = chatNow(shown)
   const project = chat.project ?? shown.view.workspace.folders[0]?.path ?? null
-  const own = preferences().wingModel
-  if (own === null) return { ...chat, project }
-  return { project, harness: own.harness, options: [{ option: own.option, value: own.value }] }
+  return withOwnModel({ ...chat, project })
 }
 
 /**

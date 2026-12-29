@@ -27,6 +27,7 @@ import { useHost } from '../host.tsx'
 import { liveError } from '../lib/live-error.ts'
 import { newPromptKey } from '../lib/prompt-key.ts'
 import { useSignIn } from '../session/items/use-sign-in.ts'
+import { useSlots } from '../slots.tsx'
 import type { Alert, AlertTone } from './alert.ts'
 
 /** What an agent's own change says of its sign-in: one under way. */
@@ -144,10 +145,13 @@ function useFailureAlert(inputs: AlertInputs): Alert | null {
 function usePlanAlert(limits: readonly PlanUsage[]): Alert | null {
   const [hidden, setHidden] = useState<string | null>(null)
   const showUsage = useShowUsage()
+  const { small } = useSlots()
   const plan = limits[0] ?? null
   // A window past its own reset warns of nothing: its figure is from before.
   const window = warningWindow(plan, Date.now())
   if (!plan || !window) return null
+  // A small window over another app says what stops the person, not what may later.
+  if (small && window.percent < 100) return null
   const figure = `${plan.harness}:${window.id}:${Math.round(window.percent)}`
   if (hidden === figure) return null
   const words = warningWords(window)

@@ -14,7 +14,10 @@ import { Icon } from '../icons/icon.tsx'
 import { onMac } from '../workspace/key-table.ts'
 import { keyLabel, keyWords } from '../workspace/keys.ts'
 import type { Dictate } from '../voice/dictation.ts'
+import { usePreferences } from '../lib/preferences.ts'
+import { useVoice } from '../voice/voice-context.tsx'
 import { VoiceButton } from '../voice/voice-button.tsx'
+import { VoiceDone } from '../voice/voice-done.tsx'
 import { wordsOf } from '../voice/voice-ends.ts'
 import type { DeedId } from './deeds.ts'
 import { DEEDS } from './deeds.ts'
@@ -35,6 +38,12 @@ const MODEL = { id: ':model', label: 'Model…' }
 /** The first row once there is a talk: it goes on as a chat in the project. */
 const CHAT = { id: ':chat', label: 'Open in Localix Code' }
 
+/** How the person talks to it, and everywhere in Localix Code; there where a voice can be heard. */
+const TALK = { id: ':talk', label: 'Talk by Voice' }
+
+/** The last of all: the folded button goes too. */
+const HIDE = { id: ':hide', label: 'Hide Wing' }
+
 /** All that is not at hand, the way to a chat, and the model. */
 function More(props: {
   readonly deeds: readonly DeedId[]
@@ -42,12 +51,18 @@ function More(props: {
   /** Null: nothing was asked yet. */
   readonly chat: (() => void) | null
   readonly model: () => void
+  readonly hide: () => void
+  readonly talkBy: () => void
   readonly restore: () => void
 }) {
-  const { deeds, press, chat, model, restore } = props
+  const { deeds, press, chat, model, hide, talkBy, restore } = props
+  const canSpeak = useVoice() !== null
+  const byVoice = usePreferences().talksBy === 'voice'
   const own = new Map([
     ...(chat === null ? [] : [[CHAT.id, chat] as const]),
     [MODEL.id, model] as const,
+    [TALK.id, talkBy] as const,
+    [HIDE.id, hide] as const,
   ])
   return (
     <Menu
@@ -58,6 +73,8 @@ function More(props: {
         ...(chat === null ? [] : [CHAT]),
         ...deeds.map((id) => ({ id, label: DEEDS[id].label })),
         MODEL,
+        ...(canSpeak ? [{ ...TALK, checked: byVoice }] : []),
+        HIDE,
       ]}
       pick={({ id }) => (own.get(id) ?? (() => press(id as DeedId)))()}
       trigger={(trigger) => <IconButton {...trigger} icon="dots" size="sm" label="More" />}
@@ -82,9 +99,12 @@ const AtWork = ({ stop, speak }: { readonly stop: () => void; readonly speak: Re
 )
 
 /** The microphone, where Send is once something is written: the last of the line. */
-const Speak = ({ voice }: { readonly voice: Dictate }) => (
-  <VoiceButton voice={voice} title={speakTitle(keyWords('open-wing'))} />
-)
+const Speak = ({ voice }: { readonly voice: Dictate }) =>
+  voice.phase === 'idle' ? (
+    <VoiceButton voice={voice} title={speakTitle(keyWords('open-wing'))} />
+  ) : (
+    <VoiceDone voice={voice} sent={0} />
+  )
 
 const speakTitle = (keys: string): string => (keys === '' ? 'Speak' : `Speak (or hold ${keys})`)
 
@@ -119,11 +139,13 @@ function Fresh(props: {
   readonly press: (id: DeedId) => void
   readonly chat: (() => void) | null
   readonly model: () => void
+  readonly hide: () => void
+  readonly talkBy: () => void
   readonly restore: () => void
   readonly project: ReactNode
   readonly speak: ReactNode
 }) {
-  const { offers, press, chat, model, restore, project, speak } = props
+  const { offers, press, chat, model, hide, talkBy, restore, project, speak } = props
   const mac = onMac()
   return (
     <Row name="What to do here">
@@ -143,6 +165,8 @@ function Fresh(props: {
         press={press}
         chat={chat}
         model={model}
+        hide={hide}
+        talkBy={talkBy}
         restore={restore}
       />
       <span className="lx-spot-gap" />
@@ -152,7 +176,8 @@ function Fresh(props: {
   )
 }
 
-/** What the answer came to, where it is no text to read: nothing wrong, copied, an idea kept. */
+/** What the answer came to, where it is no text to read: nothing wrong, an idea kept. What takes a
+ *  sentence to say has a line of its own (`SpotSays`). */
 function Note(props: {
   readonly state: SpotState
   readonly answer: Answered
@@ -161,13 +186,6 @@ function Note(props: {
 }) {
   const { state, answer, undo, allow } = props
   if (state.fell !== null) return <Fell why={state.fell} allow={allow} short />
-  const says = state.note ?? answer.ended
-  if (says !== null)
-    return (
-      <span className="lx-spot-note" role="status" title={says}>
-        {says}
-      </span>
-    )
   if (state.kept !== null)
     return (
       <>
@@ -190,17 +208,25 @@ function Note(props: {
   )
 }
 
+/** What became of the answer, under the field and as wide as the window: why its text is not in, or
+ *  why it ended before it was done. In the buttons' row it would take the field's room. */
+export function SpotSays({ says }: { readonly says: string }) {
+  return (
+    <p className="lx-spot-tells" role="status">
+      {says}
+    </p>
+  )
+}
+
 /** What the window's answer is, as far as its line needs. */
 export interface Answered {
   readonly busy: boolean
   /** What Copy takes; null, there is nothing. */
   readonly copies: string | null
-  /** Puts the text in; null, there is none to put in, or a row of several is pressed. */
+  /** Puts the text in; null, there is none to put in. */
   readonly put: (() => void) | null
   /** The text had no mistakes. */
   readonly clean: boolean
-  /** Why it ended before it was done; null, it did not. */
-  readonly ended: string | null
 }
 
 export function SpotFoot(props: {
@@ -245,6 +271,8 @@ export function SpotFoot(props: {
         press={talk.press}
         chat={chat}
         model={model}
+        hide={talk.hide}
+        talkBy={talk.talkBy}
         restore={restore}
         project={project(restore)}
         speak={speak}
@@ -253,9 +281,17 @@ export function SpotFoot(props: {
   return (
     <Row name="What to do next">
       {hasFallen ? null : (
-        <More deeds={offers.all} press={talk.press} chat={chat} model={model} restore={restore} />
+        <More
+          deeds={offers.all}
+          press={talk.press}
+          chat={chat}
+          model={model}
+          hide={talk.hide}
+          talkBy={talk.talkBy}
+          restore={restore}
+        />
       )}
-      <Note state={state} answer={answer} undo={talk.undo} allow={allow} />
+      <Note state={state} answer={answer} undo={talk.puts.undo} allow={allow} />
       <span className="lx-spot-gap" />
       {copies === null || hasFallen ? null : (
         <IconButton

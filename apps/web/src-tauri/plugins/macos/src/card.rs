@@ -9,6 +9,10 @@ mod full;
 mod ground;
 mod moves;
 mod pointer;
+mod under;
+
+pub use pointer::drag;
+pub use under::goes;
 
 use ground::{ground, lined, rounded};
 use std::cell::{Cell, RefCell};
@@ -23,7 +27,7 @@ use objc2_app_kit::{
     NSAppearance, NSAppearanceCustomization as _, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
     NSApplication, NSAutoresizingMaskOptions, NSBackingStoreType, NSColor, NSEvent, NSEventMask,
     NSPanel, NSScreen, NSView, NSWindow, NSWindowCollectionBehavior, NSWindowDelegate,
-    NSWindowStyleMask, NSWorkspace, NSWorkspaceDidActivateApplicationNotification,
+    NSWindowStyleMask,
 };
 use objc2_foundation::{NSNotification, NSPoint, NSRect, NSSize};
 
@@ -58,7 +62,8 @@ pub enum Keys {
     Taken,
     /// They stay where they are.
     Left,
-    /// The app under it has them for a moment, and nothing is heard.
+    /// The app under it has them for a moment, and nothing is heard: another app that comes in front meanwhile comes by what
+    /// is done there, and the card stands over that one after.
     Lent,
     /// It stands over every app, only to be noticed, and a press on it takes none.
     Never,
@@ -86,7 +91,7 @@ pub enum Told {
     Touched,
     /// The pointer came to the card, or left it. The page itself hears of none while the card has no keys.
     Pointed(bool),
-    /// They dragged the folded card here.
+    /// They dragged the card here.
     Moved(Frame),
 }
 
@@ -104,10 +109,6 @@ struct Held {
 
 thread_local! {
     static CARD: RefCell<Option<Held>> = const { RefCell::new(None) };
-    /// The app it stands over, by its process.
-    static UNDER: Cell<i32> = const { Cell::new(0) };
-    /// What hears that another app has come to the front.
-    static FRONT: RefCell<Option<Retained<ProtocolObject<dyn NSObjectProtocol>>>> = const { RefCell::new(None) };
     /// What listens to the keys and clicks in other apps, while the card is seen.
     static HEARS: RefCell<Option<Retained<AnyObject>>> = const { RefCell::new(None) };
     /// Whether it is fixed to the light or the dark; none, it is as the system is.
@@ -223,48 +224,10 @@ pub fn stand(address: usize, hears: Hears) -> bool {
             from,
         });
     });
-    follow_front();
+    under::follow_front();
     pointer::drags();
     full::watch();
     true
-}
-
-/// The process of the app in front; 0, there is none.
-fn in_front() -> i32 {
-    (NSWorkspace::sharedWorkspace().frontmostApplication()).map_or(0, |app| app.processIdentifier())
-}
-
-/// The person is in another app than the one it stands over. The system's own question is none: it may be the card's page
-/// that it asks for.
-fn has_left() -> bool {
-    let front = NSWorkspace::sharedWorkspace().frontmostApplication();
-    let asks = front.as_deref().is_some_and(crate::apps::only_asks);
-    !asks && in_front() != UNDER.get()
-}
-
-/// Hears of each app that comes to the front, until the card is gone.
-fn follow_front() {
-    let heard = RcBlock::new(|_: NonNull<NSNotification>| {
-        steady(|| {
-            with(|held| {
-                if held.panel.isVisible() && !HAS.get().folded() && has_left() {
-                    (held.panel.ivars())(Told::Away);
-                }
-            });
-        });
-    });
-    let center = NSWorkspace::sharedWorkspace().notificationCenter();
-    // SAFETY: AppKit's static name; the block is held by what is given back, and told on the main thread, where the
-    // system posts it.
-    let token = unsafe {
-        center.addObserverForName_object_queue_usingBlock(
-            Some(NSWorkspaceDidActivateApplicationNotification),
-            None,
-            None,
-            &heard,
-        )
-    };
-    FRONT.set(Some(token));
 }
 
 /// Shows it at `frame`, or moves it there: the foot of the page is what stays.
@@ -277,8 +240,8 @@ pub fn show(frame: Frame, keys: Keys) {
             held.panel.orderFrontRegardless();
         }
         let last = HAS.replace(keys);
-        if !keys.folded() && (last.folded() || !seen) {
-            UNDER.set(in_front());
+        if under::anew(last, keys, seen) {
+            under::stands();
         }
         let room = held.cut.bounds().size.width;
         (held.page).setFrameOrigin(NSPoint::new(room - PAGE.width, 0.0));
@@ -375,13 +338,7 @@ fn out(held: &Held) {
 
 /// Gives the page back to its window, which is about to be closed.
 pub fn gone() {
-    if let Some(token) = FRONT.take() {
-        // SAFETY: it is what the center gave for the block, removed once.
-        unsafe {
-            let center = NSWorkspace::sharedWorkspace().notificationCenter();
-            center.removeObserver(token.as_ref());
-        }
-    }
+    under::gone();
     pointer::gone();
     full::gone();
     if let Some(held) = CARD.take() {

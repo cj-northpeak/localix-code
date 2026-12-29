@@ -4,6 +4,7 @@
  * page's own (`machine-window.ts`). What the shell's desk answers is parsed where it comes in
  * (`apps/web` `tauri-spot.ts`).
  */
+import type { Preferences } from '../lib/preferences.ts'
 import type { Idea } from './idea.ts'
 import type { Spot } from './spot.ts'
 
@@ -49,8 +50,10 @@ export type SpotTold =
       readonly kind: 'opened'
       /** The shell's hold on that app and window, which every question of it names. */
       readonly desk: number
-      /** The hold whose window the person asked back (`bring`); null, they pressed the shortcut. */
+      /** The hold whose talk it is opened with (`bring`, `open`); null, whichever goes on. */
       readonly from: number | null
+      /** The person asked for it, and it has the keys. */
+      readonly asked: boolean
       readonly look: Look
       readonly now: SpotNow
     }
@@ -72,11 +75,13 @@ export type SpotHears = {
   readonly [K in SpotTold['kind']]: (what: Extract<SpotTold, { kind: K }>) => void
 }
 
-/** In the place of what was read, or behind it. */
-export type SpotHow = 'instead' | 'after'
+/** In the place of what was read, behind it, or where the caret is by now. */
+export type SpotHow = 'instead' | 'after' | 'here'
 
 export type SpotPut =
   | { readonly kind: 'done' }
+  /** Nothing there takes a text: it is on the clipboard. */
+  | { readonly kind: 'nowhere' }
   /** Not put in: it is on the clipboard, and why. */
   | { readonly kind: 'copied'; readonly why: string }
 
@@ -122,8 +127,21 @@ export interface SpotPort {
   readonly put: (desk: number, text: string, how: SpotHow) => Promise<SpotPut>
   /** Shows the window at the size its page is drawn; `keys`, it takes the keyboard. */
   readonly size: (size: SpotSize) => void
-  /** Opens the window over the app in front, as the shortcut does. */
-  readonly open: () => void
+  /** Opens the window over the app in front, with the talk `from` is of. `asked`: as the shortcut does; else it
+   *  takes no keys, and where the app is left alone nothing is told. */
+  readonly open: (from: number | null, asked: boolean) => void
+  /** Opens an app by its name, beside this window or, `quiet`, behind all, and holds its window. It
+   *  fails with words for the agent. */
+  readonly go: (
+    app: string,
+    quiet: boolean,
+  ) => Promise<{ readonly desk: number; readonly look: Look }>
+  /** What is worked in on that hold now: an act there may have brought another app in front. */
+  readonly where: (desk: number) => Promise<Look>
+  /** The pointer is down on ground of the window's own: it goes with it until it is let go. */
+  readonly drag: () => void
+  /** Preferences chosen here, for Localix Code to keep. */
+  readonly prefer: (chosen: Partial<Preferences>) => void
   /** The keys are the app's again, and the window out of sight; `stays`: it is drawn folded in its
    *  place at once. `desk`: what it was open over; one opened over another meanwhile stays. */
   readonly leave: (desk: number | null, stays: boolean) => void

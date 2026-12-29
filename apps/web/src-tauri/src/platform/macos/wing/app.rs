@@ -75,6 +75,9 @@ impl Platform for Wing {
                 anywhere::anywhere_release,
                 anywhere::anywhere_bring,
                 anywhere::anywhere_open,
+                anywhere::anywhere_go,
+                anywhere::anywhere_drag,
+                anywhere::anywhere_prefer,
                 anywhere::anywhere_voices,
                 anywhere::anywhere_keep,
                 anywhere::anywhere_unkeep,
@@ -212,8 +215,8 @@ fn ends(app: &AppHandle) {
 
 /// Goes by what Localix Code has told.
 fn reads(app: &AppHandle) {
-    let told = match Record::of(app) {
-        Ok(record) => record.told(),
+    let (told, looks) = match Record::of(app) {
+        Ok(record) => (record.told(), record.looks()),
         Err(why) => return eprintln!("Localix Wing: no folder: {why}"),
     };
     if let Err(why) = chords::take(app, KEY.to_owned(), told.keys) {
@@ -221,7 +224,7 @@ fn reads(app: &AppHandle) {
     }
     let state = app.state::<Anywhere>();
     state.opened(told.now);
-    state.looks(told.looks);
+    state.looks(looks);
 }
 
 fn allows(what: Leave) {
@@ -269,6 +272,15 @@ fn opens_code(url: &str) {
 /// Shows the languages that can be spoken in Localix Code's Settings.
 pub(in super::super) fn voices() {
     opens_code(VOICES);
+}
+
+/// Has Localix Code keep what was `chosen` here, now or as it is started next; the preferences with that in them.
+pub(in super::super) fn prefer(app: &AppHandle, chosen: &str) -> Result<String, String> {
+    let record = Record::of(app)?;
+    let kept = record.prefer(chosen);
+    kept.map_err(|why| format!("what was chosen was not kept: {why}"))?;
+    signals::post(SAID, "said");
+    Ok(record.looks().unwrap_or_else(|| chosen.to_owned()))
 }
 
 /// Has `text` go on in a chat of Localix Code.

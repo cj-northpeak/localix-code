@@ -2,6 +2,8 @@
  * One composer's voice as a small store beside React: the words and the loudness change many times
  * a second, and only what draws them hears of it, never the whole composer.
  */
+import { useSyncExternalStore } from 'react'
+
 import type { HeardWords } from './words.ts'
 import { heard, NO_WORDS } from './words.ts'
 
@@ -13,9 +15,11 @@ interface Dictating {
   readonly words: HeardWords
   /** When the microphone opened. */
   readonly since: number | null
+  /** It opened by itself, hands free (`hands-free.ts`), and nobody has asked for it. */
+  readonly alone: boolean
 }
 
-const REST: Dictating = { phase: 'idle', words: NO_WORDS, since: null }
+const REST: Dictating = { phase: 'idle', words: NO_WORDS, since: null, alone: false }
 
 export interface Dictation {
   readonly now: () => Dictating
@@ -32,7 +36,8 @@ export interface Dictation {
 export interface Dictate {
   readonly dictation: Dictation
   readonly phase: VoicePhase
-  readonly start: () => void
+  /** `alone`: it opens by itself. */
+  readonly start: (alone?: boolean) => void
   readonly finish: () => void
   readonly cancel: () => void
   /** Ends it at once, and what was heard until then stays in the message. */
@@ -40,9 +45,19 @@ export interface Dictate {
   /** It was begun with no language here yet: which to bring is to be asked. */
   readonly asks: boolean
   readonly asked: () => void
+  /** It opened by itself, and nothing was said yet: what is there to press is there still. */
+  readonly waits: () => boolean
   /** A key while a voice is heard: Escape drops it, Enter ends it; true when it was taken. */
   readonly key: (event: KeyboardEvent) => boolean
 }
+
+/** Whether it only waits for the first word. */
+export const isWaiting = ({ phase, words, alone }: Dictating): boolean =>
+  alone && (phase === 'opening' || phase === 'listening') && words.words.length === 0
+
+/** The same, drawn anew as it changes: what stands on the line gives way to a voice that speaks. */
+export const useWaits = ({ dictation }: Dictate): boolean =>
+  useSyncExternalStore(dictation.subscribe, () => isWaiting(dictation.now()))
 
 export function createDictation(): Dictation {
   let state = REST

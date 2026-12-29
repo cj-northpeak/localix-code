@@ -1,8 +1,8 @@
 /**
- * The window folded into the corner of the screen, and the talks of the other apps in it, one for each.
+ * The window folded into the corner of the screen, and the talks that go on in it.
  * It is always there and small: its own button, and before it the pictures of the apps something goes on
- * in, each with how its talk stands. Under the pointer, and for a moment as a talk ends, they are
- * a line each, with what its agent is at and the way to stop it or put it away. A press brings that app
+ * in, each with how its talk stands. The pointer that rests on it unfolds the window (`spot-coming.ts`). For a moment
+ * as a talk ends they are a line each, with what was said and the way to put it away. A press brings that app
  * in front with its talk. A question unfolds by itself over the rest, to be answered from any app,
  * folds back where it can wait, and unfolds again by a press. None of it takes a key.
  */
@@ -173,28 +173,19 @@ export function SpotStack({
 }
 
 /** The window folded into its corner: what goes on in other apps, and the button that opens it over
- *  the app in front, always the last one in the corner. `lines`: the pointer is on it. */
+ *  the app in front, always the last one in the corner. `lines`: one of them has just ended. */
 export function SpotFolded(
   props: RestProps & { readonly all: readonly Stood[]; readonly lines: boolean },
 ) {
-  const { all, lines, talk, port } = props
+  const { all, lines, port } = props
   return (
     <div className="lx-spot-folded" data-lines={(lines && all.length > 0) || undefined}>
       <SpotStack {...props} />
-      {lines && all.length === 0 ? (
-        <IconButton
-          icon="cross"
-          size="sm"
-          label="Hide"
-          title={withKeys('Hide until opened', 'open-wing')}
-          onClick={talk.hide}
-        />
-      ) : null}
       <IconButton
         icon="wing"
         label="Open Wing"
         title={withKeys('Open Wing', 'open-wing')}
-        onClick={port.open}
+        onClick={() => port.open(null, true)}
       />
     </div>
   )

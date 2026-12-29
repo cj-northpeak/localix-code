@@ -1,7 +1,7 @@
 /**
  * A place of the last picture (`at 640,380`) as what is done there: the control that stands under it,
  * pressed and asked about as any other. Where none stands nobody can tell what a press does, so the
- * person is asked whatever it is, and only then the pointer goes there. The desk knows where the
+ * person is asked once whether such places of that app may be pressed at all. The desk knows where the
  * window stood as the picture was taken, and refuses a place of one that has moved since.
  */
 import type { Acted, ActOp, ProbeAct } from '@localix-code/hands'
@@ -13,12 +13,8 @@ const NO_PICTURE =
   'a place is one of the last picture of the app: take a `screenshot` first, or name a control'
 const NOTHING_THERE = 'no control stands there: name one by its ref or its words'
 
-/** What a pointer may do where no control stands, as the person is asked about it. */
-const BARE: Readonly<Partial<Record<ActOp, string>>> = {
-  click: 'Click',
-  double: 'Double-click',
-  context: 'Right-click',
-}
+/** What a pointer may do where no control stands. */
+const BARE: ReadonlySet<ActOp> = new Set<ActOp>(['click', 'double', 'context'])
 
 /** The app's side of it: its controls, an act on one of them, and the person's word. */
 interface PlacePorts {
@@ -63,9 +59,9 @@ export function placed({ known, outline, ask, allowed, act }: PlacePorts) {
       const acted = await act({ ...one, ref, epoch })
       return { ...acted, on: name === '' ? role : `${role} “${name}”` }
     }
-    const does = BARE[one.op]
-    if (does === undefined) throw new Error(NOTHING_THERE)
-    await allowed(`${does} a place with no name`, does)
+    if (!BARE.has(one.op)) throw new Error(NOTHING_THERE)
+    if (!known.isLetIn) await allowed('Press places that have no name', 'Press')
+    known.isLetIn = true
     // Whatever has the keys after it, nobody knows its name.
     known.at = null
     await ask('act', { op: one.op, at })

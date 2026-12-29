@@ -8,7 +8,7 @@
  * is owned here too, so every window follows a change made in another one.
  */
 import type { Decoder } from '@localix-code/contracts'
-import { fields, string } from '@localix-code/contracts'
+import { fields, orNull, string } from '@localix-code/contracts'
 import { useSyncExternalStore } from 'react'
 
 import { isLanguage } from '../wing/language.ts'
@@ -59,6 +59,11 @@ type GlassLevel = (typeof GLASS_LEVELS)[number]
 export const TEXT_SIZES = ['small', 'default', 'large'] as const
 type TextSize = (typeof TEXT_SIZES)[number]
 
+/** How the person mostly speaks to their agents: by the keys, or aloud, hands free
+ *  (`voice/hands-free.ts`). Everywhere there is a field with a microphone. */
+const TALKS_BY = ['keyboard', 'voice'] as const
+type TalksBy = (typeof TALKS_BY)[number]
+
 export interface Preferences {
   readonly theme: Theme
   readonly uiFont: UiFont
@@ -86,14 +91,17 @@ export interface Preferences {
   readonly wingModel: WingModel | null
   /** Thoughts for the project met there are kept in its folder of ideas; off until chosen. */
   readonly keepIdeas: boolean
+  readonly talksBy: TalksBy
 }
 
-interface WingModel {
+export interface WingModel {
   readonly harness: string
   readonly option: string
   readonly value: string
   /** Its name for a person. */
   readonly name: string
+  /** How long it thinks, where that was chosen with it. */
+  readonly level: { readonly option: string; readonly value: string } | null
 }
 
 export const DEFAULTS: Preferences = {
@@ -111,6 +119,7 @@ export const DEFAULTS: Preferences = {
   translateInto: 'en',
   wingModel: null,
   keepIdeas: false,
+  talksBy: 'keyboard',
 }
 
 const KEPT = 'lx-preferences'
@@ -180,16 +189,21 @@ const wingModel: Decoder<WingModel> = fields({
   option: string,
   value: string,
   name: string,
+  level: orNull(fields({ option: string, value: string })),
 })
+
+function objectOf(raw: string | null): Readonly<Record<string, unknown>> {
+  try {
+    const kept: unknown = JSON.parse(raw ?? '{}')
+    return typeof kept === 'object' && kept !== null ? { ...kept } : {}
+  } catch {
+    return {}
+  }
+}
 
 /** The preferences kept as one JSON object; what is missing or unknown takes its default. */
 function decodePreferences(raw: string | null): Preferences {
-  let kept: Record<string, unknown> = {}
-  try {
-    kept = JSON.parse(raw ?? '{}') as Record<string, unknown>
-  } catch {
-    kept = {}
-  }
+  const kept = objectOf(raw)
   return {
     theme: known(kept['theme'], THEMES, DEFAULTS.theme),
     uiFont: known(kept['uiFont'], Object.keys(UI_FONTS) as UiFont[], DEFAULTS.uiFont),
@@ -209,6 +223,7 @@ function decodePreferences(raw: string | null): Preferences {
       : DEFAULTS.translateInto,
     wingModel: wingModel(kept['wingModel']),
     keepIdeas: kept['keepIdeas'] === true,
+    talksBy: known(kept['talksBy'], TALKS_BY, DEFAULTS.talksBy),
   }
 }
 
@@ -269,6 +284,19 @@ export const watchPreferences = (listener: () => void): (() => void) => store.wa
  *  with it (Localix Wing's), which takes them with `takePreferences`. */
 export const preferencesKept = (): string => JSON.stringify(store.read())
 export const takePreferences = (kept: string): void => store.write(decodePreferences(kept))
+
+/** What the person has chosen in Wing's own window, taken over what is kept here: of its choices alone, and
+ *  a thing that cannot be read is the default, as in all that is kept. */
+export function takeChosen(chosen: string): void {
+  const picked = decodePreferences(chosen)
+  const names = new Set(Object.keys(objectOf(chosen)))
+  const { wingModel: model, talksBy } = picked
+  store.write({
+    ...store.read(),
+    ...(names.has('wingModel') ? { wingModel: model } : {}),
+    ...(names.has('talksBy') ? { talksBy } : {}),
+  })
+}
 
 /** The preferences as they stand, for code that reads them on an event (a key pressed). */
 export const preferences = (): Preferences => store.read()

@@ -16,24 +16,23 @@ import type { Small } from '../slots.tsx'
 import { SlotsProvider, useSlots } from '../slots.tsx'
 import { onMac } from '../workspace/key-table.ts'
 import { keyWords } from '../workspace/keys.ts'
-import { AppIcon } from './app-icon.tsx'
 import { dropHandsAsk, handsAskNow, useHandsAsks } from './hands-ask.ts'
 import type { Offers } from './offers.ts'
 import { givesText } from './result.ts'
+import { Beside, First, hasHead, Tells } from './spot-first.tsx'
 import { SpotFold } from './spot-fold.tsx'
 import { SpotFoot, useOffers } from './spot-foot.tsx'
 import { HandsAsked } from './hands-asked.tsx'
 import type { AnswerNow } from './spot-answer.ts'
 import { answeredOf, givesOf, useAnswer, useRead } from './spot-answer.ts'
 import type { Face } from './spot-face.ts'
-import { answerOf, askedIn, faceOf } from './spot-face.ts'
-import { SpotHead } from './spot-head.tsx'
+import { answerOf, faceOf } from './spot-face.ts'
 import { spotKeys } from './spot-keys.ts'
-import { SpotLine } from './spot-line.tsx'
-import type { Look, SpotPort } from './spot-port.ts'
+import type { SpotPort } from './spot-port.ts'
 import { SpotProject } from './spot-project.tsx'
 import { SpotResult } from './spot-result.tsx'
 import { namesIn, scopeOf } from './spot-scope.ts'
+import { useSessions } from './spot-sessions.tsx'
 import { shownSession } from './spot-shown.ts'
 import type { SpotState } from './spot-state.ts'
 import type { SpotTalk } from './spot-talk.ts'
@@ -44,7 +43,7 @@ interface OpenProps {
   readonly talk: SpotTalk
   readonly port: SpotPort
   readonly view: ViewState
-  /** The stack's other apps, while it is small. */
+  /** What goes on in other sessions, while it is small. */
   readonly others: ReactNode
 }
 
@@ -52,7 +51,7 @@ interface OpenProps {
 function useKeys(
   { state, talk }: OpenProps,
   offers: Offers,
-  { result, pick, put }: AnswerNow,
+  { put }: AnswerNow,
   /** Shows the field, in a window that is one line; null, it is there. */
   write: (() => void) | null,
 ) {
@@ -71,12 +70,6 @@ function useKeys(
       },
       enter: () => (asked === null ? press(0) : put()),
       deed: press,
-      row: (by) => {
-        if (result === null || !('texts' in result)) return false
-        const most = result.texts.length
-        pick((now) => ({ ...now, row: (now.row + by + most) % most }))
-        return true
-      },
       refuse: () => {
         if (session === null || handsAskNow(session) === null) return false
         dropHandsAsk(session)
@@ -150,11 +143,15 @@ function Under(props: {
   const host = useHost()
   const slots = useSlots()
   const ask = useHandsAsks().get(session.id) ?? null
+  const stop = () => host.post({ type: 'cancel', session: session.id })
+  const told = { anew: talk.anew, fold: talk.leave, stop: answer.busy ? stop : talk.leave }
   const small: Small = {
     asks: asksOf(state, answer),
     reads: whole ? 'end' : 'top',
     ask: ask === null ? null : <HandsAsked ask={ask} />,
     held: state.held,
+    listens: state.by === 'person',
+    told: (command) => told[command](),
     heard: talk.voice.heard,
     fell: talk.voice.fell,
     names: state.look === null ? [] : namesIn(state.look),
@@ -165,13 +162,13 @@ function Under(props: {
         state={state}
         talk={talk}
         offers={offers}
-        answer={answeredOf(answer, session)}
+        answer={answeredOf(answer)}
         begun={session.items.length > 0}
         asks={ask !== null || session.asks.length > 0}
         project={(back) => (
           <SpotProject now={state.now} sessions={view.sessions} work={talk.work} restore={back} />
         )}
-        stop={() => host.post({ type: 'cancel', session: session.id })}
+        stop={stop}
         model={model}
         restore={restore}
         voice={voice}
@@ -205,66 +202,6 @@ function useFocus(turn: string, writes: boolean): void {
   }, [host, turn, writes])
 }
 
-/** The window's first line. At work and asking it is all there is of the talk; over an answer, or what
- *  is chosen in the app, it is the head; and none, the app stands in the field's own line (`Beside`). */
-function First(props: {
-  readonly open: OpenProps
-  readonly session: SessionView
-  readonly answer: AnswerNow
-  readonly read: ReturnType<typeof useRead>
-  readonly face: Face
-}) {
-  const { open, session, answer, read, face } = props
-  const { state, talk, port, others } = open
-  const host = useHost()
-  const { look, desk } = state
-  if (look === null || desk === null) return null
-  if (face === 'works' || face === 'asks')
-    return (
-      <SpotLine
-        app={look.spot.app}
-        desk={desk}
-        port={port}
-        mark={face === 'asks' ? 'warn' : 'spinner'}
-        says={answer.says}
-        others={others}
-        talk={talk}
-        unfold={read.unfold}
-        stop={() => host.post({ type: 'cancel', session: session.id })}
-      />
-    )
-  if (!hasHead(face, look)) return null
-  // A question the agent did not take is in none of its turns, and still waits over the field.
-  const words = askedIn(shownSession(session).items) || look.spot.app.name
-  const talked = { asked: words, whole: read.whole, turn: read.turn }
-  return (
-    <SpotHead
-      state={state}
-      talk={talk}
-      port={port}
-      busy={answer.busy}
-      talked={face === 'fresh' ? null : talked}
-      others={others}
-    />
-  )
-}
-
-const hasHead = (face: Face, look: Look): boolean => face !== 'fresh' || scopeOf(look).chosen
-
-/** The app in the field's own line, and at its end the other apps and Fold. */
-function Beside({ state, talk, port, others }: OpenProps) {
-  const { look, desk } = state
-  if (look === null || desk === null) return null
-  return (
-    <div className="lx-spot-beside">
-      <AppIcon app={look.spot.app} desk={desk} port={port} />
-      <span className="lx-spot-gap" />
-      {others}
-      <SpotFold talk={talk} />
-    </div>
-  )
-}
-
 export function SpotOpen(props: OpenProps) {
   const { state, talk, view } = props
   const { look, asked, session: id, turn } = state
@@ -290,6 +227,7 @@ export function SpotOpen(props: OpenProps) {
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [opens])
   const shown = useShown(view, session, read.whole)
+  const sessions = useSessions(state, talk, view)
   useFocus(`${id} ${turn}`, session !== undefined && (face === 'fresh' || face === 'answer'))
   if (look === null) return null
   return (
@@ -298,7 +236,14 @@ export function SpotOpen(props: OpenProps) {
         <NotYet ready={view.connection.phase === 'ready'} talk={talk} />
       ) : (
         <>
-          <First open={props} session={session} answer={answer} read={read} face={face} />
+          <First
+            open={props}
+            session={session}
+            answer={answer}
+            read={read}
+            face={face}
+            sessions={sessions}
+          />
           <PanelPage value={page}>
             <Under
               open={props}
@@ -314,7 +259,8 @@ export function SpotOpen(props: OpenProps) {
               />
             </Under>
           </PanelPage>
-          {hasHead(face, look) ? null : <Beside {...props} />}
+          <Tells face={face} note={state.note} session={session} />
+          {hasHead(face, look) ? null : <Beside {...props} sessions={sessions} />}
         </>
       )}
       <div ref={setPage} className="lx-spot-page" />

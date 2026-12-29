@@ -3,6 +3,7 @@
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use localix_desk::{How, Leave, Put};
+use serde::Serialize;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager as _, State};
 use tokio::sync::oneshot;
@@ -17,8 +18,9 @@ const GONE: &str = "the window is no longer open";
 const MENU_MS: u64 = 15_000;
 
 /// The questions of the desk that a page may ask, and whether the app needs its keys for it.
-const ASKED: [(&str, bool); 12] = [
+const ASKED: [(&str, bool); 13] = [
     ("again", false),
+    ("where", false),
     ("icon", false),
     ("around", false),
     ("outline", false),
@@ -130,10 +132,54 @@ pub(crate) fn anywhere_release(state: State<'_, Anywhere>, desk: u64) {
     state.with(|on| on.release(desk));
 }
 
-/// The person pressed the folded window: it opens over the app in front.
+/// It opens over the app in front, with the talk of the desk `from`: `asked`, the person pressed the folded window. Else it takes no
+/// keys, and nothing comes of it where it is open already or may not look into that app.
 #[tauri::command]
-pub(crate) fn anywhere_open(state: State<'_, Anywhere>) {
-    state.open();
+pub(crate) fn anywhere_open(state: State<'_, Anywhere>, from: Option<u64>, asked: bool) {
+    state.with(|on| on.open(from, asked));
+}
+
+/// The window of an app that was opened, for the page.
+#[derive(Serialize)]
+pub(crate) struct Gone {
+    desk: u64,
+    look: Value,
+}
+
+/// Opens the app of that name, id or file and takes a desk of its own for its window. It comes in front, under this window, or,
+/// `quiet`, stays behind what the person has. An error is words for the agent.
+#[tauri::command]
+pub(crate) async fn anywhere_go(
+    shell: AppHandle,
+    app: String,
+    quiet: bool,
+) -> Result<Gone, String> {
+    let state = shell.state::<Anywhere>();
+    let going = state.with(|on| on.goes(quiet)).flatten();
+    let going = going.ok_or("no app can be opened here")?;
+    let desk = going.desk;
+    let (tell, told) = oneshot::channel();
+    let args = json!({ "app": app, "quiet": quiet });
+    let answer = Box::new(move |came| drop(tell.send(came)));
+    going.held.ask("go", args, answer);
+    // Whatever came of it, the window has its place back.
+    let came = told.await.unwrap_or_else(|why| Err(why.to_string()));
+    state.with(|on| on.went(going, &came));
+    came.map(|look| Gone { desk, look })
+}
+
+/// The button is down on ground of the page's own, folded or open: the window goes with the pointer until it is let go.
+#[tauri::command]
+pub(crate) fn anywhere_drag(state: State<'_, Anywhere>) {
+    state.system.over.drag();
+}
+
+/// The person chose preferences here, a JSON object: Localix Code is to keep them.
+#[tauri::command]
+pub(crate) fn anywhere_prefer(app: AppHandle, chosen: String) -> Result<(), String> {
+    let state = app.state::<Anywhere>();
+    state.chose((state.system.prefer)(&app, &chosen)?);
+    Ok(())
 }
 
 /// The person asks back the window that is worked in.
@@ -163,7 +209,7 @@ pub(crate) fn write_size(
     });
 }
 
-/// Puts `text` in: the window goes out of sight first, so that the app under it has the keys.
+/// Puts `text` in, as `how` says: the window goes out of sight first, so that the app under it has the keys.
 #[tauri::command]
 pub(crate) async fn write_put(
     app: AppHandle,

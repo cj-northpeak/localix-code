@@ -2,8 +2,7 @@
  * What the system itself shows over every app, as the hands act in it: the icons at the right end of
  * the menu bar and what they open, Notification Centre and Control Centre. The same questions of the
  * desk as the app's (`app-page.ts`), of another place. An icon opens with no question, but where the
- * person is in another app by now; what is pressed in what it opened is asked about as in the system's
- * settings, and the system's own question about a permission is never answered. A panel shuts as the
+ * person is in another app by now; what is pressed in what it opened is asked about as in any app, and the system's own question about a permission is never answered. A panel shuts as the
  * person presses anything outside of it, an answer to such a question too: it is opened again then.
  */
 import type { PagePort, ProbeAct } from '@localix-code/hands'
@@ -67,7 +66,7 @@ export function systemPage(
   }
   const page = appPage(
     of,
-    { desk, name: 'macOS', settings: true, stays: true, reopen },
+    { desk, name: 'macOS', settings: false, stays: true, reopen },
     asksHere,
     known,
   )

@@ -5,71 +5,8 @@
 import type { VOICES } from '@localix-code/fixtures'
 import type { Look, SpotTold } from '@localix-code/ui'
 
-type Path = Look['spot']['path']
-const look = (
-  app: readonly [string, string],
-  title: string,
-  path: Path,
-  {
-    text = '',
-    fields = 1,
-    selected = '',
-  }: { readonly text?: string; readonly fields?: number; readonly selected?: string } = {},
-): Look => ({
-  text,
-  window: title,
-  spot: {
-    app: { id: app[0], name: app[1] },
-    window: { title, file: null, address: null },
-    path,
-    chosen: { text: selected, editable: true, files: [], rows: 0 },
-    fields,
-  },
-})
-const field = (name: string, value: string): Path => [
-  { part: 'text', name, value, can: ['write'] },
-  { part: 'page', name: '', value: null, can: [] },
-  { part: 'window', name: '', value: null, can: [] },
-]
-
-const MAIL = ['com.apple.mail', 'Mail'] as const
-const SAFARI = ['com.apple.Safari', 'Safari'] as const
-const TYPED =
-  'i has recieved the invoice yesterday, thanks! Can you send me teh second one to? I would like to pay both this week.'
-const typed = look(MAIL, 'Re: Invoices for November', field('Message', TYPED), { text: TYPED })
-const blank = look(['com.tinyspeck.slackmacgap', 'Slack'], 'design', field('Message to design', ''))
-const form = look(
-  SAFARI,
-  'Company registration',
-  [
-    { part: 'line', name: 'Company name', value: '', can: ['write'] },
-    { part: 'form', name: 'Registration', value: null, can: [] },
-    { part: 'page', name: '', value: null, can: [] },
-  ],
-  { fields: 9 },
-)
-const page: Path = [{ part: 'page', name: '', value: null, can: [] }]
-const chosen = look(SAFARI, 'Company registration', page, {
-  selected: 'Two directors, each with a passport number',
-})
-const picture = look(['com.apple.Preview', 'Preview'], 'plan-3.png', [
-  { part: 'picture', name: '', value: null, can: [] },
-])
-
-const FIXED =
-  '1| I have received the invoice yesterday, thanks! Can you send me the second one, too? I would like to pay both this week.'
-const REPLIES = [
-  'A landing page is €1,150 and takes 9 working days.',
-  'With the rush option it’s €1,495, in about 5 days.',
-  'It’s 9 working days as a rule. When do you need it by?',
-].join('\n---\n')
-const SAYS = `The page asks for what a company needs to be entered in the register:
-
-- **Company name**, checked against the register as you type
-- **Two directors**, each with a passport number
-- **A registered address**, which cannot be a post box
-
-You can save it half filled in: a draft is kept for 30 days.`
+import { blank, chosen, FIXED, form, picture, POST, REPLY, SAYS, typed } from './spot-looks.ts'
+import { SETTINGS } from './spot-settings.ts'
 
 export interface SpotFrame {
   readonly label: string
@@ -87,8 +24,16 @@ export interface SpotFrame {
   readonly leaves?: Look
   /** Opened in this app after that. */
   readonly next?: Look
-  /** The pointer is on the folded window. */
-  readonly pointed?: true
+  /** Words of the person's own, asked at once. */
+  readonly own?: string
+  /** Then a session is begun anew, and these are the words asked in it. */
+  readonly anew?: string
+  /** The sessions are open to choose from. */
+  readonly sessions?: true
+  /** The text's own Insert is pressed, and no field is there to take it. */
+  readonly nowhere?: true
+  /** The person talks by voice, and nobody has spoken yet. */
+  readonly byVoice?: true
   /** The agent took a picture on its way. */
   readonly steps?: true
   /** All of the talk is unfolded. */
@@ -111,6 +56,7 @@ export const opened = (at: Look, desk = 1): SpotTold => ({
   kind: 'opened',
   desk,
   from: null,
+  asked: true,
   look: at,
   now: NOW,
 })
@@ -212,7 +158,7 @@ export const STATES: Readonly<Record<string, SpotFrame>> = {
     whole: true,
   },
   project: { label: 'Another project', told: opened(typed), project: true },
-  replies: { label: 'Replies', told: opened(blank), press: 'Reply', answer: REPLIES },
+  reply: { label: 'A reply', told: opened(blank), press: 'Reply', answer: REPLY },
   says: { label: 'An answer to read', told: opened(form), press: 'Summarize', answer: SAYS },
   asks: {
     label: 'A press that needs a word',
@@ -233,11 +179,51 @@ export const STATES: Readonly<Record<string, SpotFrame>> = {
   model: { label: 'The model', told: opened(typed), more: 'Model' },
   commands: { label: 'Commands', told: opened(typed), types: '/' },
   again: {
-    label: 'The talk goes on in its app',
+    label: 'The talk goes on in another app',
     told: opened(form),
     press: 'Summarize',
     answer: SAYS,
-    next: chosen,
+    next: typed,
+  },
+  inserts: {
+    label: 'Texts for the app among the words of an answer',
+    told: opened(form),
+    own: 'write a post about the new prices',
+    answer: POST,
+  },
+  'inserts-nowhere': {
+    label: 'A text, and no field to put it in',
+    told: opened(form),
+    own: 'write a post about the new prices',
+    answer: POST,
+    nowhere: true,
+  },
+  sessions: {
+    label: 'The sessions before',
+    told: opened(form),
+    press: 'Summarize',
+    answer: SAYS,
+    anew: 'which papers do they need from us?',
+    sessions: true,
+  },
+  waits: { label: 'By voice, before the first word', told: opened(typed), byVoice: true, until: 0 },
+  'waits-reply': {
+    label: 'By voice, after an answer',
+    told: opened(form),
+    press: 'Summarize',
+    answer: SAYS,
+    byVoice: true,
+    until: 0,
+  },
+  'waits-asks': {
+    label: 'By voice, a press that needs a word',
+    told: opened(form),
+    press: 'Fill the form',
+    answer: 'Everything is filled in but the passport numbers.',
+    busy: true,
+    asks: 'press',
+    byVoice: true,
+    until: 0,
   },
   enlarged: {
     label: 'A picture of the talk, large',
@@ -256,13 +242,7 @@ export const STATES: Readonly<Record<string, SpotFrame>> = {
     asks: 'run',
   },
   folded: { label: 'Folded, with nothing at work', told: null },
-  'folded-pointed': { label: 'Folded, under the pointer', told: null, pointed: true },
-  works: { label: 'Folded, with other apps', ...LEFT },
-  'works-lines': {
-    label: 'Folded with other apps, under the pointer',
-    ...LEFT,
-    pointed: true,
-  },
+  works: { label: 'Folded, with other sessions', ...LEFT },
   'works-asks': {
     label: 'A press asked from another app',
     ...LEFT,
@@ -282,47 +262,6 @@ export const STATES: Readonly<Record<string, SpotFrame>> = {
   },
   'refused-reads': { label: 'No leave to read yet', told: { kind: 'refused', why: 'reads' } },
   'refused-closed': { label: 'Left alone', told: { kind: 'refused', why: 'closed' } },
-}
-
-/** What is set for it, or, by `steps`, the first ones the person is led through, as Wing stands. */
-export interface SettingsFrame {
-  readonly label: string
-  readonly steps?: boolean
-  readonly there: Stands
-  /** How it stands once the steps are up. */
-  readonly later?: Stands
-}
-
-interface Stands {
-  readonly runs: boolean
-  readonly reads: boolean
-  readonly sees: boolean
-}
-
-export const SETTINGS: Readonly<Record<string, SettingsFrame>> = {
-  'steps-first': {
-    label: 'Opened for the first time',
-    steps: true,
-    there: { runs: true, reads: false, sees: false },
-  },
-  'steps-reads': {
-    label: 'Opened for the first time, and allowed to read',
-    steps: true,
-    there: { runs: true, reads: false, sees: false },
-    later: { runs: true, reads: true, sees: false },
-  },
-  'settings-off': {
-    label: 'Settings, Localix Wing',
-    there: { runs: false, reads: false, sees: false },
-  },
-  'settings-asks': {
-    label: 'Settings, Localix Wing, on and not allowed yet',
-    there: { runs: true, reads: false, sees: false },
-  },
-  'settings-on': {
-    label: 'Settings, Localix Wing, on',
-    there: { runs: true, reads: true, sees: true },
-  },
 }
 
 /** The window's states, then its first steps and its section of Settings, as the catalogue lists them. */

@@ -48,7 +48,7 @@ test('what deletes what is chosen says what that is, and what empties the Trash 
   expect(await choose('Finder › Empty Trash')).toBe('Choose “Finder › Empty Trash” in Safari?')
   await app.keys(['Meta+Backspace'], 0)
   await app.keys(['Meta+Q'], 0)
-  expect(said).toEqual(['Press ⌘⌫ for “trash-me.txt” in Safari?', 'Press ⌘Q in Safari?'])
+  expect(said).toEqual(['Press ⌘⌫ for “trash-me.txt” in Safari?'])
 })
 
 test('what is dropped on the Trash waits for the person, and on another place does not', async () => {

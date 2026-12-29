@@ -138,6 +138,7 @@ impl Platform for Macos {
                 wing::door::wing_now,
                 wing::door::wing_looks,
                 wing::door::wing_chat,
+                wing::door::wing_chosen,
                 menu_off::menu_off,
                 notices::notices,
                 drop::dropped,

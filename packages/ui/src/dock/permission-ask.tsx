@@ -16,6 +16,7 @@ import { basename, relativeTo } from '../lib/paths.ts'
 import { askWords, fileWords, sourceOf } from '../lib/ask-words.ts'
 import { useCan } from '../abilities.tsx'
 import { useHost } from '../host.tsx'
+import { useVoiceAnswer } from '../voice/voice-answer.ts'
 import type { AskViewProps } from './ask-frame.tsx'
 import { AskFrame, useAnswer } from './ask-frame.tsx'
 import { AnswerRows } from './answer-rows.tsx'
@@ -110,13 +111,16 @@ export function PermissionAskCard({ ask, session, place }: AskViewProps<Permissi
   const answer = (option: Option | undefined) =>
     option && send({ kind: 'option', option: option.id })
   const out = ask.options.find((option) => REFUSES[option.choice])
+  const refuse = () => (out ? answer(out) : send({ kind: 'cancel' }))
+  // A yes that is said is for this once.
+  useVoiceAnswer(first < 0 ? null : { yes: () => answer(ask.options[first]), no: refuse })
   return (
     <AskFrame
       place={place}
       label="asks"
       title={title}
       onSubmit={() => answer(ask.options[marked])}
-      onRefuse={() => (out ? answer(out) : send({ kind: 'cancel' }))}
+      onRefuse={refuse}
       refuseLabel={out?.name ?? 'Refuse'}
       onKey={(key) => {
         const act = choiceKey(key, marked, ask.options.length)

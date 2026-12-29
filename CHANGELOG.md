@@ -14,6 +14,18 @@
   stand in its field to read over and send. A short press opens and folds it as before. The microphone is also the last button
   in Wing's window, under an answer and while your agent works too. Click in the app as you talk to show what you mean:
   Wing stays. If it folds, what you said is kept.
+- Talk to your agents with no hands. In Settings › Voice choose Talk to agents by: Voice, and a pause sends what you said, the microphone
+  opens again after the answer, and “yes” or “no” answers a question. It is the same in every chat and in Wing, where the microphone opens
+  with the window; there “new session”, “thanks” and “stop” work too. Type, press a button or stay silent and it stops listening.
+- Wing keeps one session for each project, in whatever app you open it: ask it to open an app, then say the next step there. A new one begins only
+  when you press New Session. The app's picture in Wing's window lists the sessions before, and any of them goes on with a press.
+- When an answer comes, Wing unfolds by itself so you can go on, and never takes the keyboard from what you type. Rest the pointer on the folded button to unfold it.
+  Hide Wing is under …, and the open window can be dragged too.
+- Wing asks you only before it sends, pays, publishes or deletes. It no longer asks about a field or a switch that only has such a word in its name.
+- Texts Wing writes for an app each have their own Insert, and go where you click for them. With no field there Wing says so, and is there again over the place you click.
+- Wing opens apps itself and goes back to those it was in, instead of asking the shell.
+- The model you pick in Wing stays picked.
+- Reply and Comment give one text at once instead of three to choose from.
 - Wing's window no longer goes blank when you open its line before the agent has said anything.
 - Localix Wing's window is made anew. While your agent works it is one line that says what the agent is doing,
   with Stop; press it, or just start typing, to see the whole talk and add to it. A long answer opens at its
@@ -21,15 +33,14 @@
 - Wing says which project your agent works in and lets you choose another one there.
 - Wing folds instead of closing. Its − is always at the same place, and Esc or ⌃⌥F do the same. Folded, it is a small
   button in the corner that is always there: press it and the same talk is back. Drag it where it suits you. With nothing at
-  work it stays out of full-screen apps, and the × beside it hides it until you call Wing again.
+  work it stays out of full-screen apps.
 - Wing gets out of your way: type or click in the app and it folds by itself. It stays while you choose words or
   files there, are in the middle of a question, or have a text to put in.
-- Other apps your agents work in are icons beside that button, and a line each, with the agent's last words, when you point
-  at them. When one is done it says so there for a few seconds.
+- Sessions at work are icons beside that button, by the app each is in.
 - Wing is quicker: it does several things in an app in one go, goes on as soon as the app has reacted, and reads
   its window once, at the end. It sees a short button it waits for, such as “Light”, the moment it is there,
   and waits by itself for a page that is slow to come.
-- Wing can press a place in a picture of the app. It says what stands there, and asks you first where nothing has a name.
+- Wing can press a place in a picture of the app. It says what stands there, and asks you once for an app where nothing has a name.
 - Before a file goes to the Trash, Wing's question names it: Press “Move to Trash” for “note.txt” in Finder? Dropping
   something on the Trash is asked about too, and the agent is told what you agreed to.
 - Wing finds a file or a row by its name alone, presses an app's own Back button, and offers the same command from another
@@ -42,7 +53,7 @@
 - A menu Wing opens with a right click stays open until something in it is chosen. If it shuts while you answer a
   question, it is opened again and the same command is pressed.
 - Wing reaches the icons at the right of the menu bar, Notification Centre and Control Centre. It opens them
-  by itself and asks before it presses anything there. Questions about permissions and passwords stay yours alone.
+  by itself. Questions about permissions and passwords stay yours alone.
 - Wing goes on in the window your agent opened in an app, and its picture is of that same window. It scrolls an
   app without taking the keyboard from you.
 - What the menu bar opens stays open while your agent works in it, comes back after you answer its question, and

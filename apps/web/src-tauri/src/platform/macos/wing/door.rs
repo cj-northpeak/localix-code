@@ -11,12 +11,14 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter as _, Manager as _, State};
 
 use super::super::keeper::held;
-use super::record::{Record, Said, Told, build_of};
+use super::record::{Record, Said, Told, build_of, laid};
 use super::{ID, Order, PLACE, QUIET, SAID, own_bundle, system_opens};
 use crate::anywhere::Now;
 
 /// What the page hears each time any of it changes.
 const THERE: &str = "wing://there";
+/// What it hears as there are preferences chosen in Wing to be kept.
+const CHOSEN: &str = "wing://chosen";
 
 /// How Wing stands, as the page is told it.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -149,6 +151,10 @@ impl Door {
                 let next = held(&door.course).said();
                 door.does(next);
                 door.tells(&said);
+                let chosen = door.record.as_ref().is_some_and(Record::has_chosen);
+                if chosen && let Err(why) = said.emit(CHOSEN, ()) {
+                    eprintln!("Localix Wing: the page was not told what was chosen: {why}");
+                }
             }),
         );
         apps::follow_ended(
@@ -251,6 +257,14 @@ impl Door {
         }
     }
 
+    /// What was chosen in Wing, once. Wing is told it as kept already: the page may tell of something else before it says so
+    /// itself, and Wing would go back to what there was.
+    fn chosen(&self) -> Option<String> {
+        let chosen = self.record.as_ref()?.take_chosen()?;
+        self.told(|told| told.looks = Some(laid(told.looks.take(), &chosen)));
+        serde_json::to_string(&chosen).ok()
+    }
+
     /// Its shortcut, which Wing itself takes from the system.
     pub(in super::super) fn keys(&self, keys: Option<String>) {
         self.told(|told| told.keys = keys);
@@ -312,6 +326,12 @@ pub(crate) fn wing_looks(door: State<'_, Door>, looks: String) {
 #[tauri::command]
 pub(crate) fn wing_chat(door: State<'_, Door>) -> Option<String> {
     door.record.as_ref()?.take()
+}
+
+/// Preferences the person chose in Wing, a JSON object, for this page to keep; the first window to ask has them.
+#[tauri::command]
+pub(crate) fn wing_chosen(door: State<'_, Door>) -> Option<String> {
+    door.chosen()
 }
 
 #[cfg(test)]

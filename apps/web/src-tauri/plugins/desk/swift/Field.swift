@@ -51,7 +51,8 @@ struct Field: Sendable {
         "com.apple.security.keychain-circle-notification",
     ]
 
-    static func terminal(_ app: NSRunningApplication) -> Bool { terminals.contains(app.bundleIdentifier ?? "") }
+    static func terminal(_ app: NSRunningApplication) -> Bool { terminal(app.bundleIdentifier ?? "") }
+    static func terminal(_ id: String) -> Bool { terminals.contains(id) }
     static func secret(_ app: NSRunningApplication) -> Bool { secret(app.bundleIdentifier ?? "") }
 
     /// By the app's own name for the system: nothing of it is read or pressed.

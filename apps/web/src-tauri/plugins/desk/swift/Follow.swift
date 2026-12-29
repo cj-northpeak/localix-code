@@ -62,11 +62,15 @@ struct Done: Encodable, Sendable {
 @available(macOS 13, *)
 struct Led: Sendable {
     let before: Before<Node>
+    let since = ContinuousClock.now
     var until = ContinuousClock.now + .seconds(5)
     /// None, the person is in another app: what comes in front there is theirs.
     var others: Others?
     /// An app takes longer to start than one that runs to open a window.
     var starts = ContinuousClock.now + .seconds(10)
+
+    /// Whether an app in front may have come by it: not one that was opened by its name since, which was `brought` then.
+    func isBy(_ brought: ContinuousClock.Instant?) -> Bool { brought.map { $0 < since } ?? true }
 }
 
 @available(macOS 13, *)
@@ -122,7 +126,9 @@ extension Front {
     private func goesOver(_ turn: Int) async {
         guard let led, let others = led.others, .now < led.starts, let app = NSWorkspace.shared.frontmostApplication else { return }
         let name = app.bundleIdentifier ?? ""
-        guard app.activationPolicy == .regular, !Field.closed(app), name != Self.settings, !name.hasPrefix(Self.ours) else { return }
+        // The chat comes in front by itself, and drives no window of its own.
+        guard app.activationPolicy == .regular, !Field.closed(app), name != Self.settings, !name.hasPrefix(Named.ours) else { return }
+        guard led.isBy(Self.brought[app.processIdentifier]) else { return }
         let (id, from, touches) = (app.processIdentifier, from?.id, Paste.touches())
         let root = await off { others.next(front: id, Window.shown(), from: from, touches: touches).flatMap { Node(app: $0).node(kAXFocusedWindowAttribute) } }
         guard let root else { return }
@@ -131,8 +137,6 @@ extension Front {
     }
 
     private static let settings = "com.apple.systempreferences"
-    /// The chat comes in front by itself, and drives no window of its own.
-    private static let ours = "ai.localix."
 
     /// The window of that look as it is worked in by now.
     func followed(_ turn: Int) async throws(Words) -> Seen {

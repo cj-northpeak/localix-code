@@ -6,7 +6,6 @@
 import type { SessionView } from '@localix-code/contracts'
 import { useEffect, useMemo, useState } from 'react'
 
-import { stopWords } from '../lib/session-facts.ts'
 import { DEEDS } from './deeds.ts'
 import type { Turned } from './result.ts'
 import { givesText, turnedOf } from './result.ts'
@@ -19,13 +18,17 @@ import { shownSession } from './spot-shown.ts'
 import type { SpotState } from './spot-state.ts'
 import type { SpotTalk } from './spot-talk.ts'
 
-const NO_TURN: Turned = { result: null, idea: null, busy: false, said: '' }
+const NO_TURN: Turned = { result: null, inside: null, idea: null, busy: false, said: '' }
 
 export const givesOf = (asked: SpotState['asked']) =>
   asked === null || asked === 'own' ? null : DEEDS[asked].gives
 
-const howOf = (asked: SpotState['asked']): SpotHow =>
-  givesOf(asked) === 'after' ? 'after' : 'instead'
+/** A text made of theirs goes in its place or behind it; one that is of none, where their caret is. */
+function howOf({ asked, look }: SpotState): SpotHow {
+  const gives = givesOf(asked)
+  if (gives === null || look === null || look.text === '') return 'here'
+  return gives === 'after' ? 'after' : 'instead'
+}
 
 export type AnswerNow = ReturnType<typeof useAnswer>
 
@@ -41,8 +44,8 @@ function useTurned(session: SessionView | undefined, { asked, look }: SpotState)
 
 /** The answer, what of it is chosen, and putting it in; its idea is kept as it comes. */
 export function useAnswer(session: SessionView | undefined, state: SpotState, talk: SpotTalk) {
-  const { asked, turn } = state
-  const { idea, said, ...turned } = useTurned(session, state)
+  const { turn } = state
+  const { idea, said, inside, ...turned } = useTurned(session, state)
   const busy = turned.busy || state.starting
   const clean = !busy && isClean(turned.result)
   const result = clean ? null : turned.result
@@ -51,15 +54,16 @@ export function useAnswer(session: SessionView | undefined, state: SpotState, ta
   // Another question's answer starts with nothing chosen.
   useEffect(() => pick(NONE_PICKED), [messages, turn])
   useEffect(() => {
-    if (idea !== null) talk.idea(idea)
+    if (idea !== null) talk.puts.idea(idea)
     // Once for an answer: it is parsed again at each draw.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [idea?.title, messages])
-  const put = (text = textOf(result, picked) ?? undefined) => {
-    if (text !== undefined && !busy) talk.put(text, howOf(asked))
+  const put = () => {
+    const text = textOf(result, picked) ?? inside
+    if (text !== null && !busy) talk.puts.put(text, howOf(state))
   }
   const says = session === undefined ? '' : saysNow(shownSession(session).items)
-  return { result, clean, busy, says, said, picked, pick, put }
+  return { result, inside, clean, busy, says, said, picked, pick, put }
 }
 
 /** What the agent is at; until it says, what it was asked. */
@@ -93,16 +97,14 @@ export function useRead(
 }
 
 /** The answer as the line under the field needs it. */
-export function answeredOf(answer: AnswerNow, session: SessionView): Answered {
-  const { result, clean, busy, said, picked, put } = answer
+export function answeredOf(answer: AnswerNow): Answered {
+  const { result, inside, clean, busy, said, picked, put } = answer
   const text = textOf(result, picked)
   const chat = said === '' || clean ? null : said
   return {
     busy,
     clean,
     copies: result === null ? chat : text,
-    // A row of several puts itself in as it is pressed.
-    put: text === null || result === null || 'texts' in result ? null : () => put(),
-    ended: stopWords(session.turn.stopReason),
+    put: text === null && inside === null ? null : put,
   }
 }

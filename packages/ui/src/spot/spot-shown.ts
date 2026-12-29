@@ -1,18 +1,14 @@
 /**
  * The window's chat as the person reads it: their question without the app it is of, the answer
  * without the line an idea for the project came in (`idea.ts`) and the numbers of the lines put
- * right (`mend.ts`), and the texts to choose from parted by a line, which in Markdown would else
- * make a heading of the text before it. An item that is as it came stays the same one, so it is
- * not drawn again. Pure.
+ * right (`mend.ts`). An item that is as it came stays the same one, so it is not drawn again. Pure.
  */
 import type { Item, SessionView } from '@localix-code/contracts'
 
 import { DEEDS } from './deeds.ts'
 import { ideaIn } from './idea.ts'
 import { unnumbered } from './mend.ts'
-import { BETWEEN } from './result.ts'
-
-const PARTED = new RegExp(`\\n+[ \\t]*${BETWEEN}[ \\t]*(?=\\n|$)`, 'g')
+import { PUT_FENCE } from './result.ts'
 
 const known = new WeakMap<Item, Item>()
 
@@ -43,7 +39,8 @@ function shownItem(item: Item, byLines: boolean): Item {
   const was = known.get(item)
   if (was !== undefined) return was
   const { text } = ideaIn(item.markdown, !item.streaming)
-  const markdown = (byLines ? unnumbered(text) : text).replace(PARTED, `\n\n${BETWEEN}`)
+  // A text for the app is a block with its own Insert: how it was marked is no language of it.
+  const markdown = (byLines ? unnumbered(text) : text).replaceAll(`\`\`\`${PUT_FENCE}\n`, '```\n')
   const now = markdown === item.markdown ? item : { ...item, markdown }
   known.set(item, now)
   return now

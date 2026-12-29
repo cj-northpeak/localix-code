@@ -17,7 +17,7 @@ import { offerCaret } from '../lib/caret.ts'
 import { feelTouch } from '../lib/feel.ts'
 import { newPromptKey } from '../lib/prompt-key.ts'
 import type { Dictate, Dictation } from './dictation.ts'
-import { createDictation } from './dictation.ts'
+import { createDictation, isWaiting } from './dictation.ts'
 import type { PageMicrophone } from './page-microphone.ts'
 import { openMicrophone, refusalOf } from './page-microphone.ts'
 import { useVoice } from './voice-context.tsx'
@@ -28,6 +28,9 @@ interface Run {
   readonly id: string
   microphone: PageMicrophone | null
 }
+
+/** What becomes of a whole utterance: it is the message's, or it was taken for something else. */
+export type Said = RefObject<(text: string) => 'message' | 'taken'>
 
 /** What stands around one voice: where its words go, and how it comes to its end. */
 interface Around {
@@ -40,9 +43,10 @@ interface Around {
   readonly settle: (text: string) => void
   /** It ended by itself: what was heard stays, and the person is told why. */
   readonly fall: (why: VoiceEnd) => void
+  readonly takes: Said
 }
 
-function useAround(field: FieldRef, update: DraftState['update']): Around {
+function useAround(field: FieldRef, update: DraftState['update'], takes: Said): Around {
   const host = useHost()
   const source = useVoice()?.source ?? null
   const { small } = useSlots()
@@ -70,18 +74,19 @@ function useAround(field: FieldRef, update: DraftState['update']): Around {
       settle(textOf(dictation.now().words))
       says.current(why)
     }
-    return { host, source, dictation, run, field, settle, fall }
-  }, [host, source, dictation, field, update])
+    return { host, source, dictation, run, field, settle, fall, takes }
+  }, [host, source, dictation, field, update, takes])
 }
 
 /** Begins a voice: the page's microphone first, where the page records, and then the computer. */
-function begin(around: Around, source: VoiceSource, phrases: readonly string[]): void {
-  const { host, dictation, run, field, fall } = around
+function begin(around: Around, phrases: readonly string[], alone: boolean): void {
+  const { host, source, dictation, run, field, fall } = around
+  if (source === null) return
   const mine: Run = { id: newPromptKey(), microphone: null }
   run.current = mine
-  feelTouch('toggle')
+  if (!alone) feelTouch('toggle')
   field.current?.speak(true)
-  dictation.put({ phase: 'opening' })
+  dictation.put({ phase: 'opening', alone })
   const listen = (): void => {
     host.post({ type: 'voice.start', id: mine.id, source, phrases })
     dictation.put({ phase: 'listening', since: Date.now() })
@@ -128,7 +133,7 @@ function keeping(around: Around): void {
 }
 
 /** What the computer says of this composer's voice, until the returned call. */
-function hearing({ host, source, dictation, run, settle, fall }: Around): () => void {
+function hearing({ host, source, dictation, run, settle, fall, takes }: Around): () => void {
   const hears: {
     readonly [A in VoiceSaid['at']]: (said: Extract<VoiceSaid, { at: A }>) => void
   } = {
@@ -136,7 +141,7 @@ function hearing({ host, source, dictation, run, settle, fall }: Around): () => 
       dictation.hear(settled, open)
       if (source === 'machine') dictation.loud(level)
     },
-    finished: ({ text }) => settle(text),
+    finished: ({ text }) => settle(takes.current(text) === 'taken' ? '' : text),
     ended: ({ why }) => fall(why),
   }
   return listenTo(host, {
@@ -148,13 +153,14 @@ function hearing({ host, source, dictation, run, settle, fall }: Around): () => 
   })
 }
 
-/** `phrases`: names likely to be said here, read as a voice begins. */
+/** `phrases`: names likely to be said here, read as a voice begins; `said`: hears each whole utterance first. */
 export function useDictation(
   field: FieldRef,
   update: DraftState['update'],
   phrases: () => readonly string[],
+  said: Said,
 ): Dictate {
-  const around = useAround(field, update)
+  const around = useAround(field, update, said)
   const { dictation, run, source } = around
   const likely = useRef(phrases)
   likely.current = phrases
@@ -171,17 +177,20 @@ export function useDictation(
     return {
       dictation,
       phase,
-      start: () => {
+      start: (alone = false) => {
         if (run.current !== null || source === null) return
-        if (knows) begin(around, source, likely.current())
-        else setAsks(true)
+        if (knows) begin(around, likely.current(), alone)
+        else if (!alone) setAsks(true)
       },
       finish,
       cancel,
       keep: () => keeping(around),
       asks,
       asked,
+      waits: () => isWaiting(dictation.now()),
       key: (event) => {
+        // One that only waits gives way to what is done by hand.
+        if (run.current !== null && isWaiting(dictation.now()) && event.key !== 'Escape') cancel()
         if (run.current === null) return false
         const act = { Escape: cancel, Enter: finish }[event.key]
         act?.()

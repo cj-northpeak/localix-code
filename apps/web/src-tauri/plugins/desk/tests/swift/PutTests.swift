@@ -57,10 +57,10 @@ private final class App: Typed {
     }
 
     /// Has it put in, where `source` was read; why it was not.
-    func put(_ text: String, _ source: Source, after: Bool = false, same: Bool = true) async -> Untaken? {
+    func put(_ text: String, _ source: Source, after: Bool = false, here: Bool = false, same: Bool = true) async -> Untaken? {
         let putting = Putting(source: source, clipboard: clipboard) { same }
         do throws(Untaken) {
-            if after { try await putting.after(text) } else { try await putting.instead(text) }
+            if here { try await putting.here(text) } else if after { try await putting.after(text) } else { try await putting.instead(text) }
             return nil
         } catch { return error }
     }
@@ -178,12 +178,46 @@ struct PutTests {
         #expect(app.there == "the person's")
     }
 
+    @Test func aTextOfNoPlaceReadBeforeGoesWhereTheCaretIs() async {
+        let app = App("dear Ana, best", selected: at(10))
+        #expect(await app.put("see you. ", .blank(app), here: true, same: false) == nil)
+        #expect(app.all == "dear Ana, see you. best" && app.pastes == 1 && app.range == at(19))
+        #expect(await Paste.until { app.there == "the person's" })
+    }
+
+    @Test func whatIsSelectedThereIsReplacedByIt() async {
+        let app = App("dear Ana, helo", selected: at(10, 4))
+        #expect(await app.put("hello", .blank(app), here: true) == nil)
+        #expect(app.all == "dear Ana, hello" && app.pastes == 1)
+        // It is there already, and nobody could see another land.
+        app.range = at(10, 5)
+        #expect(await app.put("hello", .blank(app), here: true) == nil)
+        #expect(app.all == "dear Ana, hello" && app.pastes == 1)
+    }
+
+    @Test func aFieldThatTakesNothingIsSaidToWhereverTheTextWasFor() async {
+        let app = App("helo", selected: at(4))
+        app.deaf = true
+        #expect(await app.put("hello", .blank(app), here: true) == .untaken)
+        app.caret = false
+        #expect(await app.put("hello", .blank(app), here: true) == .elsewhere)
+        #expect(app.all == "helo")
+    }
+
+    /// One that tells nothing of its fields is given it as by a person.
+    @Test func anAppThatTellsNothingIsGivenItAtItsCaret() async {
+        let app = App("say ", selected: at(4))
+        #expect(await app.put("hello", .blank(nil), here: true) == nil)
+        #expect(app.all == "say hello")
+    }
+
     /// Nothing was read, or it is forgotten: the person has the text to paste.
-    @Test func whatCannotBePutIsCopied() async {
+    @Test(arguments: [(Placing.instead, Untaken.moved), (.after, .moved), (.here, .nowhere)])
+    func whatCannotBePutIsCopied(_ how: Placing, _ why: Untaken) async {
         let app = App("", selected: at(0))
         let front = Front(clipboard: app.clipboard)
-        let why = await withCheckedContinuation { told in front.put("hello", after: false) { told.resume(returning: $0) } }
-        #expect(why == .moved && app.there == "hello" && front.here == nil)
+        let told = await withCheckedContinuation { told in front.put("hello", how) { told.resume(returning: $0) } }
+        #expect(told == why && app.there == "hello" && front.here == nil)
     }
 
     /// A page ends its field with a line of its own making: where the text is replaced whole, that cannot be selected.
@@ -197,5 +231,13 @@ struct PutTests {
     @Test func thereIsNoPictureOfWhatWasNotRead() async {
         let front = Front(clipboard: App("", selected: at(0)).clipboard)
         #expect(await withCheckedContinuation { told in front.shot { told.resume(returning: $0) } } == nil)
+    }
+}
+
+struct PlacingTests {
+    /// The shell knows them by these numbers.
+    @Test func theNumbersAreThoseTheShellHas() {
+        #expect([Placing.instead, .after, .here].map(\.rawValue) == [0, 1, 2])
+        #expect([Untaken.moved, .untaken, .nowhere].map(\.rawValue) == [1, 6, 7])
     }
 }

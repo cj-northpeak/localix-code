@@ -1,6 +1,6 @@
 /**
  * What the agent's answer comes to in the window over other apps: a text put right by its wrong
- * lines alone, with what changed marked; a text to put in, three to choose from, and one that stands
+ * lines alone, with what changed marked; a text to put in, and one that stands
  * in an answer of many words; and nothing of these where the chat is to be read.
  */
 import { describe, expect, test } from 'bun:test'
@@ -10,7 +10,7 @@ import type { Item, SessionView, TurnState } from '@localix-code/contracts'
 import type { Gives } from '../src/spot/deed.ts'
 import { linesOf, mended, numbered } from '../src/spot/mend.ts'
 import { piecesOf } from '../src/spot/pieces.ts'
-import { turnedOf } from '../src/spot/result.ts'
+import { bringsText, turnedOf } from '../src/spot/result.ts'
 import { askedIn } from '../src/spot/spot-face.ts'
 import { shownSession } from '../src/spot/spot-shown.ts'
 
@@ -83,14 +83,6 @@ describe('an answer', () => {
       kind: 'text',
       text: 'neu',
     })
-    expect(turned([user, text('a\n---\nb\n---\nc')], 'choices').result).toEqual({
-      kind: 'choices',
-      texts: ['a', 'b', 'c'],
-    })
-    const loose = turned([user, text('a\n\nb\n\nc')], 'choices').result
-    expect(loose).toEqual({ kind: 'choices', texts: ['a', 'b', 'c'] })
-    const one = turned([user, text('a\n\nb')], 'choices').result
-    expect(one).toEqual({ kind: 'choices', texts: ['a\n\nb'] })
     expect(turned([user, text('It is a cat.')], 'says').result).toBeNull()
   })
 
@@ -104,23 +96,29 @@ describe('an answer', () => {
     expect(turned(items, 'instead').result).toEqual({ kind: 'text', text: 'It is €5.' })
   })
 
-  test('to words of one’s own is a chat, but for a text between its fences', () => {
+  test('to words of one’s own is a chat, and a text between its fences alone is that text', () => {
     expect(turned([user, text('Yes, on Friday.')], null).result).toBeNull()
-    const put = 'Here:\n```insert\nSee you on Friday.\n```\nShorter?'
-    expect(turned([user, text(put)], null).result).toEqual({
-      kind: 'text',
-      text: 'See you on Friday.',
-    })
+    const put = '```insert\nSee you on Friday.\n```'
+    const { result } = turned([user, text(put)], null)
+    expect(result).toEqual({ kind: 'text', text: 'See you on Friday.' })
+    // With words round it all of it is read, and Insert has the one text there is.
+    const among = turned([user, text(`Here:\n${put}\nShorter?`)], null)
+    expect([among.result, among.inside]).toEqual([null, 'See you on Friday.'])
+    // Of a title and a body each has its own.
+    const two = turned([user, text(`${put}\n\n${put}`)], null)
+    expect([two.result, two.inside]).toEqual([null, null])
+    expect([bringsText([user, text(put)]), bringsText([user, text('Yes.')])]).toEqual([true, false])
   })
 
-  test('is read in the chat without its idea, and its choices are no headings', () => {
+  test('is read in the chat without its idea', () => {
     const shown = (markdown: string) => {
       const items = [{ ...text(markdown), streaming: false }]
       const [item] = shownSession({ items } as unknown as SessionView).items
       return item !== undefined && 'markdown' in item ? item.markdown : null
     }
     expect(shown('It is a cat.\nIDEA: feature | P2 | | Cats | More of them')).toBe('It is a cat.')
-    expect(shown('a\n---\nb')).toBe('a\n\n---\nb')
+    // How a text for the app was marked is no language of it.
+    expect(shown('Title:\n```insert\nCats\n```')).toBe('Title:\n```\nCats\n```')
     const app = {
       kind: 'context',
       source: 'view',

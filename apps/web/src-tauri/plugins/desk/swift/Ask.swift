@@ -1,16 +1,19 @@
-// Every question about the app in front, by its name: `look` first, and then what is asked of the window it took. They are
-// answered one after another, so that what is read after an act is what the act came to.
+// Every question about the app in front, by its name: `look` first, or `go` for one that is opened, and then what is asked of the
+// window it took. They are answered one after another, so that what is read after an act is what the act came to.
 import AppKit
 
 @available(macOS 13, *)
 extension Front {
     /// `told` once, with the answer in JSON or why there is none.
     func ask(_ what: String, _ args: Data, _ told: @escaping @MainActor (Result<Data, Words>) -> Void) {
-        if what == "look" { return look(told) }
-        if what == "again" {
-            do throws(Words) { again(any: try Self.read(AgainAsk.self, args).any, told) } catch { told(.failure(error)) }
-            return
-        }
+        do throws(Words) {
+            switch what {
+            case "look": return look(quiet: try Self.read(Manner.self, args).quiet == true, told)
+            case "go": return go(try Self.read(GoAsk.self, args), told)
+            case "again": return again(any: try Self.read(AgainAsk.self, args).any, told)
+            default: break
+            }
+        } catch { return told(.failure(error)) }
         // Of what is seen now, though its turn may come once another is.
         let (before, turn) = (asking, seen?.turn)
         // Words may be long in coming, and hold up nobody.
@@ -50,6 +53,8 @@ extension Front {
             await off { _ = root.perform(kAXRaiseAction) }
             try await hand(seen, quiet: false).front()
             return try Self.written(None())
+        // As it is now, and nothing that is kept of it changes: what an outline has named stands.
+        case "where": return try Self.written(try await Looking(at: seen.app, copies: .nothing).look)
         case "icon": return try Self.written(try Self.icon(of: seen.app))
         case "around":
             let most = min(200_000, max(0, try Self.read(AroundAsk.self, args).most ?? 12000))
@@ -216,9 +221,7 @@ extension Front {
             if await behind() {
                 throw Words("the person is in another window, and this can only be done with \(seen.app.localizedName ?? "the app") in front: do what can be done without it, then stop and say what is left")
             }
-            do throws(Untaken) { try await self.toFront(seen.app, field: false, keys: keys) } catch {
-                throw Words(error == .away ? "the app did not come to the front" : "the window over the app still has the keys")
-            }
+            try await self.comes(seen.app, keys: keys)
         }
         return Hand(app: seen.id, clipboard: clipboard, behind: behind, front: { () async throws(Words) in try await front(true) },
                     inSight: { () async throws(Words) in try await front(false) })

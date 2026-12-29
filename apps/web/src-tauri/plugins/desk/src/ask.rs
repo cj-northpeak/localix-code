@@ -15,7 +15,7 @@ pub(crate) fn answer(what: &str, told: Result<Vec<u8>, String>) -> Result<Value,
         "" => "the app could not be asked".to_owned(),
         _ => why,
     })?;
-    let read = if matches!(what, "look" | "again") {
+    let read = if matches!(what, "look" | "again" | "where" | "go") {
         // Looked at again there may be nothing new to tell.
         serde_json::from_slice::<Option<Looked>>(&bytes)
             .and_then(|looked| serde_json::to_value(looked.map(Look::from)))
@@ -181,6 +181,18 @@ mod tests {
 
     #[test]
     fn a_place_is_told_as_the_page_has_it() {
+        for what in ["where", "go"] {
+            let told = json!({
+                "window": "7",
+                "spot": {
+                    "app": {"id": "a", "name": "A"}, "window": {"title": ""}, "path": [], "fields": 0,
+                    "chosen": {"text": "", "editable": false, "files": [], "rows": 0},
+                },
+                "text": "",
+            });
+            let look = answer(what, Ok(told.to_string().into_bytes())).unwrap_or_default();
+            assert_eq!(look.get("place"), Some(&Value::Null), "{what}");
+        }
         let text = control("AXTextArea", None, "Message", Some("helo"));
         assert_eq!(
             look(&[text]),

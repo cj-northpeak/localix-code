@@ -5,13 +5,15 @@
  */
 import type { SpotPort, SpotTold, WingPort } from '@localix-code/ui'
 import { askHands, mountSpot, setWing, SpotTalk, UiScope } from '@localix-code/ui'
-import { WingButton, WingSection } from '@localix-code/ui/catalog'
+import { setPreference, WingButton, WingSection } from '@localix-code/ui/catalog'
 import { createRoot } from 'react-dom/client'
 
 import { comes, drawn } from './frame.tsx'
 import { asksToRun, machineOf } from './spot-machine.ts'
-import type { SettingsFrame, SpotFrame } from './spot-states.ts'
-import { opened, SETTINGS, STATES } from './spot-states.ts'
+import type { SettingsFrame } from './spot-settings.ts'
+import { SETTINGS } from './spot-settings.ts'
+import type { SpotFrame } from './spot-states.ts'
+import { opened, STATES } from './spot-states.ts'
 
 const none = () => undefined
 /** The window's own moments are shorter; an agent may take longer to begin. */
@@ -34,6 +36,7 @@ function drawSettings(root: HTMLElement, { steps, there, later }: SettingsFrame)
     allow: none,
     now: none,
     looks: none,
+    chosen: () => none,
     chats: () => none,
   })
   const store = machineOf({ label: '', told: null })
@@ -82,6 +85,46 @@ const appPicture = (desk: number): string => {
 const button = (root: HTMLElement, selector: string) =>
   comes(() => root.querySelector<HTMLElement>(selector) ?? undefined)
 
+/** The window's session, once it is there; `but`: another one than that. */
+async function sessionOf(talk: SpotTalk, but: string | null = null) {
+  for (;;) {
+    const { session } = talk.state()
+    if (session !== null && session !== but) return session
+    await drawn()
+  }
+}
+
+async function begins(talk: SpotTalk): Promise<void> {
+  const { session } = talk.state()
+  talk.anew()
+  await sessionOf(talk, session)
+}
+
+/** Words of the person's own, as they send them. */
+async function says(talk: SpotTalk, text: string): Promise<void> {
+  const session = await sessionOf(talk)
+  const parts = [{ kind: 'text', text }] as const
+  talk.post({ type: 'prompt', session, key: `own-${text.length}` as never, parts })
+  await drawn()
+}
+
+/** What is asked in it, and what is opened then. */
+async function asked(root: HTMLElement, frame: SpotFrame, talk: SpotTalk): Promise<void> {
+  if (frame.press !== undefined) await pressed(root, frame.press)
+  if (frame.own !== undefined) await says(talk, frame.own)
+  if (frame.anew !== undefined) {
+    await begins(talk)
+    await says(talk, frame.anew)
+  }
+  const presses = [
+    frame.nowhere && '.lx-code-actions .lx-button',
+    frame.sessions && '.lx-app-stack-open',
+    frame.whole && '.lx-spot-asked',
+    frame.project && '.lx-spot-project',
+  ].filter((each) => typeof each === 'string')
+  for (const each of presses) (await button(root, each))?.click()
+}
+
 /** The window is left for another app, and maybe opened in a third. */
 async function leaves(
   root: HTMLElement,
@@ -92,6 +135,7 @@ async function leaves(
   if (other !== undefined) {
     talk.leave()
     tell(opened(other, 2))
+    await begins(talk)
     await pressed(root, 'Fix')
   }
   if (other !== undefined || next !== undefined) talk.leave()
@@ -131,6 +175,7 @@ export function drawSpot(root: HTMLElement, name: string): void {
   if (frame === undefined) return
   // As its own page is (`apps/web` `card.tsx`): the room's width says nothing of the window's type.
   document.documentElement.dataset['frame'] = ''
+  setPreference('talksBy', frame.byVoice ? 'voice' : 'keyboard')
   const store = machineOf(frame)
   let tell: (told: SpotTold) => void = none
   const port: SpotPort = {
@@ -145,12 +190,16 @@ export function drawSpot(root: HTMLElement, name: string): void {
     commands: () => Promise.resolve([]),
     files: () => Promise.resolve([]),
     shot: () => Promise.resolve({ kind: 'unseen' }),
-    put: forever,
+    put: frame.nowhere ? () => Promise.resolve({ kind: 'nowhere' }) : forever,
     size: none,
     open: none,
     leave: none,
     release: none,
     bring: none,
+    go: forever,
+    where: forever,
+    drag: none,
+    prefer: none,
     chat: none,
     allow: none,
     voices: none,
@@ -167,15 +216,12 @@ export function drawSpot(root: HTMLElement, name: string): void {
   mountSpot(root, { store, port, talk, microphone: 'computer' })
   void (async () => {
     await drawn()
-    if (frame.press !== undefined) await pressed(root, frame.press)
-    if (frame.whole) (await button(root, '.lx-spot-asked'))?.click()
-    if (frame.project) (await button(root, '.lx-spot-project'))?.click()
+    await asked(root, frame, talk)
     const first = talk.state().session
     await leaves(root, frame, talk, (told) => tell(told))
     await stands(root, frame, first, store)
     if (frame.speaks) tell({ kind: 'held', is: true })
     if (frame.fell !== undefined) talk.voice.fell(frame.fell)
-    if (frame.pointed) tell({ kind: 'pointed', is: true })
     if (frame.more !== undefined) {
       const dots = await comes(() => root.querySelector<HTMLElement>('[aria-label="More"]'))
       dots?.click()

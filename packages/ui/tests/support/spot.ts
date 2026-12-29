@@ -7,7 +7,7 @@ import { sessionId } from '@localix-code/contracts'
 import { EMPTY_STATE } from '@localix-code/view'
 
 import type { PageStore } from '../../src/page/store.ts'
-import type { Look, SpotNow, SpotPort, SpotTold } from '../../src/spot/spot-port.ts'
+import type { Look, SpotNow, SpotPort, SpotPut, SpotTold } from '../../src/spot/spot-port.ts'
 
 export const NOW: SpotNow = {
   project: '/w/shop',
@@ -32,10 +32,12 @@ export const opened = (
   look: Look = LOOK,
   desk = 1,
   from: number | null = null,
+  asked = true,
 ): Extract<SpotTold, { kind: 'opened' }> => ({
   kind: 'opened',
   desk,
   from,
+  asked,
   look,
   now: NOW,
 })
@@ -53,7 +55,13 @@ export function machine() {
   const answer = () => {
     const id = sessionId(`s${(made += 1)}`)
     if (id === null) throw new Error('fixture id rejected')
-    const session = { id, items: [], turn: { state: 'idle' } } as unknown as SessionView
+    const session = {
+      id,
+      items: [],
+      options: [],
+      harness: null,
+      turn: { state: 'idle' },
+    } as unknown as SessionView
     view = { ...view, open: { ...view.open, [id]: session } }
     route = { kind: 'session', session: id }
     tell()
@@ -92,8 +100,15 @@ export function machine() {
   }
 }
 
-/** `again`: what the shell sees as it looks again. */
-export function shell(again: () => Look | null = () => null) {
+/** `again`: what the shell sees as it looks again; `goes`: where it is once an app is opened by its name. */
+export function shell(
+  again: () => Look | null = () => null,
+  goes: (app: string) => { readonly desk: number; readonly look: Look } = () => ({
+    desk: 9,
+    look: LOOK,
+  }),
+  puts: () => SpotPut = () => ({ kind: 'done' }),
+) {
   const called: string[] = []
   let heard: ((told: SpotTold) => void) | null = null
   const port: SpotPort = {
@@ -115,10 +130,20 @@ export function shell(again: () => Look | null = () => null) {
     shot: () => Promise.resolve({ kind: 'shot', mime: 'image/jpeg', data: 'aGk=' }),
     put: (_desk, text, how) => {
       called.push(`put ${how} ${text}`)
-      return Promise.resolve({ kind: 'done' })
+      return Promise.resolve(puts())
     },
     size: () => undefined,
-    open: () => void called.push('open'),
+    open: (from, asked) => void called.push(`open ${from}${asked ? '' : ' unasked'}`),
+    go: (app, quiet) => {
+      called.push(`go ${app}${quiet ? ' quiet' : ''}`)
+      return Promise.resolve(goes(app))
+    },
+    where: (desk) => {
+      called.push(`where ${desk}`)
+      return Promise.resolve(goes('').look)
+    },
+    drag: () => void called.push('drag'),
+    prefer: (chosen) => void called.push(`prefer ${JSON.stringify(chosen)}`),
     leave: (_desk, stays) => void called.push(stays ? 'folds' : 'leave'),
     release: (desk) => void called.push(`release ${desk}`),
     bring: (desk) => void called.push(`bring ${desk}`),

@@ -20,13 +20,13 @@ test('a text that was not put in brings the window back; one opened meanwhile is
   const talk = new SpotTalk(at.store, { ...port, put }, () => ['en'])
   const open = () => tell(opened())
   open()
-  talk.put('the cat', 'instead')
+  talk.puts.put('the cat', 'instead')
   // The shell has it out of sight, and shows it only as it is told its size anew.
   expect(talk.state().putting).toBe(true)
   waits[0]?.({ kind: 'copied', why: 'Copied instead.' })
   await turns()
   expect(talk.state()).toMatchObject({ stage: 'open', putting: false, note: 'Copied instead.' })
-  talk.put('the cat', 'instead')
+  talk.puts.put('the cat', 'instead')
   open()
   waits[1]?.({ kind: 'done' })
   await turns()
@@ -48,18 +48,18 @@ test('a text put in leaves; an idea is kept only where the person has it on, and
     title: 'Dark',
     thought: 'Asked.',
   }
-  talk.idea(thought as Idea)
+  talk.puts.idea(thought as Idea)
   await turns()
   // Nobody asked for one: an answer that brings it all the same writes nothing.
   expect(talk.state().kept).toBeNull()
   setPreference('keepIdeas', true)
   expect(await talk.view('own')).toContain('IDEA:')
   expect(await talk.view('fix')).not.toContain('IDEA:')
-  talk.idea(thought as Idea)
+  talk.puts.idea(thought as Idea)
   await turns()
   expect(talk.state().kept?.title).toBe('Dark')
-  talk.undo()
-  talk.put('the cat', 'instead')
+  talk.puts.undo()
+  talk.puts.put('the cat', 'instead')
   await turns()
   expect(called.slice(-4)).toEqual([
     'unkeep /w/shop/ideas/2026-12/27-a.md',

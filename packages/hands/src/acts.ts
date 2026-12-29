@@ -124,7 +124,7 @@ export class HandActs<T extends KeyedTab> {
   }
 
   readonly doers: Readonly<Record<HandAction, (input: Input) => Promise<Done>>> = {
-    open: (input) => this.open(input),
+    open: (input) => (this.ports.where === 'app' ? this.visit(input) : this.open(input)),
     interact: (input) => this.interact(input),
     screenshot: (input) => this.screenshot(input),
     close: (input) => this.close(input),
@@ -160,6 +160,21 @@ export class HandActs<T extends KeyedTab> {
       (made === null ? '' : MADE[made](tabKey(this.prefix, 1)))
     const report = joinedText([opened, read.report])
     return { report: `${tab.key} (browser): ${report}`, state: read.state, missed: false }
+  }
+
+  /** An app by its name, in the place of an address: it is read as its first step is to be known. */
+  private async visit(input: Input, last = true): Promise<Done> {
+    const name = text(input, 'app') ?? text(input, 'url')
+    if (name === null) throw new Error('`open` needs the name of an `app`')
+    const { tab } = await this.ports.tabs.forOpen(null, false, name)
+    const whole = async (): Promise<Done> => {
+      const read = await this.read(tab)
+      const report = joinedText([`Opened ${tab.key}.`, read.report])
+      return { report, state: read.state, missed: false }
+    }
+    return last
+      ? whole()
+      : { report: `Opened ${tab.key}.`, state: null, missed: false, later: whole }
   }
 
   /** `last`: nothing follows it in its call. An app's window takes a while to read, so it is read
@@ -298,6 +313,7 @@ export class HandActs<T extends KeyedTab> {
     const action = STEP_ACTIONS.find((name) => name === step['action'])
     if (action === undefined) throw new Error('a step has no action')
     if (action === 'interact') return this.interact(step, last)
+    if (action === 'open' && this.ports.where === 'app') return this.visit(step, last)
     return this.doers[action](step)
   }
 }

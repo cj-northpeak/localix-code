@@ -34,6 +34,8 @@ export interface WingPort {
   readonly now: (now: WingNow) => void
   /** The person's preferences as this page keeps them, which Wing's page goes by too. */
   readonly looks: (kept: string) => void
+  /** Hears what the person has chosen in Wing's own window (`takeChosen`), until the returned call. */
+  readonly chosen: (heard: (chosen: string) => void) => () => void
   /** Hears each text sent from there to a new chat here, until the returned call. */
   readonly chats: (heard: (text: string) => void) => () => void
 }

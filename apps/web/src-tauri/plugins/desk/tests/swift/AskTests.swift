@@ -91,10 +91,18 @@ struct AskTests {
         let asked = [
             ("around", "{}"), ("around", #"{"waits":"Saved","within":5000}"#), ("outline", #"{"place":"system"}"#),
             ("outline", #"{"at":{"x":1,"y":1,"width":2,"height":2}}"#), ("act", "{}"), ("keys", "{}"), ("press-command", "{}"), ("chosen", "{}"),
+            ("where", "{}"),
         ]
         for (what, args) in asked {
             let came = await withCheckedContinuation { told in front.ask(what, Data(args.utf8)) { told.resume(returning: $0) } }
             #expect(came == .failure(.closed))
         }
+    }
+
+    /// Nothing is opened by it.
+    @MainActor @Test func anAppWithNoNameIsNotOpened() async {
+        let front = Front(clipboard: Paste(on: .withUniqueName(), press: { _ in }, touches: { 0 }))
+        let came = await withCheckedContinuation { told in front.ask("go", Data(#"{"quiet":true}"#.utf8)) { told.resume(returning: $0) } }
+        #expect(came == .failure(Words("the question is not as it is asked: it has no `app`")))
     }
 }

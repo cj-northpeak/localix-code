@@ -48,6 +48,7 @@ function voiced() {
     finish: () => void did.push('finish'),
     cancel: () => void did.push('cancel'),
     keep: () => void did.push('keep'),
+    waits: () => false,
   }
   return { voice, did }
 }
@@ -120,8 +121,8 @@ test('why a voice ended is said for a while; what the person can mend stays unti
   expect(talk.state().fell).toBeNull()
 })
 
-const press = (key: string, more: { readonly metaKey?: true } = {}) =>
-  document.body.dispatchEvent(
+const press = (key: string, more: { readonly metaKey?: true } = {}, at: Element = document.body) =>
+  at.dispatchEvent(
     new page.KeyboardEvent('keydown', {
       key,
       bubbles: true,
@@ -137,7 +138,6 @@ test('Return and Escape are the voice’s while one is heard, and no button is p
     empty: () => true,
     enter: () => void did.push('enter'),
     deed: (at) => void did.push(`deed ${at}`),
-    row: () => false,
     refuse: () => false,
     voice: () => speaks,
     write: null,
@@ -154,6 +154,29 @@ test('Return and Escape are the voice’s while one is heard, and no button is p
   press('Escape')
   stop()
   expect(did.slice(2, 5)).toEqual(['enter', 'deed 0', 'leave'])
+})
+
+test('the keys of an open menu are its own: Return picks there, and Escape shuts it alone', () => {
+  const { did } = voiced()
+  const stop = spotKeys(true, {
+    empty: () => true,
+    enter: () => void did.push('enter'),
+    deed: () => undefined,
+    refuse: () => false,
+    voice: () => null,
+    write: null,
+    anew: () => undefined,
+    leave: () => void did.push('leave'),
+  })
+  const menu = document.createElement('div')
+  menu.setAttribute('role', 'menu')
+  menu.addEventListener('keydown', (event) => event.preventDefault())
+  document.body.append(menu)
+  press('Enter', {}, menu)
+  press('Escape', {}, menu)
+  menu.remove()
+  stop()
+  expect(did).toEqual([])
 })
 
 test('let go before the microphone has opened it is off, but for who went to answer the system', () => {

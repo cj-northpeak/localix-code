@@ -126,16 +126,16 @@ public func shot(
     }
 }
 
-/// `from` is copied before this returns.
+/// `from` is copied before this returns; `how` is a `Placing`.
 @_cdecl("localix_desk_put")
 public func put(
-    _ desk: UInt64, _ from: UnsafePointer<UInt8>, _ size: Int, _ after: Bool,
+    _ desk: UInt64, _ from: UnsafePointer<UInt8>, _ size: Int, _ how: Int32,
     _ to: UnsafeMutableRawPointer,
     _ tell: @escaping @Sendable @convention(c) (UnsafeMutableRawPointer, Int32) -> Void
 ) {
     let (told, text) = (Told(to: to), String(decoding: UnsafeBufferPointer(start: from, count: size), as: UTF8.self))
     guard #available(macOS 13, *) else { return tell(to, Untaken.untaken.rawValue) }
-    onMain { front(desk).put(text, after: after) { tell(told.to, $0?.rawValue ?? 0) } }
+    onMain { front(desk).put(text, Placing(rawValue: how) ?? .instead) { tell(told.to, $0?.rawValue ?? 0) } }
 }
 
 @available(macOS 13, *)

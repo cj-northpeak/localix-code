@@ -1,72 +1,82 @@
 /**
- * A window that is left loses nothing: its talk waits for its app, one for each, until the person
- * begins a new one; an agent at work goes on in the stack and reaches only the window it was asked
- * in; and what is done with gives its hold back.
+ * A window that is left loses nothing: its talk goes on with the person from app to app, and left for
+ * long waits for the apps it was in, until the person begins a new one; an agent at work goes on in the
+ * stack; and what is done with gives its hold back.
  */
-import { expect, test } from 'bun:test'
-
-import type { SessionView } from '@localix-code/contracts'
+import { afterEach, expect, setSystemTime, test } from 'bun:test'
 
 import { askHands, handsAskNow } from '../src/spot/hands-ask.ts'
 import type { Look } from '../src/spot/spot-port.ts'
-import { SpotTalk } from '../src/spot/spot-talk.ts'
+import { STILL_MS } from '../src/spot/spot-kept.ts'
 import { atRest } from '../src/spot/spot-state.ts'
-import { LOOK, machine, opened, shell, turns } from './support/spot.ts'
+import { LOOK, NOW, opened, turns } from './support/spot.ts'
+import { begun, inApp, titled, turn } from './support/spot-begun.ts'
 
-const turn = (state: 'idle' | 'running'): Pick<SessionView, 'turn'> => ({
-  turn: { state, since: null, stopReason: state === 'idle' ? 'end_turn' : null },
-})
-const titled = (title: string, window = 'w1', text = LOOK.text): Look => ({
-  text,
-  window,
-  spot: { ...LOOK.spot, window: { ...LOOK.spot.window, title } },
-})
-/** The same place in another app. */
-const inApp = (name: string, look: Look = LOOK): Look => ({
-  ...look,
-  window: name,
-  spot: { ...look.spot, app: { id: name, name } },
-})
+afterEach(() => void setSystemTime())
 
-function begun(again?: () => Look | null) {
-  const at = machine()
-  const sh = shell(again)
-  const due: (() => void)[] = []
-  const wait = (run: () => void) => (due.push(run), () => undefined)
-  const talk = new SpotTalk(at.store, sh.port, () => ['en'], wait)
-  const now = () => [String(talk.state().session), talk.state().asked]
-  /** Asked in a place and left; the agent goes on where nothing says it is done. */
-  const asks = async (look: Look, desk: number, session: string, done: boolean) => {
-    sh.tell(opened(look, desk))
-    if (talk.state().session === null) at.answer()
-    talk.press('fix')
-    await turns()
-    at.tells(session, turn('running'))
-    if (done) at.tells(session, turn('idle'))
-    talk.leave()
-    at.answer()
-  }
-  return { ...at, ...sh, talk, now, asks, due }
-}
-
-test('each app has its own talk, whatever window and page it shows', async () => {
-  const { tell, talk, now, asks } = begun()
+test('one talk goes on from app to app, and is of both', async () => {
+  const { tell, talk, now, asks, called } = begun()
   await asks(titled('Cats'), 1, 's1', true)
-  await asks(inApp('Slack'), 2, 's2', true)
-  // How many are unread says nothing of which conversation it is.
-  tell(opened(titled('Cats (3)'), 3))
-  expect(now()).toEqual(['s1', 'fix'])
-  talk.leave()
-  tell(opened(inApp('Slack'), 4))
-  expect(now()).toEqual(['s2', 'fix'])
-  talk.leave()
-  // Another conversation in another window: the talk goes on, and the buttons are offered for it.
-  tell(opened(titled('Birds', 'w9'), 5))
+  tell(opened(inApp('Slack'), 2))
   expect(now()).toEqual(['s1', null])
-  // Nothing was asked this time, and it is there the next all the same.
-  talk.leave()
-  tell(opened(titled('Birds', 'w9'), 6))
+  talk.press('fix')
+  await turns()
+  expect(talk.places.under('s1').map(({ app, desk }) => [app.name, desk])).toEqual([
+    ['Mail', 1],
+    ['Slack', 2],
+  ])
+  // The agent still reaches the app before.
+  expect(called).not.toContain('release 1')
+})
+
+test('however long after and wherever, it goes on, and what can be done there is offered', async () => {
+  const { tell, talk, now, asks, writes } = begun()
+  await asks(titled('Cats'), 1, 's1', true)
+  setSystemTime(Date.now() + 20 * STILL_MS)
+  tell(opened(inApp('Slack'), 2))
   expect(now()).toEqual(['s1', null])
+  writes('s1', 'half a')
+  talk.leave()
+  tell(opened(titled('Birds', 'w9'), 3))
+  expect(now()).toEqual(['s1', null])
+})
+
+test('each project has its own session, and Localix Code’s open one says which', async () => {
+  const { tell, talk, now, asks, answer } = begun()
+  const inBlog = {
+    ...opened(inApp('Slack'), 2),
+    now: { ...NOW, project: '/w/blog', folder: '/w/blog' },
+  }
+  await asks(LOOK, 1, 's1', true)
+  tell(inBlog)
+  answer()
+  expect(now()[1]).toBeNull()
+  talk.press('fix')
+  await turns()
+  talk.leave()
+  answer()
+  tell(opened(titled('Birds'), 3))
+  expect(now()[0]).toBe('s1')
+  // Chosen in the window it stands until another is opened there.
+  talk.work('/w/blog')
+  expect(now()).toEqual(['s3', 'fix'])
+  talk.leave()
+  tell(opened(titled('Birds'), 4))
+  expect([now()[0], talk.state().now?.folder]).toEqual(['s3', '/w/blog'])
+})
+
+test('what is read goes along to another app, and a text to put in does not', async () => {
+  const { tell, tells, talk, now, answer } = begun()
+  tell(opened(titled('Cats'), 1))
+  answer()
+  const session = talk.state().session ?? ('' as never)
+  talk.post({ type: 'prompt', session, key: 'k' as never, parts: [{ kind: 'text', text: 'hi' }] })
+  await turns()
+  tells('s1', turn('running'))
+  tells('s1', turn('idle'))
+  talk.leave()
+  tell(opened(inApp('Slack', { ...LOOK, text: '' }), 2))
+  expect(now()).toEqual(['s1', 'own'])
 })
 
 test('of another text the talk goes on, and the buttons are offered anew', async () => {
@@ -86,7 +96,7 @@ test('in a field they went to since, the buttons are for that field', async () =
   expect(now()).toEqual(['s1', null])
 })
 
-test('words that were not sent wait in their app', () => {
+test('words that were not sent wait, wherever it is opened next', () => {
   const { tell, talk, now, answer, writes } = begun()
   tell(opened(titled('Cats'), 1))
   answer()
@@ -94,9 +104,6 @@ test('words that were not sent wait in their app', () => {
   talk.leave()
   answer()
   tell(opened(inApp('Slack'), 2))
-  expect(now()).toEqual(['s2', null])
-  talk.leave()
-  tell(opened(titled('Cats'), 3))
   expect(now()).toEqual(['s1', null])
 })
 
@@ -106,7 +113,7 @@ test('left at work it goes on in the stack, and says it is done until they come 
   const [work] = talk.state().works
   expect(talk.state().stage).toBe('gone')
   expect(work).toMatchObject({ session: 's1', desk: 1, app: { name: 'Mail' }, ended: false })
-  expect(talk.under('s1')?.desk).toBe(1)
+  expect(talk.places.under('s1').at(-1)?.desk).toBe(1)
   // Its place is drawn anew at once, so nothing blinks.
   expect(called).toEqual(['folds'])
   tells('s1', turn('idle'))
@@ -114,11 +121,11 @@ test('left at work it goes on in the stack, and says it is done until they come 
   tell(opened(titled('Sent'), 2, 1))
   expect(now()).toEqual(['s1', 'fix'])
   talk.leave()
-  // Read, it is behind the folded window's button, and in the stack where the window is open elsewhere.
+  // Read, it is behind the folded window's button, and goes on where that is opened next.
   expect(called.at(-1)).toBe('folds')
   expect(atRest(talk.state().works)).toEqual([])
   tell(opened(inApp('Slack'), 3))
-  expect(talk.state().works).toMatchObject([{ session: 's1', seen: true }])
+  expect([talk.state().works, now()[0]]).toEqual([[], 's1'])
 })
 
 test('put away from the stack, a talk is still its app’s', async () => {
@@ -206,25 +213,6 @@ test('the person who goes on in the app folds the window, and one who chooses th
   expect(await touches(page)).toBe('gone')
 })
 
-test('folded, it says what has ended for a moment, and is lines under the pointer', async () => {
-  const { tell, tells, talk, asks, due } = begun()
-  await asks(LOOK, 1, 's1', false)
-  due.length = 0
-  tells('s1', turn('idle'))
-  expect(talk.state().news).toBe(true)
-  for (const run of due.splice(0)) run()
-  expect(talk.state().news).toBe(false)
-  tell({ kind: 'pointed', is: true })
-  expect(talk.state().pointed).toBe(false)
-  for (const run of due.splice(0)) run()
-  expect(talk.state().pointed).toBe(true)
-  // On its way past the pointer changes nothing.
-  tell({ kind: 'pointed', is: false })
-  tell({ kind: 'pointed', is: true })
-  for (const run of due.splice(0)) run()
-  expect(talk.state().pointed).toBe(true)
-})
-
 test('put away, the folded window is back the next time it is opened', () => {
   const { tell, talk, called } = begun()
   talk.hide()
@@ -273,8 +261,8 @@ test('brought back from the corner, its agent goes on in the hold it began in', 
   expect(talk.isOpen('s1')).toBe(true)
   // However long its question waited, what it was about can still be done.
   tells('s1', turn('running'))
-  for (const run of due) run()
-  expect(talk.under('s1')?.desk).toBe(1)
+  for (const each of due) each()
+  expect(talk.places.under('s1').at(-1)?.desk).toBe(1)
   expect(called).not.toContain('release 1')
   talk.leave()
   expect(talk.isOpen('s1')).toBe(false)
@@ -285,7 +273,7 @@ test('brought back from the corner, its agent goes on in the hold it began in', 
   talk.press('fix')
   await turns()
   tells('s1', turn('running'))
-  expect(talk.under('s1')?.desk).toBe(3)
+  expect(talk.places.under('s1').at(-1)?.desk).toBe(3)
   expect(called).not.toContain('release 1')
   tells('s1', turn('idle'))
   expect(called.at(-1)).toBe('release 1')
@@ -299,22 +287,39 @@ test('the shortcut in a window that is worked in brings its talk, whatever the p
 })
 
 test('two agents work at once, each in its own window', async () => {
-  const { talk, asks } = begun()
+  const { tell, tells, talk, asks, answer } = begun()
   await asks(titled('Cats'), 1, 's1', false)
-  await asks(inApp('Slack'), 2, 's2', false)
+  tell(opened(inApp('Slack'), 2))
+  talk.anew()
+  answer()
+  talk.press('fix')
+  await turns()
+  tells('s2', turn('running'))
+  talk.leave()
   expect(talk.state().works.map(({ session }) => String(session))).toEqual(['s1', 's2'])
-  expect([talk.under('s1')?.desk, talk.under('s2')?.desk]).toEqual([1, 2])
+  expect([talk.places.under('s1').at(-1)?.desk, talk.places.under('s2').at(-1)?.desk]).toEqual([
+    1, 2,
+  ])
 })
 
-test('a new session begins the app anew', async () => {
+test('only New Session begins anew, and those before are gone back to', async () => {
   const { tell, talk, now, asks, answer, of } = begun()
   await asks(LOOK, 1, 's1', true)
   tell(opened(LOOK, 2))
   talk.anew()
-  expect(of('session.delete')).toEqual([{ type: 'session.delete', id: 's1' as never }])
   if (talk.state().session === null) answer()
   expect(now()).toEqual(['s2', null])
+  // Nothing was asked in it yet, and it is the one that goes on all the same.
   talk.leave()
-  tell(opened(LOOK, 3))
+  tell(opened(inApp('Slack'), 3))
   expect(now()).toEqual(['s2', null])
+  talk.press('fix')
+  await turns()
+  expect(of('session.delete')).toEqual([])
+  talk.pick('s1')
+  expect([...now(), talk.state().desk]).toEqual(['s1', 'fix', 3])
+  expect(talk.history.all().map(({ session }) => String(session))).toEqual(['s2', 's1'])
+  talk.leave()
+  tell(opened(LOOK, 4))
+  expect(now()[0]).toBe('s1')
 })
