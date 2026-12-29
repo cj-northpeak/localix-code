@@ -1,27 +1,63 @@
 /**
- * A question that can be answered aloud: the card that asks says what a yes and a no do, and the
- * composer it stands in hears them (`hands-free.ts`). Anywhere else it is answered by hand alone.
+ * A question that can be answered aloud: the card that asks says what to say and does with what it
+ * hears, and the composer it stands in listens for it (`hands-free.ts`). By hand it is answered as ever.
  */
-import { createContext, useContext, useEffect, useRef } from 'react'
+import { createContext, useContext, useEffect, useId, useRef } from 'react'
+
+import { answerIn } from './spoken-words.ts'
+
+/** What an utterance was to the question: its answer; a part of it, with more to come; nothing. */
+type Heard = 'answer' | 'more' | 'none'
 
 export interface VoiceAnswer {
-  readonly yes: () => void
-  readonly no: () => void
+  /** What to say, to a person; the first is enough alone. */
+  readonly hints: readonly string[]
+  readonly hears: (text: string) => Heard
+  /** Shows which answer it would be, while it is still being said. */
+  readonly leans?: (text: string) => void
 }
 
-const AnswerContext = createContext<((answer: VoiceAnswer | null) => void) | null>(null)
+/** The question as its composer has it; `id`: another one is listened to anew. */
+export interface VoiceAsks extends VoiceAnswer {
+  readonly id: string
+}
+
+const AnswerContext = createContext<((asks: VoiceAsks | null) => void) | null>(null)
 
 export const VoiceAnswerProvider = AnswerContext.Provider
 
-/** For as long as the question stands; null, a yes would not be enough of an answer to it. */
+/** For as long as the question stands; null, it takes no spoken answer. */
 export function useVoiceAnswer(answer: VoiceAnswer | null): void {
   const put = useContext(AnswerContext)
+  const id = useId()
   const latest = useRef(answer)
   latest.current = answer
-  const isAnswerable = answer !== null
+  const hints = answer?.hints.join('\n') ?? null
   useEffect(() => {
-    if (put === null || !isAnswerable) return undefined
-    put({ yes: () => latest.current?.yes(), no: () => latest.current?.no() })
+    if (put === null || hints === null) return
+    put({
+      id,
+      hints: hints.split('\n'),
+      hears: (text) => latest.current?.hears(text) ?? 'none',
+      leans: (text) => latest.current?.leans?.(text),
+    })
+  }, [put, id, hints])
+  useEffect(() => {
+    if (put === null || hints === null) return undefined
     return () => put(null)
-  }, [put, isAnswerable])
+    // Not at each step of one question: what stands then is that same question.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [put, hints === null])
 }
+
+/** One that a yes or a no is enough for. */
+export const yesOrNo = (yes: () => void, no: () => void): VoiceAnswer => ({
+  hints: ['Say “yes” or “no”'],
+  hears: (text) => {
+    const said = answerIn(text)
+    if (said === null) return 'none'
+    if (said) yes()
+    else no()
+    return 'answer'
+  },
+})

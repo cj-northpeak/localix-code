@@ -9,6 +9,7 @@ import { DEEDS } from './deeds.ts'
 import { ideaIn } from './idea.ts'
 import { unnumbered } from './mend.ts'
 import { PUT_FENCE } from './result.ts'
+import { askedIn } from './spot-face.ts'
 
 const known = new WeakMap<Item, Item>()
 
@@ -54,3 +55,7 @@ export function shownSession(session: SessionView): SessionView {
   })
   return { ...session, items }
 }
+
+/** What a session is called: the last question in it. Empty, nothing was asked. */
+export const titleOf = (session: SessionView | undefined): string =>
+  session === undefined ? '' : askedIn(shownSession(session).items)

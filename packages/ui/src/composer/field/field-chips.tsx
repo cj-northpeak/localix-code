@@ -29,6 +29,8 @@ export interface Standing {
 export interface SpokenWords {
   readonly key: object
   readonly after: boolean
+  /** Nothing else is in the field. */
+  readonly first: boolean
 }
 
 export const NOTHING: Standing = { chips: [], awaited: [], spoken: null }
@@ -63,7 +65,7 @@ export const FieldChips = memo(function FieldChips(props: {
       {spoken === null
         ? null
         : createPortal(
-            <LiveWords dictation={dictation} after={spoken.after} />,
+            <LiveWords dictation={dictation} after={spoken.after} first={spoken.first} />,
             hostOf(spoken.key),
             keyOf(spoken.key),
           )}

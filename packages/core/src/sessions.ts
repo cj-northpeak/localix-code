@@ -16,18 +16,18 @@ import type {
   CoreIntent,
   HarnessId,
   ItemId,
-  OptionView,
   OwnStart,
   SessionId,
   ViewId,
 } from '@localix-code/contracts'
 
 import type { CallError } from './link.ts'
+import { goesAlone } from './alone.ts'
 import { initialOptions, syncDraftModel } from './draft.ts'
 import { describe, refused } from './errors.ts'
 import { launched, launchFailed } from './launch.ts'
 import { closeLocal, evictOverflow, freshView, touchOpen } from './open.ts'
-import { chosenOf, commandsOf, onOptionIntent, optionsOf } from './options.ts'
+import { chosenOf, commandsOf, optionsOf } from './options.ts'
 import { onPrompt } from './prompts.ts'
 import { noteModel } from './prefs.ts'
 import { harnessOf } from './session-meta.ts'
@@ -77,7 +77,7 @@ const ownOptions = ({ options }: OwnStart): InitialSessionConfigOption[] =>
 function newMeta(harness: HarnessId | null, own: boolean): Pick<NewSessionRequest, '_meta'> {
   const meta = {
     ...(harness ? { 'ai.localix/harness': { id: harness } satisfies HarnessPick } : {}),
-    ...(own ? { 'ai.localix/kind': 'system' satisfies SessionKind } : {}),
+    ...(own ? { 'ai.localix/kind': 'aside' satisfies SessionKind } : {}),
   }
   return Object.keys(meta).length === 0 ? {} : { _meta: meta }
 }
@@ -121,23 +121,6 @@ function initialChosenMode(
   return mode.value === remembered || mode.value === chosenOf(tx, mode.id)
     ? { option: mode.id, value: mode.value }
     : null
-}
-
-/** Modes in which an agent goes on by itself and asks only for what is past its bounds, the best
- *  first; full access is never one of them. */
-const ALONE = ['auto', 'agent', 'acceptEdits', 'build', 'code'] as const
-/** A mode's name: some agents give it as an address that ends in it. */
-const modeName = (value: string): string => value.slice(value.lastIndexOf('#') + 1)
-
-/** A window's own session is asked for one thing after another: it begins in a mode that does not
- *  stop at each step; an agent with none stays in its own. */
-function goesAlone(tx: Tx, session: SessionId, options: readonly OptionView[]): void {
-  const mode = options.find((option) => option.category === 'mode')
-  if (mode === undefined || !('choices' in mode)) return
-  const values = mode.choices.groups.flatMap((group) => group.values.map(({ value }) => value))
-  const value = ALONE.flatMap((name) => values.filter((one) => modeName(one) === name))[0]
-  if (value !== undefined && value !== mode.value)
-    onOptionIntent(tx, { type: 'option', session, option: mode.id, value })
 }
 
 export function onCreated(tx: Tx, tag: Extract<Tag, { kind: 'new' }>, result: unknown): void {

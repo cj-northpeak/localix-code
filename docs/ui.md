@@ -1114,7 +1114,7 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   - *an answer*, under what was asked. The field and what is done next are one row below it: …, Copy, and Insert for a
     text. A short answer stays short, and a long one is shown while it comes.
 - **An answer is read from its top**, also while the rest comes, and alone: its steps and the talk before it are
-  behind a press on what was asked (the head's name with its arrow, `spot-head.tsx`), which shows all of it from its end.
+  behind Whole Session, the first button at the end of its head (`spot-head.tsx`), which shows all of it from its end.
   In a fresh window that line is there only for what is chosen in the app.
 - **The project is always said** (`spot-project.tsx`), at the end of the fresh window's line: the agent works with its files and rules. A
   press shows the ones the person has sessions in, the last ones first and temporary folders left out; the one
@@ -1133,11 +1133,20 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   the app does not fold the window: the person points at what they speak of. One that is left keeps what was heard. Why a
   voice ended stands in the buttons' place for a moment, with Allow… where the system said no. With no language here yet the
   question which to bring is the window itself, as every dialog is there (`dialog-shell.tsx`).
-- **Who talks by voice needs no key** (`voice/hands-free.ts`; Settings › Voice, or … in Wing; in every composer alike): the microphone opens as the person opens the window,
-  a pause sends what was said (longer after a word nobody ends with), and it opens again after the answer, until nobody
-  has said a word for eight seconds. While it only waits, the microphone is quiet on a veil and all the buttons are there; what is done by hand
-  shuts it. A yes or a no, the whole of what was said, answers a question that stands (a line under it says so), and "new session", "thanks" and "stop" are the
-  window's own. In a chat it goes on only after a message that was spoken. It never listens while the agent works.
+- **Who talks by voice needs no key** (`voice/hands-free.ts`; Settings › Voice, Talk by Voice in the palette, or … in Wing; in every composer alike):
+  a pause sends what was said (longer after a word nobody ends with), and after every answer, to a spoken message or a typed one, the
+  microphone opens again by itself, until nobody has said a word for eight seconds. It opens with Wing's window and with a new chat too. It listens once
+  for an answer, in the chat in front alone (`voice/in-front.ts`): one that came while the person was in another app, behind a tab or
+  under a dialog is listened after as they are back. While it only waits, the microphone is quiet on a veil and all the buttons are
+  there; any key typed, press or paste shuts it, and the keyboard does all it ever did. It never listens while the agent works. "New session",
+  "thanks" and "stop" are the window's own; in Wing so are "previous session" and "insert".
+- **Every question of an agent is answered aloud as well as by hand** (`dock/ask-voice.ts`, `voice/voice-asked.tsx`), in a chat, in Wing and in its folded stack. A line under the
+  question says what to say and shows what is heard; when nobody spoke, the microphone stays there to press. A permission takes yes (for this once), no, always, a number or
+  an answer's words; questions the same step by step, any other words as the person's own answer where there is a field for one, and "next", "back", "skip"; a
+  form value by value, or a field's name and its value. Only the whole of what was said counts, and what fits two answers, or may mean the opposite,
+  answers nothing and is listened for again. A secret is typed and never said, and what guards the computer itself (a device let in, a thing deleted for good) is
+  pressed. Over a question Return and Escape are the voice's while somebody speaks, and the question's again after. A question that comes in the middle of
+  a spoken message waits over the field, as it does for a typed one. One place listens at a time.
 - **It grows by what it holds**, up to a height it scrolls from, and never past its page. On the Mac a large change
   of height glides in 200 ms from its foot; a line more, another width and anything under Reduce Motion is there at once. A text with no mistakes
   is a word in the line and no more.
@@ -1153,9 +1162,11 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   written and not sent as well: "open Cyprix", then "press Start" there. Only New Session (⌘N, +) begins another. An agent that failed
   ends none. The last answer is still read for a quarter of an hour, in any app; then, or where words are chosen, the buttons are there, and the
   session goes on under them. A text to put in stands only where it is of what stands there now.
-- **The sessions are one small stack** (`spot-sessions.tsx`): the picture of the app in front, and peeking out behind it
-  those the sessions before were in last, two at most. A press lists them, the last one first: the app's picture with its mark, what was asked last, and the
-  project where it is another one. A pick goes on with it over the app in front.
+- **The window's title is the way from one session to another** (`spot-sessions.tsx`): the picture of the app in front, those the sessions
+  before were in peeking out behind it, what was asked, and an arrow down. A press, or ⇧⌘A, lists them all, each by its app's picture, what was asked in
+  it last, and when; it is there at work too, and by voice "previous session" does it. With one session alone it is a plain title, with no arrow.
+- **The sessions outlast the window** (`spot-shelf.ts`): started again, or localixd was, it has them all, and one is opened as it is gone back
+  to. Written down are what was asked, its app and folder, and never what an app showed.
 - **Its agent goes from app to app** (`spot-places.ts`): it opens one by its name with the `window` tool, and the window is there with it; the
   apps it has been in stay tabs of the tool. Where the person is at something else by then, the app opens behind that.
 - **A text for the app is drawn as one** (`spot-result.tsx`): a corrected word on a veil, given back
@@ -1483,11 +1494,18 @@ wait.
 - **A voice's words come as they are heard** (`voice/live-words.tsx`, `voice.css`): in the field at the caret, each new one
   fades in, in the soft ink until it is sure, then the text's own. One the computer thinks better of is exchanged in place, so the
   line never jumps, and as the voice ends the same words are the message's in the same frame. The words are what a person
-  watches: no wave runs and no clock counts (owner, 2026-12-28). The line under them
-  holds one button (`toolbar.tsx`, `RoundButton`): the microphone while nothing is written, Send once something is, a check
-  while a voice is heard, with a soft ring as wide as the voice is loud (`voice-done.tsx`) and the other tools out of sight.
-  "Listening…" breathes until the first word; in a full field the lines glide up and the first fades as it leaves.
-  Escape drops the voice. Only a running turn's Stop has the microphone beside it.
+  watches: no strip of a wave runs under them and no clock counts (owner, 2026-12-28). The line under them
+  holds one button (`toolbar.tsx`, `RoundButton`): the microphone while nothing is written, Send once something is, and
+  while a voice is heard the voice itself (`voice-bars.tsx`; owner, 2026-12-29), with the other tools out of sight: five short lines as high as it is
+  loud, the outer ones a moment behind the middle one; dots in silence, and a check under the pointer, which is what a press does.
+  Under Reduce Motion they stand, and are the clearer the louder.
+- **It is seen when it is the person's turn, and what they may say** (owner, 2026-12-29): as the microphone opens by itself a thin light runs once round the
+  edge of the place that listens (`voice-edge.tsx`), and no more; until the first word a low swell goes through the dots from the
+  middle out every 2.4 s, and the words that say what may be said (`voice-hints.tsx`) stand where the message will, a light passing over them, the next line rising into
+  their place as it has gone by: "Listening…", "Ask about Re: Invoices", "Say “thanks” to stop". Under a question they are its answers, the one that
+  is being said is lit in the list before it is given, and words that answer nothing are told: "Didn’t catch that". The first line is enough alone, and under
+  Reduce Motion it stands. All of it goes with the first word. In a full field the lines glide up and the first fades as it leaves.
+  Escape drops a voice. Only a running turn's Stop has the microphone beside it.
 - **Frequent things don't animate:**
   - typing into suggestions;
   - moving between buttons;

@@ -82,7 +82,7 @@ Then open [code.localix.ai](https://code.localix.ai) or the Android app with the
 | Figma | A frame turned into code, or a screen drawn as real layers | [Figma](https://localix.ai/code/docs/figma) |
 | Chrome | Ask about the page in front of you, and let an agent work in it | [Chrome](https://localix.ai/code/docs/chrome) |
 
-In every one of them you can speak a message instead of typing it. Your computer turns the speech into text itself, in the
+In every one of them you can speak a message instead of typing it, and answer your agent's questions aloud. Your computer turns the speech into text itself, in the
 languages you downloaded (78 to choose from), and neither the sound nor the words go anywhere else until you press Send. In the
 extensions this works on a Mac for now.
 

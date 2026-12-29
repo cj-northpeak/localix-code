@@ -63,7 +63,8 @@ const WHOLE_REM = 20
 function spokenWords(state: EditorState): SpokenWords | null {
   const spoken = spokenIn(state)
   if (spoken === null) return null
-  return { key: spoken.key, after: /\S$/.test(state.sliceDoc(0, spoken.at)) }
+  const after = /\S$/.test(state.sliceDoc(0, spoken.at))
+  return { key: spoken.key, after, first: state.doc.length === 0 }
 }
 
 export interface ComposerFieldProps {
@@ -74,14 +75,11 @@ export interface ComposerFieldProps {
   readonly underWay: boolean
 }
 
-/** What an empty field says while a voice is heard: that it listens, until the first word. */
-function useVoiceAsks(dictation: Dictation): string | undefined {
-  return useSyncExternalStore(dictation.subscribe, () => {
-    const { phase, words } = dictation.now()
-    if (phase === 'idle') return undefined
-    return words.words.length > 0 || phase === 'finishing' ? '' : 'Listening…'
-  })
-}
+/** An empty field asks for nothing while a voice is heard: what may be said stands there (`live-words.tsx`). */
+const useVoiceAsks = (dictation: Dictation): string | undefined =>
+  useSyncExternalStore(dictation.subscribe, () =>
+    dictation.now().phase === 'idle' ? undefined : '',
+  )
 
 /** How the field shows itself now; the same object while nothing of it changed. */
 function useFace(props: ComposerFieldProps, short: boolean, phone: boolean): FieldFace {

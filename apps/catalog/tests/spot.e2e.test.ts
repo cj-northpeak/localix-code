@@ -48,7 +48,7 @@ test('a long answer opens at its top, and all of the talk behind what was asked'
   ])
   expect(sizes[0]).toBe(0)
   expect(sizes[1]).toBeGreaterThan(sizes[2] ?? 0)
-  await page.getByRole('button', { name: 'Summarize' }).click()
+  await page.getByRole('button', { name: 'Whole Session' }).click()
   await expect(page.locator('.lx-spot-open')).toHaveAttribute('data-whole', 'true')
 })
 
@@ -119,14 +119,16 @@ test('the sessions before are listed by the stack, and one that is picked goes o
   await opened(page, 'sessions')
   const before = page.getByRole('menuitemradio')
   await expect(before.first()).toHaveAttribute('aria-checked', 'true')
-  const words = (await before.nth(1).textContent()) ?? ''
+  // Its title: one that is open says no time.
+  const words = ((await before.nth(1).textContent()) ?? '').replace(/\d\d:\d\d$/, '')
   // By the keys alone, which go back to the field.
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(before).toHaveCount(0)
   await expect(page.locator('.lx-composer-input')).toBeFocused()
-  await page.getByRole('button', { name: /^Sessions: / }).click()
-  await expect(before.first()).toHaveText(words)
+  // By the keys the search of sessions has in Localix Code.
+  await page.keyboard.press('Meta+Shift+A')
+  await expect(before.first()).toContainText(words)
 })
 
 for (const [way, back] of [

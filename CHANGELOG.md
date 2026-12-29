@@ -4,7 +4,7 @@
 
 - Speak a message instead of typing it. The microphone stands where Send does while nothing is written; press it, and the words come up in the field
   as you say them: soft while they may still change, then in full. Done (or Enter) puts them in the message to read over
-  and send; Escape drops them. Hold the microphone to talk only while it is held. It is the same in the app, on the web, on
+  and send; Escape drops them. While you speak the button shows your voice, so you see you are heard. Hold the microphone to talk only while it is held. It is the same in the app, on the web, on
   the phone and in VS Code, Chrome, Obsidian and Figma.
 - Your computer turns the speech into text itself. A phone and a browser send it the sound the way they send a message,
   end to end encrypted, and nothing is kept. In the extensions the computer's own microphone listens, for now on a Mac.
@@ -14,11 +14,14 @@
   stand in its field to read over and send. A short press opens and folds it as before. The microphone is also the last button
   in Wing's window, under an answer and while your agent works too. Click in the app as you talk to show what you mean:
   Wing stays. If it folds, what you said is kept.
-- Talk to your agents with no hands. In Settings › Voice choose Talk to agents by: Voice, and a pause sends what you said, the microphone
-  opens again after the answer, and “yes” or “no” answers a question. It is the same in every chat and in Wing, where the microphone opens
-  with the window; there “new session”, “thanks” and “stop” work too. Type, press a button or stay silent and it stops listening.
+- Talk to your agents with no hands. In Settings › Voice (or ⌘P, Talk by Voice) choose Talk to agents by: Voice. A pause sends what you said, and after each answer the
+  microphone opens again by itself, in every chat and in Wing, whether you spoke the last message or typed it. If you were in another app when the answer came, it
+  listens as you come back. A light round the field shows it is your turn, and the field tells what you can say. Type, press a button or stay silent and it stops listening; the keyboard works as ever.
+- Answer your agent's questions aloud: “yes”, “no” or “always” to a permission, an answer's number or its words to a question, an answer of your own, a form value by value. A line
+  under the question says what to say, and the answer lights up as you say it. In Wing it works while the window is folded too, and “insert” puts the text where you are.
 - Wing keeps one session for each project, in whatever app you open it: ask it to open an app, then say the next step there. A new one begins only
-  when you press New Session. The app's picture in Wing's window lists the sessions before, and any of them goes on with a press.
+  when you press New Session. Wing's title, with its arrow, lists the sessions before (or press ⇧⌘A, or say “previous session”), and any of them goes on with a
+  press. They are there after a restart too.
 - When an answer comes, Wing unfolds by itself so you can go on, and never takes the keyboard from what you type. Rest the pointer on the folded button to unfold it.
   Hide Wing is under …, and the open window can be dragged too.
 - Wing asks you only before it sends, pays, publishes or deletes. It no longer asks about a field or a switch that only has such a word in its name.

@@ -45,6 +45,8 @@ interface HostStart {
 export interface Small {
   /** What the empty field asks for. */
   readonly asks: string
+  /** What may be said to it, told one after another while it listens. */
+  readonly hints: readonly string[]
   /** Where the chat is read from: an answer alone from its top, all of it from its end. */
   readonly reads: ReadFrom
   /** The line under the field, in the place of the composer's tools; `model` opens their
@@ -56,8 +58,8 @@ export interface Small {
   readonly held: boolean
   /** The person has opened it to speak: the microphone opens with it, for who talks by voice. */
   readonly listens: boolean
-  /** They said a word that is for the window itself. */
-  readonly told: (command: SpokenCommand) => void
+  /** They said a word that may be for the window itself; false, there is nothing for it to do, and it is a message. */
+  readonly told: (command: SpokenCommand) => boolean
   /** A voice is heard in the field, or, null, is over. */
   readonly heard: (voice: Dictate | null) => void
   /** Why a voice ended by itself, for the window to say in its own line. */

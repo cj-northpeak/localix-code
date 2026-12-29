@@ -59,6 +59,10 @@ export const isWaiting = ({ phase, words, alone }: Dictating): boolean =>
 export const useWaits = ({ dictation }: Dictate): boolean =>
   useSyncExternalStore(dictation.subscribe, () => isWaiting(dictation.now()))
 
+/** Whether nothing was said yet: what may be said is told until then. */
+export const useSilent = ({ dictation }: Dictate): boolean =>
+  useSyncExternalStore(dictation.subscribe, () => dictation.now().words.words.length === 0)
+
 export function createDictation(): Dictation {
   let state = REST
   const listeners = new Set<() => void>()

@@ -27,9 +27,54 @@
   mask-image: linear-gradient(to bottom, transparent, black 1lh);
 }
 
-/* "Listening…" breathes until the first word is there. */
-.lx-composer:has(.lx-voice-done) .lx-composer-editor [data-asks]::before {
-  animation: lx-breathe var(--lx-loop-breathe) var(--lx-ease-standard) infinite alternate;
+/* What may be said, until the first word is there: long enough a line to be read. */
+.lx-voice-hints {
+  --lx-loop-band: var(--lx-loop-hint);
+
+  min-width: 0;
+  white-space: nowrap;
+}
+
+/* The person's turn: a light runs once round the edge. The ring is cut out of a light that turns. */
+.lx-voice-edge {
+  position: absolute;
+  inset: -1px;
+  z-index: var(--lx-z-sticky);
+  overflow: hidden;
+  padding: calc(0.75 * var(--lx-space-0));
+  border-radius: var(--lx-radius-4);
+  pointer-events: none;
+  mask:
+    linear-gradient(black, black) content-box exclude,
+    linear-gradient(black, black);
+}
+
+.lx-voice-edge > i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 200%;
+  aspect-ratio: 1;
+  background: conic-gradient(transparent 55%, var(--lx-fg) 92%, transparent);
+  opacity: 0;
+  animation: lx-voice-edge var(--lx-loop-breathe) linear;
+}
+
+@keyframes lx-voice-edge {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(-90deg);
+  }
+
+  20%,
+  70% {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(270deg);
+  }
 }
 
 /* A word comes out of a short blur, in the soft ink until it is sure. */
@@ -71,8 +116,8 @@
     scroll-behavior: auto;
   }
 
-  .lx-composer:has(.lx-voice-done) .lx-composer-editor [data-asks]::before {
-    animation: none;
+  .lx-voice-edge {
+    display: none;
   }
 }
 
@@ -90,26 +135,97 @@
   opacity: 0;
 }
 
-/* The one button while a voice is heard: the ring behind it is as wide as the voice is loud. */
+/* The one button while a voice is heard. */
 .lx-voice-done {
-  position: relative;
   display: inline-grid;
   flex: none;
 }
 
-.lx-voice-done::before {
-  position: absolute;
-  inset: 0;
-  border-radius: var(--lx-send-radius, 50%);
-  background: var(--lx-fg);
-  opacity: 0.16;
-  transform: scale(calc(1 + 0.32 * var(--loud, 0)));
-  transition: transform var(--lx-duration-item) var(--lx-ease-soft);
-  content: '';
+/* The voice in it: five lines as high as it is loud, the outer ones a moment behind the middle one. */
+.lx-voice-bars {
+  --lx-bar: var(--lx-space-0);
+
+  display: flex;
+  align-items: center;
+  gap: var(--lx-bar);
+  height: var(--lx-send-glyph, var(--lx-space-4));
 }
 
-.lx-voice-done:not([data-phase='listening'])::before {
-  transform: none;
+.lx-voice-bars > i {
+  width: var(--lx-bar);
+  height: 100%;
+  border-radius: var(--lx-bar);
+  background: currentcolor;
+  transform: scaleY(calc(0.14 + 0.86 * var(--lx-tall) * var(--lx-loud, 0)));
+  transition: transform var(--lx-duration-micro) var(--lx-ease-soft);
+}
+
+.lx-voice-bars > [data-age='0'] {
+  --lx-loud: var(--lx-loud-0, 0);
+  --lx-tall: 1;
+}
+
+.lx-voice-bars > [data-age='1'] {
+  --lx-loud: var(--lx-loud-1, 0);
+  --lx-tall: 0.76;
+}
+
+.lx-voice-bars > [data-age='2'] {
+  --lx-loud: var(--lx-loud-2, 0);
+  --lx-tall: 0.48;
+}
+
+/* Until the first word a low swell goes through the dots from the middle out. */
+.lx-voice-done[data-phase='listening'][data-silent]:not([data-loud]) .lx-voice-bars > i {
+  animation: lx-voice-swell var(--lx-loop-hint) var(--lx-ease-soft) infinite;
+}
+
+.lx-voice-done[data-phase='listening'] .lx-voice-bars > [data-age='1'] {
+  animation-delay: var(--lx-duration-micro);
+}
+
+.lx-voice-done[data-phase='listening'] .lx-voice-bars > [data-age='2'] {
+  animation-delay: calc(2 * var(--lx-duration-micro));
+}
+
+@keyframes lx-voice-swell {
+  14% {
+    scale: 1 3.4;
+  }
+
+  34% {
+    scale: 1;
+  }
+}
+
+/* The microphone is still opening, or the last words are worked out: the dots take turns. */
+.lx-voice-done:not([data-phase='listening']) .lx-voice-bars > i {
+  --lx-loud: 0;
+
+  animation: lx-breathe var(--lx-loop-breathe) var(--lx-ease-standard) infinite alternate;
+}
+
+.lx-voice-done:not([data-phase='listening']) .lx-voice-bars > [data-age='1'] {
+  animation-delay: var(--lx-duration-item);
+}
+
+.lx-voice-done:not([data-phase='listening']) .lx-voice-bars > [data-age='2'] {
+  animation-delay: calc(2 * var(--lx-duration-item));
+}
+
+.lx-voice-done .lx-voice-bars > .lx-icon {
+  display: none;
+}
+
+/* What a press does is shown to who is about to press. */
+@media (hover: hover) {
+  .lx-voice-done:not([data-waits]) .lx-send[data-live]:hover .lx-voice-bars > i {
+    display: none;
+  }
+
+  .lx-voice-done:not([data-waits]) .lx-send[data-live]:hover .lx-voice-bars > .lx-icon {
+    display: block;
+  }
 }
 
 /* One that opened by itself and only waits is quiet: nothing is to be pressed. */
@@ -136,7 +252,7 @@
   white-space: nowrap;
 }
 
-/* The microphone turns into the check in one place. */
+/* The check comes in the lines' place. */
 .lx-voice-done .lx-icon {
   animation: lx-voice-turn var(--lx-duration-item) var(--lx-ease-soft) backwards;
 }
@@ -149,9 +265,15 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lx-voice-done::before {
-    transform: none;
-    transition: none;
+  /* The loudness is said by how clear the lines are, and none moves. */
+  .lx-voice-bars > i {
+    opacity: calc(0.4 + 0.6 * var(--lx-loud, 0));
+    transform: scaleY(calc(0.2 + 0.5 * var(--lx-tall)));
+    transition-property: opacity;
+  }
+
+  .lx-voice-done[data-phase][data-phase] .lx-voice-bars > i {
+    animation: none;
   }
 
   .lx-voice-done .lx-icon {

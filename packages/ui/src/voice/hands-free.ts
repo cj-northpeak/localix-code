@@ -1,27 +1,38 @@
 /**
  * Speaking with no hands, for who talks to their agents by voice (`Preferences.talksBy`), in every
- * composer alike: a pause ends what was said and sends it, and once it is answered the microphone opens again
- * by itself, until nobody says a word for a while. A question that stands is answered by a yes or a
- * no. It opens by itself only after a message that was spoken, or in a small window the person has just
- * opened (`Small.listens`); it is shut while the agent works, and what is done by hand comes first.
+ * composer alike: a pause ends what was said and sends it, and after each answer, whether what it answers
+ * was spoken or typed, the microphone opens again by itself, until nobody says a word for a while. A
+ * question that stands is answered the same way (`voice-answer.ts`). It listens once for each answer,
+ * and only where the person is: one that came while they were elsewhere is listened after as they come
+ * back. It is shut while the agent works, and what is done by hand comes first.
  */
 import type { Item, SessionId } from '@localix-code/contracts'
-import type { RefObject } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
+import { useHost } from '../host.tsx'
 import { usePreferences } from '../lib/preferences.ts'
 import type { Small } from '../slots.tsx'
 import { useSlots } from '../slots.tsx'
 import type { Dictate } from './dictation.ts'
+import { useByHand } from './by-hand.ts'
+import { useInFront } from './in-front.ts'
+import { usePause } from './pause.ts'
+import type { SpokenCommand } from './spoken-words.ts'
+import { commandIn } from './spoken-words.ts'
 import type { Said } from './use-dictation.ts'
-import { answerIn, commandIn } from './spoken-words.ts'
-import { Utterance } from './utterance.ts'
+import type { VoiceAsks } from './voice-answer.ts'
 import { useVoice } from './voice-context.tsx'
-import type { VoiceAnswer } from './voice-answer.ts'
-import { textOf } from './words.ts'
 
-/** The sessions whose last message was spoken: an answer there is listened after. */
-const spoken = new Set<SessionId>()
+/** The sessions with something the person has not been listened to after: an answer, a question. */
+const owed = new Set<SessionId>()
+
+/** The next chat to open was asked for, to speak in. */
+let isNextOwed = false
+
+/** The person begins a new chat: it listens as it opens. */
+export const listensNext = (): void => {
+  isNextOwed = true
+}
 
 /** The composer the voice is of. */
 interface Free {
@@ -39,54 +50,13 @@ interface Free {
   /** Bumped at each message that goes. */
   readonly sent: number
   readonly send: () => void
-}
-
-/** Ends a voice that nobody ends: by a pause, or as nobody speaks. */
-function usePause({ dictation, phase, finish, cancel }: Dictate, on: boolean): void {
-  const acts = useRef({ finish, cancel })
-  acts.current = { finish, cancel }
-  useEffect(() => {
-    if (!on || phase !== 'listening') return undefined
-    const utterance = new Utterance(Date.now())
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const waits = () => {
-      clearTimeout(timer)
-      const { does, within } = utterance.due(Date.now())
-      timer = setTimeout(
-        () => {
-          // Louder since, it is not over.
-          if (utterance.due(Date.now()).within > 0) waits()
-          else if (does === 'done') acts.current.finish()
-          else acts.current.cancel()
-        },
-        // Never at once: the words told last are drawn first.
-        Math.max(within, 1),
-      )
-    }
-    const hears = () => {
-      utterance.heard(textOf(dictation.now().words), Date.now())
-      waits()
-    }
-    const stops = [
-      dictation.subscribe(hears),
-      dictation.onLoud((level) => utterance.loud(level, Date.now())),
-    ]
-    hears()
-    return () => {
-      clearTimeout(timer)
-      for (const stop of stops) stop()
-    }
-  }, [on, phase, dictation])
+  /** Where it is drawn; over other apps, in front as it is. */
+  readonly place: Element | 'over' | null
 }
 
 /** What makes it listen now, by itself; null, nothing. Another one is another reason. */
-function reasonOf(
-  { session, busy, written, covered }: Free,
-  answer: VoiceAnswer | null,
-  isOpened: boolean,
-): VoiceAnswer | 'talk' | null {
-  if (!isOpened && !spoken.has(session)) return null
-  if (covered) return answer
+function reasonOf({ busy, written, covered }: Free, asks: VoiceAsks | null): string | null {
+  if (covered) return asks === null ? null : asks.id
   return busy || written ? null : 'talk'
 }
 
@@ -99,59 +69,105 @@ function useAwaits({ sent, items }: Free): boolean {
   return now.items === items || (last !== undefined && 'echo' in last)
 }
 
-/** Whether a voice is heard in this place at all, unasked. */
-const isSeen = (small: Small | undefined): boolean => small !== undefined || document.hasFocus()
-
-/** A message goes once the words are in it; one that was typed ends the talk by voice. */
-function useSends({ session, sent, send }: Free, isOpened: RefObject<boolean>): () => void {
+/** A message goes once the words are in it. */
+function useSends(send: () => void): () => void {
   const [count, setCount] = useState(0)
   const latest = useRef(send)
   latest.current = send
-  const isSpoken = useRef(false)
   useLayoutEffect(() => {
-    if (count === 0) return
-    isSpoken.current = true
-    latest.current()
+    if (count > 0) latest.current()
   }, [count])
-  const last = useRef(sent)
-  useEffect(() => {
-    if (last.current === sent) return
-    last.current = sent
-    if (isSpoken.current) spoken.add(session)
-    else {
-      spoken.delete(session)
-      isOpened.current = false
-    }
-    isSpoken.current = false
-  }, [sent, session, isOpened])
   return () => setCount((value) => value + 1)
 }
 
-/** Returned: takes how the question that stands is answered (`useVoiceAnswer`). */
-export function useHandsFree(free: Free): (answer: VoiceAnswer | null) => void {
-  const { voice, said, busy } = free
+/** What a chat does of what is said to it; the small window over other apps does its own (`Small.told`). */
+function useOwnWords({ session, busy }: Free): (command: SpokenCommand) => boolean {
+  const host = useHost()
+  const { small } = useSlots()
+  if (small !== undefined) return small.told
+  const own: { readonly [C in SpokenCommand]?: () => void } = {
+    anew: () => {
+      listensNext()
+      host.navigate({ kind: 'home' })
+    },
+    // Heard and not sent: the microphone rests until the next answer.
+    fold: () => undefined,
+    stop: () => {
+      if (busy) host.post({ type: 'cancel', session })
+    },
+  }
+  return (command) => {
+    const act = own[command]
+    act?.()
+    return act !== undefined
+  }
+}
+
+/** Notes each thing that is to be listened after, once. */
+function useOwes(
+  { session, sent }: Free,
+  { busy, asks, byVoice }: { busy: boolean; asks: VoiceAsks | null; byVoice: boolean },
+  small?: Small,
+): void {
+  const opens = useRef(small?.listens === true)
+  useEffect(() => {
+    if (opens.current || isNextOwed) owed.add(session)
+    isNextOwed = false
+  }, [session])
+  useEffect(() => {
+    if (busy || sent > 0) owed.add(session)
+  }, [session, busy, sent])
+  // They have just chosen to talk: they are heard at once.
+  const chose = useRef(byVoice)
+  useEffect(() => {
+    if (byVoice && !chose.current) owed.add(session)
+    chose.current = byVoice
+  }, [session, byVoice])
+  const id = asks?.id
+  useEffect(() => {
+    if (id !== undefined) owed.add(session)
+  }, [session, id])
+}
+
+/** The question that stands, how a card puts it there, and whether the person talks by voice. */
+export interface HandsFree {
+  readonly asks: VoiceAsks | null
+  readonly setAsks: (asks: VoiceAsks | null) => void
+  readonly byVoice: boolean
+  /** What was said last answered nothing. */
+  readonly missed: boolean
+}
+
+export function useHandsFree(free: Free): HandsFree {
+  const { session, voice, said, covered } = free
   const { small } = useSlots()
   const { talksBy } = usePreferences()
   const languages = useVoice()?.view.languages.length ?? 0
-  const isOn = talksBy === 'voice' && languages > 0
-  const [answer, setAnswer] = useState<VoiceAnswer | null>(null)
-  // What was said was no answer: it is listened for again.
+  const byVoice = talksBy === 'voice' && languages > 0
+  const [asks, setAsks] = useState<VoiceAsks | null>(null)
+  // What was said was no answer, or not all of it: it is listened for again.
   const [again, setAgain] = useState(0)
-  const isOpened = useRef(small?.listens === true)
-  const sends = useSends(free, isOpened)
-  usePause(voice, isOn && small?.held !== true)
+  const [missed, setMissed] = useState<string | null>(null)
+  const sends = useSends(free.send)
+  const does = useOwnWords(free)
+  usePause(voice, byVoice && small?.held !== true)
+  useByHand(voice, covered)
 
-  const takes = (text: string): 'message' | 'taken' => {
-    if (!isOn || text.trim() === '') return 'message'
-    if (free.covered) {
-      const does = answerIn(text)
-      if (answer === null || does === null) setAgain(again + 1)
-      else if (does) answer.yes()
-      else answer.no()
-      return 'taken'
+  const answers = (text: string): 'taken' => {
+    const heard = asks?.hears(text)
+    setMissed(heard === 'none' ? (asks?.id ?? null) : null)
+    if (heard !== 'answer' && byVoice) {
+      owed.add(session)
+      setAgain(again + 1)
     }
-    const command = small === undefined ? null : commandIn(text)
-    if (command !== null) return (small?.told(command), 'taken')
+    return 'taken'
+  }
+  const takes = (text: string): 'message' | 'taken' => {
+    if (text.trim() === '') return 'message'
+    if (covered && asks !== null) return answers(text)
+    if (!byVoice || covered) return 'message'
+    const command = commandIn(text)
+    if (command !== null && does(command)) return 'taken'
     sends()
     return 'message'
   }
@@ -160,17 +176,31 @@ export function useHandsFree(free: Free): (answer: VoiceAnswer | null) => void {
   })
 
   const awaits = useAwaits(free)
-  const at = { ...free, busy: busy || awaits }
-  const reason = isOn ? reasonOf(at, answer, isOpened.current) : null
+  const busy = free.busy || awaits
+  useOwes(free, { busy, asks, byVoice }, small)
+  const { place } = free
+  const inFront = useInFront(
+    place === 'over' ? null : place,
+    small !== undefined || place === 'over',
+  )
+  const reason = byVoice && inFront ? reasonOf({ ...free, busy }, asks) : null
   const now = useRef(voice)
   now.current = voice
   useEffect(() => {
-    if (reason !== null && isSeen(small)) now.current.start(true)
+    if (!inFront) return undefined
+    // They went elsewhere before a word: it listens as they are back.
+    return () => {
+      if (!now.current.waits()) return
+      now.current.cancel()
+      owed.add(session)
+    }
+  }, [inFront, session])
+  useEffect(() => {
+    if (reason !== null && owed.delete(session)) now.current.start(true)
     // One that only waits ends with what it was for: a button was pressed, something is typed.
     return () => {
       if (now.current.waits()) now.current.cancel()
     }
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [reason, again, busy])
-  return setAnswer
+  }, [reason, again, busy, session])
+  return { asks, setAsks, byVoice, missed: asks !== null && missed === asks.id }
 }

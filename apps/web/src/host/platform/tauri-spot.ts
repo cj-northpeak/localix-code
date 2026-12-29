@@ -118,6 +118,9 @@ const TOLD: { readonly [K in SpotTold['kind']]: (payload: unknown) => SpotTold |
   closed: () => ({ kind: 'closed' }),
 }
 
+/** Where the window's sessions are written down. */
+const SHELF = 'lx-wing-sessions'
+
 /** How many characters round the place go to the agent: some three thousand tokens. */
 const AROUND = 12_000
 
@@ -228,6 +231,11 @@ export function tauriSpot(shell: ShellCalls, warn: (text: string) => void): Spot
       return parsed('anywhere_keep', kept, await shell.invoke('anywhere_keep', args))
     },
     unkeep: (file) => tell('anywhere_unkeep', { file }),
+    // This window's own storage: it is a program apart (`wing/`), and nothing else reads it.
+    shelf: {
+      read: () => localStorage.getItem(SHELF),
+      write: (text) => localStorage.setItem(SHELF, text),
+    },
     warn,
   }
 }

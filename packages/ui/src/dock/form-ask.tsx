@@ -8,8 +8,10 @@ import { useId, useMemo, useState } from 'react'
 
 import { Button } from '../controls/button.tsx'
 import { questionSteps, sendable } from '../lib/question-steps.ts'
+import { useVoiceAnswer } from '../voice/voice-answer.ts'
 import type { AskViewProps } from './ask-frame.tsx'
 import { AskFrame, useAnswer } from './ask-frame.tsx'
+import { formAloud } from './ask-voice.ts'
 import { complete, FIELDS, initialValues, withField } from './form-fields.tsx'
 import type { FormAsk, Values } from './question-ask.tsx'
 import { QuestionAsk } from './question-ask.tsx'
@@ -22,6 +24,16 @@ function WholeForm(props: AskViewProps<FormAsk>) {
   const prefix = useId()
   const [values, setValues] = useState<Values>(() => initialValues(ask.fields))
   const ready = complete(ask.fields, values)
+  useVoiceAnswer(
+    formAloud(
+      { fields: ask.fields, values, ready },
+      {
+        set: (field, value) => setValues((now) => withField(now, field.name, value)),
+        send: () => send(values),
+        skip,
+      },
+    ),
+  )
   return (
     <AskFrame
       place={place}

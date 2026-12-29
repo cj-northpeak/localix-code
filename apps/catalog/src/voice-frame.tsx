@@ -1,13 +1,13 @@
 /**
  * Speaking a message (`?voice=<state>`): the composer while it listens, over a stand-in for the
  * computer that tells what a real engine told (`voice-heard.ts`) at its own pace; Settings' section
- * and the first run's step. `at=<ms>` stops the voice at that moment, for a still picture;
+ * and the first run's step; and a question answered aloud, by who talks by voice. `at=<ms>` stops the voice at that moment, for a still picture;
  * `repeat` begins it again for who watches;
  * `from=page` records with the page's own microphone and hears nothing.
  */
 import { story, VOICES } from '@localix-code/fixtures'
 import { createPageStore, mount, UiScope } from '@localix-code/ui'
-import { VoiceSection, VoiceStep } from '@localix-code/ui/catalog'
+import { setPreference, VoiceSection, VoiceStep } from '@localix-code/ui/catalog'
 import { createRoot } from 'react-dom/client'
 
 import { comes, sized } from './frame.tsx'
@@ -15,10 +15,20 @@ import { computer, LAST } from './voice-computer.ts'
 
 type View = keyof typeof VOICES
 
-export const VOICE_FRAMES: Readonly<
-  Record<string, { readonly label: string; readonly view: View; readonly draws: Draws }>
-> = {
+interface Frame {
+  readonly label: string
+  readonly view: View
+  readonly draws: Draws
+  /** The chat it is in; the microphone opens there by itself. */
+  readonly chat?: string
+}
+
+export const VOICE_FRAMES: Readonly<Record<string, Frame>> = {
   speak: { label: 'Speaking, as it goes', view: 'ready', draws: 'composer' },
+  waits: { label: 'By voice, waiting for a word', view: 'ready', draws: 'composer', chat: 'long' },
+  permission: { label: 'A permission, aloud', view: 'ready', draws: 'composer', chat: 'run-ask' },
+  question: { label: 'A question, aloud', view: 'ready', draws: 'composer', chat: 'questions' },
+  form: { label: 'A form, aloud', view: 'ready', draws: 'composer', chat: 'form' },
   first: { label: 'The microphone, no language yet', view: 'none', draws: 'composer' },
   step: { label: 'The first run’s step', view: 'none', draws: 'step' },
   'step-coming': { label: 'The step, a language comes', view: 'coming', draws: 'step' },
@@ -34,12 +44,29 @@ export const VOICE_FIT = { composer: 'window', step: 'page', settings: 'page' } 
 /** What a frame of its own shows, beside the composer. */
 const PAGES = { step: <VoiceStep />, settings: <VoiceSection /> } as const
 
+/** The agent has just answered, where nothing is asked: that is listened after. */
+async function answers(store: ReturnType<typeof createPageStore>): Promise<void> {
+  const [session] = Object.values(store.snapshot().view.open)
+  if (session === undefined || session.asks.length > 0) return
+  const at = (state: 'running' | 'idle') => {
+    const turn = { ...session.turn, state }
+    store.receive({ type: 'ops', ops: [{ op: 'session.open', session: { ...session, turn } }] })
+  }
+  await comes(() => document.querySelector('[aria-label="Speak"]'))
+  at('running')
+  await new Promise((drawn) => setTimeout(drawn, 100))
+  at('idle')
+}
+
 export function drawVoice(root: HTMLElement, name: string, query: URLSearchParams): void {
   const frame = VOICE_FRAMES[name] ?? VOICE_FRAMES['speak']
   if (frame === undefined) return
   sized(query)
-  const chosen = story('composer', Date.now())
-  const until = Number(query.get('at') ?? LAST)
+  const { chat } = frame
+  const chosen = story(chat ?? 'composer', Date.now())
+  setPreference('talksBy', chat === undefined ? 'keyboard' : 'voice')
+  // One that opened by itself hears nothing, unless a moment is asked for.
+  const until = Number(query.get('at') ?? (chat === undefined ? LAST : -1))
   const post = computer((message) => store.receive(message), until)
   const store = createPageStore({
     post,
@@ -53,6 +80,7 @@ export function drawVoice(root: HTMLElement, name: string, query: URLSearchParam
   if (drawn === undefined) {
     root.className = 'catalog-frame'
     mount(root, store, query.get('from') === 'page' ? {} : { microphone: 'computer' })
+    if (chat !== undefined) return void answers(store)
     void comes(() => document.querySelector<HTMLElement>('[aria-label="Speak"]')).then((button) =>
       button?.click(),
     )

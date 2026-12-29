@@ -161,6 +161,11 @@ export interface SpotPort {
     from: string,
   ) => Promise<{ readonly file: string; readonly again: boolean }>
   readonly unkeep: (file: string) => void
+  /** What the window writes down of its own sessions, for the next time it is started. */
+  readonly shelf: {
+    readonly read: () => string | null
+    readonly write: (text: string) => void
+  }
   /** What went wrong and is not the person's to mend, for the log. */
   readonly warn: (text: string) => void
 }

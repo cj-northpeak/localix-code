@@ -32,6 +32,7 @@ import { useWaits } from '../voice/dictation.ts'
 import { useHandsFree } from '../voice/hands-free.ts'
 import { VoiceAnswerProvider } from '../voice/voice-answer.ts'
 import { VoiceAsked } from '../voice/voice-asked.tsx'
+import { VoiceEdge } from '../voice/voice-edge.tsx'
 import { useVoiceAround } from '../voice/voice-around.ts'
 import { offerCaret } from '../lib/caret.ts'
 import { useCoarse } from '../lib/screen.ts'
@@ -101,11 +102,12 @@ function useAskDefer(
 function useStanding(
   { ask: asked, askCount = 0, instead }: Pick<ComposerProps, 'ask' | 'askCount' | 'instead'>,
   sent: number,
-  written: boolean,
+  /** The person is in the middle of a message, by the keys or aloud. */
+  begun: boolean,
 ) {
   const { small } = useSlots()
   const ask = small?.ask ?? asked
-  const { deferred, setDeferred } = useAskDefer(askCount, sent, small === undefined && written)
+  const { deferred, setDeferred } = useAskDefer(askCount, sent, small === undefined && begun)
   const later = useCallback(() => setDeferred(true), [setDeferred])
   const isAsked = Boolean(ask) && !deferred
   return {
@@ -163,11 +165,12 @@ function Suggestions(props: {
 function Instead(props: {
   readonly head: ReactNode
   readonly later: (() => void) | null
+  readonly place: (node: Element | null) => void
   readonly children: ReactNode
 }) {
   const { small } = useSlots()
   return (
-    <div className="lx-composer" data-instead="">
+    <div ref={props.place} className="lx-composer" data-instead="">
       {props.head}
       <AskLaterProvider value={small === undefined ? props.later : null}>
         {props.children}
@@ -210,7 +213,7 @@ export function Composer(props: ComposerProps) {
   const { stands, waits, later, review } = useStanding(
     { ask: props.ask, askCount, instead },
     c.sent,
-    isWritten(c.draft),
+    isWritten(c.draft) || (c.voice.phase !== 'idle' && !c.voice.waits()),
   )
   const restore = useOncePanelGone(useCallback(() => offerCaret(c.field.current?.node), [c.field]))
   const write = useRestoreOnClear(Boolean(stands), c.field)
@@ -218,7 +221,8 @@ export function Composer(props: ComposerProps) {
   useVoiceAround(c.voice, covered)
   const { id, items } = session
   const written = isWritten(c.draft)
-  const answers = useHandsFree({ ...c, session: id, items, written, covered })
+  const [place, setPlace] = useState<Element | null>(null)
+  const free = useHandsFree({ ...c, session: id, items, written, covered, place })
   useComposerHandle({
     write,
     mention: c.mention,
@@ -231,16 +235,18 @@ export function Composer(props: ComposerProps) {
   const activeId = open && open.items.length > 0 ? entryId(prefix, c.suggest.active) : undefined
   if (stands) {
     return (
-      <Instead head={head} later={later}>
-        <VoiceAnswerProvider value={answers}>{stands}</VoiceAnswerProvider>
-        <VoiceAsked voice={c.voice} />
+      <Instead head={head} later={later} place={setPlace}>
+        <VoiceAnswerProvider value={free.setAsks}>{stands}</VoiceAnswerProvider>
+        <VoiceEdge voice={c.voice} place={place} />
+        <VoiceAsked {...free} voice={c.voice} foot={small !== undefined} />
         {small?.foot(() => setModelOpen(true), restore, c.voice)}
       </Instead>
     )
   }
   return (
-    <div className="lx-composer">
+    <div ref={setPlace} className="lx-composer">
       {head}
+      <VoiceEdge voice={c.voice} place={place} />
       {waits ? <AskWaitingStrip count={askCount} review={review} /> : null}
       <Suggestions c={c} idPrefix={prefix} />
       <OfferedRow implicit={c.implicit} parts={c.draft.parts} post={host.post} />

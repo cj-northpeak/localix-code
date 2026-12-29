@@ -8,6 +8,7 @@ import type { SetSessionConfigOptionRequest } from '@localix-ai/localixd-sdk'
 import type { OptionView, SessionId, SessionRow, SessionView } from '@localix-code/contracts'
 
 import { dropAccessAsks } from './access-asks.ts'
+import { goesAlone } from './alone.ts'
 import type { CallError } from './link.ts'
 import { refusedOpen } from './errors.ts'
 import { commandsOf, optionsOf, typedOf, withValue } from './options.ts'
@@ -41,7 +42,7 @@ function isPinned(tx: Tx, id: SessionId): boolean {
     if ('session' in route && route.session === id) return true
   }
   const live = tx.state.live[id]
-  // A window's own session is in no list to be opened from again: the window lets go of it.
+  // A window's own session is in no list: the window itself lets go of it.
   if (live?.own) return true
   // What localixd has not said it has is here alone.
   const here =
@@ -98,8 +99,16 @@ export function readRest(tx: Tx, id: SessionId): void {
   resume(tx, id)
 }
 
-/** Opens a session in the view and resumes it now, or once the daemon has answered. */
-export function openSession(tx: Tx, id: SessionId, cwd: string | null): void {
+/** Where a chat not listed yet (the list comes after the connection) opens: the workspace's folder when
+ *  it has one. The app's tab is one folder, and so is an editor's single-folder window. */
+function onlyFolder(tx: Tx): string | null {
+  const { folders } = tx.state.view.workspace
+  return folders.length === 1 ? (folders[0]?.path ?? null) : null
+}
+
+/** Opens a session in the view and resumes it now, or once the daemon has answered. `own`: it is the
+ *  window's own, of before. */
+export function openSession(tx: Tx, id: SessionId, cwd: string | null, own = false): void {
   const existing = liveOf(tx, id)
   if (existing) {
     touchOpen(tx, id)
@@ -107,14 +116,10 @@ export function openSession(tx: Tx, id: SessionId, cwd: string | null): void {
     return
   }
   const row = tx.state.view.sessions.find((entry) => entry.id === id)
-  // A chat not listed yet (the list comes after the connection) opens in the workspace's folder
-  // when it has one: the app's tab is one folder, and so is an editor's single-folder window.
-  const only =
-    tx.state.view.workspace.folders.length === 1 ? tx.state.view.workspace.folders[0] : null
-  const folder = row?.cwd ?? cwd ?? only?.path ?? null
+  const folder = row?.cwd ?? cwd ?? onlyFolder(tx)
   if (folder === null) return log(tx, 'warn', `session ${id} is not listed; it cannot be opened`)
   const place = row ?? { title: '', cwd: folder, harness: null }
-  tx.state = { ...tx.state, live: { ...tx.state.live, [id]: newLive(folder) } }
+  tx.state = { ...tx.state, live: { ...tx.state.live, [id]: { ...newLive(folder), own } } }
   touchOpen(tx, id)
   emit(tx, { op: 'session.open', session: freshView(id, place, 'opening') })
   evictOverflow(tx)
@@ -182,6 +187,7 @@ export function onResumed(tx: Tx, id: SessionId, result: unknown): void {
     ...(harness ? { harness } : {}),
   })
   restoreChosenMode(tx, id, options)
+  if (liveOf(tx, id)?.own) goesAlone(tx, id, options)
   onQueue(tx, id, metaOf('ResumeSessionResponse', answer, 'ai.localix/queue'))
   // What the last connection may have lost, in the order it was said.
   retake(tx, id)
@@ -192,7 +198,8 @@ export function onResumed(tx: Tx, id: SessionId, result: unknown): void {
 }
 
 /** JSON-RPC errors where retrying `session/resume` cannot succeed (not offered or gone). */
-const PERMANENT_RESUME: ReadonlySet<number> = new Set([-32601, -32002])
+const GONE = -32002
+const PERMANENT_RESUME: ReadonlySet<number> = new Set([-32601, GONE])
 
 export function onResumeFailed(tx: Tx, id: SessionId, error: CallError): void {
   if (!PERMANENT_RESUME.has(error.code)) setLive(tx, id, () => ({ resumed: false }))
@@ -204,6 +211,8 @@ export function onResumeFailed(tx: Tx, id: SessionId, error: CallError): void {
   // Nothing said here would be answered: the person says it again once the chat opens.
   setLive(tx, id, () => ({ refused: true, asks: [], taking: [], merging: null }))
   giveBack(tx, id, error)
+  // In no list, it could only be opened again to hear the same.
+  if (live?.own && error.code === GONE) closeLocal(tx, id)
 }
 
 /** Forgets a session here: deleted, or gone from the daemon. */

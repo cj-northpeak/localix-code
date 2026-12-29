@@ -57,6 +57,7 @@ test('yes and no are the whole of what was said, in any of the languages', () =>
 test('a few words are the window’s own', () => {
   expect(commandIn('Новая сессия.')).toBe('anew')
   expect(commandIn('Всё, спасибо')).toBe('fold')
+  expect(commandIn('Прошлая сессия')).toBe('before')
   expect(commandIn('Стоп!')).toBe('stop')
   expect(commandIn('Стоп-кадр сделай')).toBeNull()
 })

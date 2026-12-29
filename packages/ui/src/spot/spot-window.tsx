@@ -121,7 +121,7 @@ export function SpotWindow(props: {
         ) : (
           <>
             {asks === undefined ? null : (
-              <StackAsk stood={asks} fold={fold} talk={talk} port={port} />
+              <StackAsk stood={asks} alone={gone} fold={fold} talk={talk} port={port} />
             )}
             {gone ? (
               // A question alone is enough to look at.

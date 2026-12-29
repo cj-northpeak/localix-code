@@ -21,6 +21,11 @@ export class SpotHistory {
   /** The projects whose next message begins a session. */
   private readonly anews = new Set<string>()
 
+  /** Those of before the window was started again. */
+  restore(kept: readonly KeptTalk[]): void {
+    this.kept = kept
+  }
+
   /** What is open, in the project the person is in. */
   now(now: SpotNow): SpotNow {
     if (now.folder !== this.told) this.chosen = null

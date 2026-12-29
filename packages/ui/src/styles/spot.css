@@ -125,36 +125,23 @@ html:not([data-card]) .lx-spot::after {
   align-items: center;
   gap: var(--lx-space-2);
   height: calc(var(--lx-row-lg) + var(--lx-space-3));
-  padding: 0 var(--lx-space-2);
+  padding: 0 var(--lx-space-2) 0 var(--lx-space-4);
 }
 
-.lx-spot-line-open,
-.lx-spot-asked {
+.lx-spot-line-open {
   display: flex;
   align-items: center;
+  flex: 1;
   min-width: 0;
+  height: var(--lx-row-lg);
+  padding: 0 var(--lx-space-1);
+  margin-inline-start: calc(-1 * var(--lx-space-1));
   border: 0;
   border-radius: var(--lx-radius-2);
   background: none;
   color: var(--lx-popover-fg);
   font: inherit;
   text-align: start;
-}
-
-.lx-spot-line-open {
-  flex: 1;
-  gap: var(--lx-space-3);
-  height: var(--lx-row-lg);
-  padding: 0 var(--lx-space-2);
-}
-
-/* Its words start where the app's name would. */
-.lx-spot-asked {
-  gap: var(--lx-space-1);
-  height: var(--lx-row-md);
-  padding: 0 var(--lx-space-2);
-  margin-inline-start: calc(-1 * var(--lx-space-1));
-  color: var(--lx-fg-soft);
 }
 
 .lx-spot-says {
@@ -185,7 +172,7 @@ html:not([data-card]) .lx-spot::after {
   inset: auto 0 calc(var(--lx-control-md) + var(--lx-space-1) + var(--lx-space-2));
 }
 
-.lx-spot-beside > :is(.lx-spot-stack, .lx-icon-button, .lx-app-stack-open) {
+.lx-spot-beside > :is(.lx-spot-stack, .lx-icon-button, .lx-spot-switch) {
   pointer-events: auto;
 }
 
@@ -194,17 +181,17 @@ html:not([data-card]) .lx-spot::after {
     calc(var(--lx-control-sm) + var(--lx-space-3));
 }
 
-/* The words begin after the whole stack. */
+/* The words begin after the whole stack and its arrow. */
 .lx-spot-open:has(> .lx-spot-beside [data-behind='1']) .lx-composer-input {
   padding-inline-start: calc(
-    var(--lx-space-4) + var(--lx-glyph-lg) + var(--lx-space-3) + var(--lx-space-1) +
-      var(--lx-space-0)
+    var(--lx-space-4) + var(--lx-glyph-lg) + var(--lx-glyph-sm) + var(--lx-space-4) +
+      var(--lx-space-1) + var(--lx-space-0)
   );
 }
 
 .lx-spot-open:has(> .lx-spot-beside [data-behind='2']) .lx-composer-input {
   padding-inline-start: calc(
-    var(--lx-space-4) + var(--lx-glyph-lg) + var(--lx-space-3) + 2 *
+    var(--lx-space-4) + var(--lx-glyph-lg) + var(--lx-glyph-sm) + var(--lx-space-4) + 2 *
       (var(--lx-space-1) + var(--lx-space-0))
   );
 }
@@ -488,15 +475,32 @@ html:not([data-card]) .lx-spot::after {
   justify-items: start;
 }
 
-.lx-app-stack-open {
+/* The way from one session to another: their apps, what this one is about, and an arrow down. */
+.lx-spot-switch {
   display: flex;
-  flex: none;
-  padding: var(--lx-space-1);
+  align-items: center;
+  gap: var(--lx-space-2);
+  min-width: 0;
+  height: var(--lx-row-md);
+  padding: 0 var(--lx-space-1);
   border: 0;
   border-radius: var(--lx-radius-2);
-  margin: calc(-1 * var(--lx-space-1));
-  margin-inline-end: calc(-1 * var(--lx-space-0)); /* The words beside it are a press too. */
+  margin-inline-start: calc(-1 * var(--lx-space-1));
   background: none;
+  color: var(--lx-fg-soft);
+  font: inherit;
+  text-align: start;
+}
+
+.lx-spot-switch > .lx-icon {
+  flex: none;
+  color: var(--lx-fg-faint);
+}
+
+/* Beside words of another kind it holds its own size. */
+.lx-spot-switch:not(:has(> .lx-spot-note)) {
+  flex: none;
+  gap: var(--lx-space-1);
 }
 
 /* Clear of the mark on the corner of the picture before it. */
@@ -598,18 +602,16 @@ html:not([data-card]) .lx-spot::after {
 
 @media (hover: hover) {
   .lx-spot-line-open:hover,
-  .lx-spot-asked:hover,
   .lx-spot-small:hover,
-  .lx-app-stack-open:hover,
+  button.lx-spot-switch:hover,
   .lx-spot-work-open:hover {
     background: var(--lx-veil-2);
   }
 }
 
 .lx-spot-line-open:active,
-.lx-spot-asked:active,
 .lx-spot-small:active,
-.lx-app-stack-open:active,
+button.lx-spot-switch:active,
 .lx-spot-work-open:active {
   background: var(--lx-veil-3);
 }

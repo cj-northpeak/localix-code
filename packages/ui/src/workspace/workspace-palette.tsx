@@ -16,6 +16,9 @@ import type { Scope } from '../palette/palette.tsx'
 import { Palette } from '../palette/palette.tsx'
 import { chatsOfProject } from './chat-project.ts'
 import type { Terminals } from './front.ts'
+import { setPreference, usePreferences } from '../lib/preferences.ts'
+import { listensNext } from '../voice/hands-free.ts'
+import { useVoice } from '../voice/voice-context.tsx'
 import type { WorkspaceReaders } from './readers.ts'
 import type { SideView } from './side-views.ts'
 
@@ -50,7 +53,10 @@ const command = ({
 }
 
 /** What the palette does of the workspace's own. */
-function commandsOf(props: WorkspacePaletteProps): readonly PaletteCommand[] {
+function commandsOf(
+  props: WorkspacePaletteProps,
+  talk: PaletteCommand | null,
+): readonly PaletteCommand[] {
   const { store, showSide, terminal, reopen } = props
   return [
     command({
@@ -58,7 +64,10 @@ function commandsOf(props: WorkspacePaletteProps): readonly PaletteCommand[] {
       title: NEW_WORK_SESSION,
       icon: 'plus',
       key: 'new-work-session',
-      run: () => store.host.navigate({ kind: 'home' }),
+      run: () => {
+        listensNext()
+        store.host.navigate({ kind: 'home' })
+      },
     }),
     command({
       id: 'terminal',
@@ -89,7 +98,21 @@ function commandsOf(props: WorkspacePaletteProps): readonly PaletteCommand[] {
       key: 'reopen-tab',
       run: reopen,
     }),
+    ...(talk === null ? [] : [talk]),
   ]
+}
+
+/** Between the keyboard and the voice, where a voice can be heard at all. */
+function useTalk(): PaletteCommand | null {
+  const canSpeak = useVoice() !== null
+  const byVoice = usePreferences().talksBy === 'voice'
+  if (!canSpeak) return null
+  return {
+    id: 'talk-by',
+    title: byVoice ? 'Talk by Keyboard' : 'Talk by Voice',
+    icon: 'mic',
+    run: () => setPreference('talksBy', byVoice ? 'keyboard' : 'voice'),
+  }
 }
 
 function OpenWorkspacePalette(props: WorkspacePaletteProps) {
@@ -99,6 +122,7 @@ function OpenWorkspacePalette(props: WorkspacePaletteProps) {
     harnesses: snap.view.connection.harnesses,
     projects: snap.view.projects,
   }))
+  const talk = useTalk()
   const sources: PaletteSources = {
     folder,
     sessions: chatsOfProject(sessions, folder, projects).map((row) => ({
@@ -111,7 +135,7 @@ function OpenWorkspacePalette(props: WorkspacePaletteProps) {
       },
     })),
     projects,
-    commands: commandsOf(props),
+    commands: commandsOf(props, talk),
     openSession: (id) => store.host.navigate({ kind: 'session', session: id as SessionRow['id'] }),
     openProject,
     openFile,

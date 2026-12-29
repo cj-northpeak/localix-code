@@ -16,13 +16,16 @@ import { withOwnModel } from '../wing/own-model.ts'
 import { chatOfTalk } from './spot-chat.ts'
 import { SpotComing } from './spot-coming.ts'
 import { SpotHistory } from './spot-history.ts'
+import { SpotKeeper } from './spot-keeper.ts'
 import type { KeptTalk } from './spot-kept.ts'
 import { answers, isStill } from './spot-kept.ts'
 import { chipOf } from './spot-scope.ts'
 import type { Look, SpotHears, SpotNow, SpotPort, SpotTold } from './spot-port.ts'
+import type { Mine } from './spot-mine.ts'
+import { mineOf } from './spot-mine.ts'
 import { SpotPlaces } from './spot-places.ts'
 import { SpotPuts } from './spot-puts.ts'
-import { pickModel, turnTalk } from './spot-model.ts'
+import { turnTalk } from './spot-model.ts'
 import { SpotHolds } from './spot-holds.ts'
 import type { Later } from './spot-session.ts'
 import { later, SpotSessions } from './spot-session.ts'
@@ -33,7 +36,7 @@ import { SpotTouches } from './spot-touches.ts'
 import { SpotVoice } from './spot-voice.ts'
 import { spotViews } from './spot-view.ts'
 
-type Mine = { readonly [T in Intent['type']]?: (intent: Extract<Intent, { type: T }>) => void }
+type Opened = Extract<SpotTold, { kind: 'opened' }>
 
 export class SpotTalk {
   private now = NOTHING
@@ -50,6 +53,9 @@ export class SpotTalk {
   private readonly listeners = new Set<() => void>()
   private readonly sessions: SpotSessions
   private readonly views: ReturnType<typeof spotViews>
+  private readonly keeper: SpotKeeper
+  /** The intents that are the window's own to answer; any other is the page's. */
+  private readonly mine: Mine
   private readonly stops: readonly (() => void)[]
 
   /** `languages`: the person's, their own first. */
@@ -64,12 +70,9 @@ export class SpotTalk {
       state: this.state,
       set: (next: Partial<SpotState>) => this.set(next),
       leave: () => this.leave(),
+      isWritten: () => this.now.session !== null && this.isWritten(this.now.session),
     }
-    const isWritten = () => this.now.session !== null && this.isWritten(this.now.session)
-    this.coming = new SpotComing(store, port, wait, {
-      ...window,
-      isWritten,
-    })
+    this.coming = new SpotComing(store, port, wait, window)
     this.puts = new SpotPuts(port, { ...window, asked: () => this.places.asked() })
     this.voice = new SpotVoice(wait, window.set)
     this.holds = new SpotHolds(port.release)
@@ -80,13 +83,15 @@ export class SpotTalk {
     })
     this.turns = new SpotTurns(store, port, wait, {
       ...window,
-      used: () => this.sessions.used(),
+      used: () => {
+        this.sessions.used()
+        this.keeper.asked()
+      },
       follow: () => this.follow(),
       holds: this.holds,
     })
     this.touches = new SpotTouches(port, this.turns, this.coming, {
       ...window,
-      isWritten,
       speaks: this.voice.speaks,
       sight: (look) => this.sight(look),
     })
@@ -98,6 +103,20 @@ export class SpotTalk {
         works: this.now.works.filter(({ session }) => this.sessions.has(session)),
       })
       if (this.pending !== null && this.now.session !== null) this.press(this.pending)
+      this.keeper.write()
+    })
+    this.keeper = new SpotKeeper(store, port.shelf, {
+      state: this.state,
+      history: this.history,
+      holds: this.holds,
+      sessions: this.sessions,
+    })
+    this.mine = mineOf(store, port, {
+      state: this.state,
+      send: (parts) => void this.turns.send(OWN, parts),
+      anew: this.anew,
+      put: (text) => this.puts.put(text, 'here'),
+      agrees: (now) => this.sessions.agrees(now),
     })
     this.stops = [
       port.hear((what) => (this.told[what.kind] as (what: SpotTold) => void)(what)),
@@ -146,7 +165,7 @@ export class SpotTalk {
   private stow(shares = false): readonly Work[] {
     // First: what was said until now is a message that was begun here.
     this.voice.keep()
-    const { session, asked, look, desk, now, works } = this.now
+    const { session, look, desk, now, works } = this.now
     this.pending = null
     if (desk === null) return works
     const isKept = session !== null && (this.sessions.has(session) || this.isWritten(session))
@@ -155,7 +174,7 @@ export class SpotTalk {
     if (talked) {
       // Words that were not sent are of this app too.
       this.sessions.used()
-      this.history.keep({ session, asked, look, of: now, left: Date.now() })
+      this.keeper.keep()
     }
     if (session !== null && hold === null) this.drop(session)
     if (!shares && !this.holds.keeps(desk)) this.port.release(desk)
@@ -184,6 +203,12 @@ export class SpotTalk {
     const { now } = this.now
     if (talk !== undefined && now !== null && session !== this.now.session)
       this.turnsTo(talk, { ...now, ...talk.of })
+  }
+
+  /** They go back to the session before this one. */
+  readonly before = (): void => {
+    const last = this.history.all().find(({ session }) => session !== this.now.session)
+    if (last !== undefined) this.pick(last.session)
   }
 
   /** Another session stands in the window; none, a new one. */
@@ -252,6 +277,7 @@ export class SpotTalk {
   /** The machine told something: a talk of the stack may be done. */
   private follow(): void {
     this.turns.heard()
+    this.keeper.heard()
     // What the hands ask goes with the turn that asked: over or stopped, it needs no answer.
     for (const id of this.holds.all()) if (!this.turns.isBusy(id)) dropHandsAsk(id)
     this.holds.settle(this.turns.isBusy)
@@ -263,13 +289,7 @@ export class SpotTalk {
   }
 
   /** The window opens over an app, and goes on with the talk that is the person's now. */
-  private open({
-    desk,
-    from,
-    asked,
-    look,
-    now: told,
-  }: Extract<SpotTold, { kind: 'opened' }>): void {
+  private open({ desk, from, asked, look, now: told }: Opened): void {
     // One that still stood is of another app, or its text is just being put in.
     const works = this.stow()
     this.sessions.leave()
@@ -303,7 +323,7 @@ export class SpotTalk {
     works: readonly Work[],
     next: Partial<SpotState>,
   ): void {
-    const goes = this.sessions.open(withOwnModel(now), talk?.session ?? null)
+    const goes = this.sessions.open(withOwnModel(now), talk?.session ?? null, talk?.of.folder)
     const session = this.sessions.current()
     this.set({
       ...NOTHING,
@@ -336,27 +356,6 @@ export class SpotTalk {
     held: ({ is }) => this.set({ held: is }),
     // The person is in another app now.
     closed: () => (this.now.seeks ? this.coming.follows() : this.leave()),
-  }
-
-  /** The intents that are the window's own to answer; any other is the page's. */
-  private readonly mine: Mine = {
-    prompt: ({ parts }) => void this.turns.send(OWN, parts),
-    'session.new': ({ model, harness }) => {
-      // Another agent's model was picked: the window's next session is of it, and no chat is made.
-      if (model === null) return
-      pickModel(this.store, this.port, this.now.session, { ...model, harness })
-      this.anew()
-    },
-    // A text among the words of an answer, by its own button.
-    'code.insert': ({ text }) => this.puts.put(text, 'here'),
-    option: (intent) => {
-      const { option, value } = intent
-      const { session, now } = this.now
-      this.store.host.post(intent)
-      const picked = typeof value === 'string' ? { harness: null, option, value } : null
-      if (picked === null || !pickModel(this.store, this.port, session, picked)) return
-      if (now !== null) this.sessions.agrees(withOwnModel(now))
-    },
   }
 
   private set(next: Partial<SpotState>): void {

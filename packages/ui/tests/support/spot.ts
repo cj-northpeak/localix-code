@@ -108,6 +108,8 @@ export function shell(
     look: LOOK,
   }),
   puts: () => SpotPut = () => ({ kind: 'done' }),
+  /** What the window has written down, now and from before. */
+  shelf: { text: string | null } = { text: null },
 ) {
   const called: string[] = []
   let heard: ((told: SpotTold) => void) | null = null
@@ -152,6 +154,7 @@ export function shell(
     voices: () => undefined,
     keep: () => Promise.resolve({ file: '/w/shop/ideas/2026-12/27-a.md', again: false }),
     unkeep: (file) => void called.push(`unkeep ${file}`),
+    shelf: { read: () => shelf.text, write: (text) => void (shelf.text = text) },
     warn: (text) => void called.push(`warn ${text}`),
   }
   return { port, called, tell: (told: SpotTold) => heard?.(told) }

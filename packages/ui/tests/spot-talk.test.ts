@@ -119,15 +119,15 @@ test('a talk whose agent failed is gone on with', () => {
   expect(at.of('session.delete')).toEqual([])
 })
 
-test('localixd gone took the sessions; back, another is made', () => {
+test('localixd gone and back, the sessions are those there were', () => {
   const at = machine()
   const sessions = new SpotSessions(at.store, () => undefined)
   sessions.open(NOW, null)
   at.answer()
   at.goes('stopped')
-  expect(sessions.current()).toBeNull()
   at.goes('ready')
-  expect(at.of('session.new')).toHaveLength(2)
+  expect(String(sessions.current())).toBe('s1')
+  expect(at.of('session.new')).toHaveLength(1)
 })
 
 afterEach(() => setPreference('wingModel', null))

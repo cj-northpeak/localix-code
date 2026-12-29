@@ -13,6 +13,8 @@ import { Button, IconButton } from '../controls/button.tsx'
 import { Asks } from '../dock/asks.tsx'
 import { useHost } from '../host.tsx'
 import { stopWords } from '../lib/session-facts.ts'
+import { AskAloud } from '../voice/ask-aloud.tsx'
+import { useVoiceAnswer, yesOrNo } from '../voice/voice-answer.ts'
 import { withKeys } from '../workspace/keys.ts'
 import type { Mark } from './app-icon.tsx'
 import { AppIcon } from './app-icon.tsx'
@@ -191,17 +193,53 @@ export function SpotFolded(
   )
 }
 
+/** One that is to be written to: the way to its own window. */
+function Elsewhere(props: {
+  readonly says: string
+  readonly open: () => void
+  readonly fold: () => void
+}) {
+  const { says, open, fold } = props
+  useVoiceAnswer(yesOrNo(open, fold))
+  return (
+    <div className="lx-hands-asked">
+      <span className="lx-spot-words">{says === '' ? 'A question' : says}</span>
+      <Button small look="ink" onClick={open}>
+        Answer
+      </Button>
+    </div>
+  )
+}
+
 /** A question from another app: a press or a permission is answered here; one that is to be written
  *  to is answered in its own window, which has the keys. */
 export function StackAsk({
   stood,
+  alone,
   fold,
   talk,
   port,
-}: StackProps & { readonly stood: Stood; readonly fold: () => void }) {
+}: StackProps & {
+  readonly stood: Stood
+  /** No window is open under it. */
+  readonly alone: boolean
+  readonly fold: () => void
+}) {
   const { work, session, hands } = stood
   const [ask] = session?.asks ?? []
   const open = () => talk.bring(work)
+  const card =
+    hands !== null ? (
+      <HandsAsked ask={hands} />
+    ) : session !== undefined && ask !== undefined && 'options' in ask ? (
+      <Asks session={session} />
+    ) : (
+      <Elsewhere
+        says={ask !== undefined && 'message' in ask ? ask.message : ''}
+        open={open}
+        fold={fold}
+      />
+    )
   return (
     <section className="lx-spot-ask lx-arrive" aria-label={`${work.app.name} asks you`}>
       <div className="lx-spot-work">
@@ -210,20 +248,8 @@ export function StackAsk({
         </button>
         <IconButton icon="minus" size="sm" label="Fold" onClick={fold} />
       </div>
-      {hands !== null ? (
-        <HandsAsked ask={hands} />
-      ) : session !== undefined && ask !== undefined && 'options' in ask ? (
-        <Asks session={session} />
-      ) : (
-        <div className="lx-hands-asked">
-          <span className="lx-spot-words">
-            {ask !== undefined && 'message' in ask ? ask.message : 'A question'}
-          </span>
-          <Button small look="ink" onClick={open}>
-            Answer
-          </Button>
-        </div>
-      )}
+      {/* An open window has the microphone for its own talk. */}
+      {alone ? <AskAloud session={work.session}>{card}</AskAloud> : card}
     </section>
   )
 }

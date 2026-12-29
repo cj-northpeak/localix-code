@@ -243,6 +243,12 @@ export const STATES: Readonly<Record<string, SpotFrame>> = {
   },
   folded: { label: 'Folded, with nothing at work', told: null },
   works: { label: 'Folded, with other sessions', ...LEFT },
+  'works-asks-aloud': {
+    label: 'By voice, a press asked from another app',
+    ...LEFT,
+    asks: 'press',
+    byVoice: true,
+  },
   'works-asks': {
     label: 'A press asked from another app',
     ...LEFT,

@@ -142,6 +142,7 @@ test('Return and Escape are the voice’s while one is heard, and no button is p
     voice: () => speaks,
     write: null,
     anew: () => void did.push('anew'),
+    list: () => void did.push('list'),
     leave: () => void did.push('leave'),
   })
   press('Enter')
@@ -166,6 +167,7 @@ test('the keys of an open menu are its own: Return picks there, and Escape shuts
     voice: () => null,
     write: null,
     anew: () => undefined,
+    list: () => undefined,
     leave: () => void did.push('leave'),
   })
   const menu = document.createElement('div')

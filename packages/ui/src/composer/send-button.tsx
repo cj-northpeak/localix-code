@@ -11,6 +11,7 @@ import { memo } from 'react'
 
 import { Icon } from '../icons/icon.tsx'
 import { MOTION } from '../motion/transitions.ts'
+import { VoiceBars } from '../voice/voice-bars.tsx'
 
 export interface SendButtonProps {
   readonly stop: boolean
@@ -24,8 +25,8 @@ export interface SendButtonProps {
   readonly says?: string
   /** What the square stops, where it is not the chat's turn. */
   readonly stops?: string
-  /** What the round button wears: the arrow, a check where it ends something, a microphone that is open. */
-  readonly face?: 'arrow-up' | 'check' | 'mic'
+  /** What it wears: the arrow, or, while a voice is heard, the voice itself (`voice-bars.tsx`). */
+  readonly face?: 'arrow-up' | 'voice'
 }
 
 /** The button's name: what a press does now. */
@@ -89,7 +90,7 @@ export const SendButton = memo(function SendButton({
               }
               transition={MOTION.pop}
             >
-              <Icon name={face} size={15} />
+              {face === 'voice' ? <VoiceBars /> : <Icon name={face} size={15} />}
             </motion.span>
           )}
         </AnimatePresence>

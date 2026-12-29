@@ -1,16 +1,17 @@
 /**
- * The window's one line while its agent works or waits for a word: the app, what the agent is at in
+ * The window's one line while its agent works or waits for a word: the sessions, what the agent is at in
  * its own words, the other apps' pictures, Stop and Fold, always at the same end. A press on the words
  * unfolds the talk, to read along or to say more.
  */
 import type { ReactNode } from 'react'
 
 import { IconButton } from '../controls/button.tsx'
+import type { MenuAsk } from '../controls/menu.tsx'
 import type { Mark } from './app-icon.tsx'
 import { SpotFold } from './spot-fold.tsx'
 import type { SpotPort } from './spot-port.ts'
 import type { Session } from './spot-sessions.tsx'
-import { SessionStack } from './spot-sessions.tsx'
+import { SpotSessions } from './spot-sessions.tsx'
 import type { SpotTalk } from './spot-talk.ts'
 
 export function SpotLine(props: {
@@ -22,10 +23,12 @@ export function SpotLine(props: {
   readonly talk: SpotTalk
   readonly unfold: () => void
   readonly stop: () => void
+  readonly ask: MenuAsk | null
 }) {
-  const { sessions, port, mark, says, others, talk, unfold, stop } = props
+  const { sessions, port, mark, says, others, talk, unfold, stop, ask } = props
   return (
     <div className="lx-spot-line" role="group" aria-label="The agent is at work">
+      <SpotSessions all={sessions} pick={talk.pick} port={port} mark={mark} ask={ask} />
       <button
         type="button"
         className="lx-spot-line-open"
@@ -33,7 +36,6 @@ export function SpotLine(props: {
         title="Show the session"
         onClick={unfold}
       >
-        <SessionStack all={sessions} port={port} mark={mark} />
         <span className="lx-spot-says" role="status">
           {says}
         </span>

@@ -17,7 +17,12 @@ export interface KeptTalk {
   readonly session: SessionId
   /** Null: words were written and not sent yet. */
   readonly asked: Asked | null
-  readonly look: Look
+  /** Where it was asked last, as it was then; null, before the window was started again: what an app
+   *  showed is not written down. */
+  readonly look: Look | null
+  readonly app: Spot['app']
+  /** What was asked in it last, in its own words. */
+  readonly title: string
   /** The project it is in. */
   readonly of: Pick<SpotNow, 'project' | 'folder'>
   /** When it was left, by the clock of the page. */
@@ -48,15 +53,17 @@ const fieldOf = ({ spot }: Look): string | null => {
   return at?.can.includes('write') ? `${at.part} ${at.name}` : null
 }
 
-type Answered = Pick<KeptTalk, 'asked' | 'look'>
+type Kept = Pick<KeptTalk, 'asked' | 'look'>
+type Answered = Pick<KeptTalk, 'asked'> & { readonly look: Look }
 
 /** Whether what was answered last stands in the window that is opened there. A text to put in does
  *  where it is of the same place; what is only read goes along with a talk that `goes` on, but for words
  *  chosen since, which are then asked about. Else the buttons are offered again, and the talk goes on. */
-export function answers({ asked, look }: Answered, now: Look, goes = false): boolean {
+export function answers({ asked, look }: Kept, now: Look, goes = false): boolean {
   const field = fieldOf(now)
   if (asked === null) return false
   if (goes && !putsIn(asked) && !scopeOf(now).chosen) return true
+  if (look === null) return false
   if (!isSameApp(now.spot.app, look.spot.app)) return false
   if (pageOf(now.spot) !== pageOf(look.spot)) return false
   if (field !== null && field !== fieldOf(look)) return false

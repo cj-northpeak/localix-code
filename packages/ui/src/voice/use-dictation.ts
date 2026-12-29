@@ -20,6 +20,7 @@ import type { Dictate, Dictation } from './dictation.ts'
 import { createDictation, isWaiting } from './dictation.ts'
 import type { PageMicrophone } from './page-microphone.ts'
 import { openMicrophone, refusalOf } from './page-microphone.ts'
+import { isTyped } from './by-hand.ts'
 import { useVoice } from './voice-context.tsx'
 import { sayEnd } from './voice-ends.ts'
 import { spaced, textOf } from './words.ts'
@@ -46,6 +47,9 @@ interface Around {
   readonly takes: Said
 }
 
+/** Why the last one ended by itself: one that opens unasked, after each answer, does not say the same again. */
+let told: VoiceEnd | null = null
+
 function useAround(field: FieldRef, update: DraftState['update'], takes: Said): Around {
   const host = useHost()
   const source = useVoice()?.source ?? null
@@ -71,17 +75,32 @@ function useAround(field: FieldRef, update: DraftState['update'], takes: Said): 
       offerCaret(field.current?.node)
     }
     const fall = (why: VoiceEnd): void => {
+      const unasked = isWaiting(dictation.now())
       settle(textOf(dictation.now().words))
-      says.current(why)
+      if (!unasked || why !== told) says.current(why)
+      told = why
     }
     return { host, source, dictation, run, field, settle, fall, takes }
   }, [host, source, dictation, field, update, takes])
 }
 
+/** The one voice heard in the window: a person speaks to one place at a time. */
+let heard: Around | null = null
+
+/** Whether this place may listen now: one that opens by itself never cuts who speaks elsewhere; one that was asked
+ *  for does, and what was said there is kept. A place that only waits gives way to any other. */
+function takesOver(around: Around, alone: boolean): boolean {
+  const other = heard === around || heard?.run.current === null ? null : heard
+  if (other !== null && alone && !isWaiting(other.dictation.now())) return false
+  if (other !== null) keeping(other)
+  heard = around
+  return true
+}
+
 /** Begins a voice: the page's microphone first, where the page records, and then the computer. */
 function begin(around: Around, phrases: readonly string[], alone: boolean): void {
   const { host, source, dictation, run, field, fall } = around
-  if (source === null) return
+  if (source === null || !takesOver(around, alone)) return
   const mine: Run = { id: newPromptKey(), microphone: null }
   run.current = mine
   if (!alone) feelTouch('toggle')
@@ -138,6 +157,7 @@ function hearing({ host, source, dictation, run, settle, fall, takes }: Around):
     readonly [A in VoiceSaid['at']]: (said: Extract<VoiceSaid, { at: A }>) => void
   } = {
     heard: ({ settled, open, level }) => {
+      told = null
       dictation.hear(settled, open)
       if (source === 'machine') dictation.loud(level)
     },
@@ -190,7 +210,10 @@ export function useDictation(
       waits: () => isWaiting(dictation.now()),
       key: (event) => {
         // One that only waits gives way to what is done by hand.
-        if (run.current !== null && isWaiting(dictation.now()) && event.key !== 'Escape') cancel()
+        if (run.current !== null && isWaiting(dictation.now()) && event.key !== 'Escape') {
+          if (isTyped(event)) cancel()
+          return false
+        }
         if (run.current === null) return false
         const act = { Escape: cancel, Enter: finish }[event.key]
         act?.()

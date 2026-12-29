@@ -1,12 +1,12 @@
 /**
  * The first line of the window over other apps, where there is something to say in it: what the person
  * has chosen in the app (`spot-scope.ts`), as a line chosen in a file is, or what they asked, whose
- * press unfolds all of the talk; then what goes on in other sessions, a new one, and Fold.
+ * press lists the sessions; then what goes on in others, all of this one, a new one, and Fold.
  */
 import type { ReactNode } from 'react'
 
 import { IconButton } from '../controls/button.tsx'
-import { Icon } from '../icons/icon.tsx'
+import type { MenuAsk } from '../controls/menu.tsx'
 import { onMac } from '../workspace/key-table.ts'
 import { keyLabel } from '../workspace/keys.ts'
 import { SpotFold } from './spot-fold.tsx'
@@ -24,20 +24,17 @@ export interface Talked {
   readonly turn: () => void
 }
 
-function Asked({ asked, whole, turn }: Talked) {
-  return (
-    <button
-      type="button"
-      className="lx-spot-asked"
-      aria-expanded={whole}
-      title={whole ? 'Show the answer alone' : 'Show the whole session'}
-      onClick={turn}
-    >
-      <span className="lx-spot-note">{asked}</span>
-      <Icon name={whole ? 'chevron-down' : 'chevron-right'} size={12} />
-    </button>
-  )
-}
+/** All of the talk, its steps and what was said before; and back to the answer alone. */
+const Whole = ({ whole, turn }: Talked) => (
+  <IconButton
+    icon="chat"
+    size="sm"
+    label="Whole Session"
+    aria-pressed={whole}
+    title={whole ? 'Show the answer alone' : 'Show the whole session'}
+    onClick={turn}
+  />
+)
 
 export function SpotHead(props: {
   readonly state: SpotState
@@ -48,15 +45,23 @@ export function SpotHead(props: {
   readonly talked: Talked | null
   readonly sessions: readonly Session[]
   readonly others: ReactNode
+  readonly ask: MenuAsk | null
 }) {
-  const { state, talk, port, busy, talked, sessions, others } = props
+  const { state, talk, port, busy, talked, sessions, others, ask } = props
   const { look, desk } = state
   if (look === null || desk === null) return null
   const { app } = look.spot
   const { says, chosen } = scopeOf(look)
   return (
     <div className="lx-spot-head">
-      <SpotSessions all={sessions} pick={talk.pick} port={port} mark={busy ? 'spinner' : null} />
+      <SpotSessions
+        all={sessions}
+        pick={talk.pick}
+        port={port}
+        mark={busy ? 'spinner' : null}
+        title={talked?.asked}
+        ask={ask}
+      />
       {talked === null ? (
         <>
           <span className="lx-spot-app">{app.name}</span>
@@ -64,11 +69,10 @@ export function SpotHead(props: {
             {says}
           </span>
         </>
-      ) : (
-        <Asked {...talked} />
-      )}
+      ) : null}
       <span className="lx-spot-gap" />
       {others}
+      {talked === null ? null : <Whole {...talked} />}
       {talked !== null ? (
         <IconButton
           icon="plus"

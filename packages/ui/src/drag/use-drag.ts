@@ -7,6 +7,7 @@
  * Escape, a drop elsewhere, or leaving ends it. Nothing is taken while a dialog is up over the
  * place: what is under an overlay is out of reach. A finger drags the same way (`touch-drag.ts`).
  */
+import { dialogOver } from '../lib/dialog-over.ts'
 import type { DragEvent } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
@@ -69,16 +70,6 @@ export function useDragSource(make: (from: Element) => Started | null) {
     onDragEnd: () => dragEnded(),
   }
 }
-
-/**
- * Whether a dialog or a sheet is up over `place`: one open (not `inert`) that does not hold it.
- * The phone's drawer is such a layer while open, and its own folders still take a drop.
- */
-const dialogOver = (place: Element): boolean =>
-  typeof document !== 'undefined' &&
-  [...document.querySelectorAll('[aria-modal="true"]:not([inert])')].some(
-    (layer) => !layer.contains(place),
-  )
 
 function comingOf(event: DragEvent): Coming {
   const types = [...event.dataTransfer.types]

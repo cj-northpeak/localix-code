@@ -1,12 +1,16 @@
 /**
- * What a whole utterance says to the window and not to the agent: yes or no to a question that stands, or
- * one of the few things a small window does. Only all of it counts: "yes" is an answer, "yes, but
+ * What a whole utterance says to the window and not to the agent: yes or no to a question that stands, how to
+ * go on in one of several steps, or one of the few things a window does itself. Only all of it counts: "yes" is an answer, "yes, but
  * first look at the other one" is a message. Pure.
  */
 
-export type SpokenCommand = 'anew' | 'fold' | 'stop'
+export type SpokenCommand = 'anew' | 'before' | 'fold' | 'insert' | 'stop'
 
-const bare = (text: string): string =>
+/** How a person goes on in a question: over to what comes next, back a step, or past all of it. */
+export type SpokenStep = 'next' | 'back' | 'skip'
+
+/** The words alone, as they are compared. */
+export const bare = (text: string): string =>
   text
     .toLowerCase()
     .replaceAll('ё', 'е')
@@ -30,14 +34,40 @@ const NO = wordsOf(
   'ні|не треба|скасуй|nein|non|não|nie|hayır',
 )
 
+/** A yes for good, where a question has such an answer. */
+const ALWAYS = wordsOf(
+  "always|always allow|yes always|allow always|yes and don't ask again|don't ask again",
+  'всегда|разрешай всегда|всегда разрешай|разрешить всегда|всегда разрешать|да всегда|больше не спрашивай|завжди',
+)
+
+const STEPS: { readonly [S in SpokenStep]: ReadonlySet<string> } = {
+  next: wordsOf(
+    "next|done|send|send it|continue|go on|ready|that's it|that's all|submit",
+    'дальше|далее|готово|отправь|отправляй|отправить|продолжай|продолжить|это все|далі|надішли',
+  ),
+  back: wordsOf('back|go back|previous', 'назад|вернись|вернуться|шаг назад'),
+  skip: wordsOf(
+    'skip|skip it|skip this|cancel|never mind',
+    'пропусти|пропустить|пропускай|отмена|отмени|не надо|неважно|скасуй',
+  ),
+}
+
 const COMMANDS: { readonly [C in SpokenCommand]: ReadonlySet<string> } = {
   anew: wordsOf(
     'new session|new chat|start over',
     'новая сессия|новый чат|новый разговор|начни заново|начнем заново|нова сесія',
   ),
+  before: wordsOf(
+    'previous session|last session|go back to the previous session|previous chat',
+    'прошлая сессия|предыдущая сессия|прошлый чат|предыдущий чат|вернись в прошлую сессию|попередня сесія',
+  ),
   fold: wordsOf(
     "close|fold|hide|that's all|thanks|thank you",
     'сверни|свернись|закрой|закройся|скройся|все|это все|спасибо|все спасибо|спасибо все|дякую',
+  ),
+  insert: wordsOf(
+    'insert|insert it|put it in|paste it|replace it',
+    'вставь|вставляй|вставь это|вставь его|вставить|замени|заменяй|встав',
   ),
   stop: wordsOf('stop|cancel', 'стоп|остановись|останови|хватит|отмена|зупинись'),
 }
@@ -49,9 +79,19 @@ export function answerIn(text: string): boolean | null {
   return NO.has(said) ? false : null
 }
 
-/** Null, it is for the agent. */
-export function commandIn(text: string): SpokenCommand | null {
+export const isAlways = (text: string): boolean => ALWAYS.has(bare(text))
+
+function among<K extends string>(
+  sets: { readonly [Key in K]: ReadonlySet<string> },
+  text: string,
+): K | null {
   const said = bare(text)
-  const all = Object.entries(COMMANDS) as readonly (readonly [SpokenCommand, ReadonlySet<string>])[]
+  const all = Object.entries(sets) as [K, ReadonlySet<string>][]
   return all.find(([, words]) => words.has(said))?.[0] ?? null
 }
+
+/** Null, it is an answer, or nothing of the question's. */
+export const stepIn = (text: string): SpokenStep | null => among(STEPS, text)
+
+/** Null, it is for the agent. */
+export const commandIn = (text: string): SpokenCommand | null => among(COMMANDS, text)

@@ -1,11 +1,13 @@
 /**
  * The keys of the window over other apps, before the composer hears them: with nothing written
- * Return does what the window offers first (a button, else putting the answer in); Command and a number presses a button, and with N begins a new session. Escape says no to what the agent's hands
+ * Return does what the window offers first (a button, else putting the answer in); Command and a number presses a button, with N begins a new session, and with Shift and A lists those there are. Escape says no to what the agent's hands
  * ask; else it leaves the window once nothing in it (a menu, a list) wanted it, and Command and W
  * leaves it whatever is open. A letter typed at a window that is one line shows its field and stands
  * in it. An agent at work goes on: only its Stop ends it.
  * While a voice is heard Return ends it and Escape drops it, whatever has the focus, and no button is pressed.
  */
+import { pressedIs } from '../workspace/keys.ts'
+import { SESSIONS_KEYS } from './spot-sessions.tsx'
 import type { Spoken } from './spot-voice.ts'
 
 interface SpotKeyActs {
@@ -20,6 +22,8 @@ interface SpotKeyActs {
   /** Shows the field with the caret in it; null, it is there. */
   readonly write: (() => void) | null
   readonly anew: () => void
+  /** Lists the sessions there are. */
+  readonly list: () => void
   readonly leave: () => void
 }
 
@@ -71,11 +75,16 @@ function pressOf(key: string, acts: SpotKeyActs): (() => void) | null {
 export function spotKeys(mac: boolean, acts: SpotKeyActs): () => void {
   const first = (event: KeyboardEvent) => {
     const { key, isComposing, shiftKey, altKey, metaKey, ctrlKey } = event
-    if (isComposing || altKey || shiftKey) return
     const taken = () => {
       event.preventDefault()
       event.stopPropagation()
     }
+    if (pressedIs(SESSIONS_KEYS, event, mac)) {
+      taken()
+      acts.list()
+      return
+    }
+    if (isComposing || altKey || shiftKey) return
     const chord = chordOf(mac, event, acts)
     if (chord !== null) {
       taken()

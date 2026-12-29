@@ -1,14 +1,16 @@
 /**
  * The composer's one button while a voice is heard: a press ends it and leaves the words in the
- * message; of one that opened by itself and only waits, it shuts the microphone. A soft ring round it is as wide as the voice is loud, so a person sees they are heard;
- * nothing else on the line shows. Escape drops the voice.
+ * message; of one that opened by itself and only waits, it shuts the microphone. The voice is drawn in the
+ * button itself (`voice-bars.tsx`), so a person sees they are heard; nothing else on the line shows.
+ * Escape drops the voice.
  */
 import { useEffect, useRef } from 'react'
 
 import { SendButton } from '../composer/send-button.tsx'
 import type { VoicePhase } from './dictation.ts'
 import type { Dictate } from './dictation.ts'
-import { useWaits } from './dictation.ts'
+import { useSilent, useWaits } from './dictation.ts'
+import { ripples } from './voice-bars.tsx'
 
 const SAYS: { readonly [P in VoicePhase]: string } = {
   idle: '',
@@ -20,13 +22,17 @@ const SAYS: { readonly [P in VoicePhase]: string } = {
 export function VoiceDone({ voice, sent }: { readonly voice: Dictate; readonly sent: number }) {
   const { dictation, phase, finish, cancel } = voice
   const waits = useWaits(voice)
+  const silent = useSilent(voice)
   const place = useRef<HTMLSpanElement>(null)
-  useEffect(
-    () => dictation.onLoud((level) => place.current?.style.setProperty('--loud', level.toFixed(2))),
-    [dictation],
-  )
+  useEffect(() => dictation.onLoud(ripples(() => place.current)), [dictation])
   return (
-    <span ref={place} className="lx-voice-done" data-phase={phase} data-waits={waits || undefined}>
+    <span
+      ref={place}
+      className="lx-voice-done"
+      data-phase={phase}
+      data-waits={waits || undefined}
+      data-silent={silent || undefined}
+    >
       <span role="status" aria-label={SAYS[phase]} />
       <SendButton
         stop={false}
@@ -35,7 +41,7 @@ export function VoiceDone({ voice, sent }: { readonly voice: Dictate; readonly s
         sent={sent}
         press={waits ? cancel : finish}
         says={waits ? 'Stop Listening (Esc)' : 'Done (Enter)'}
-        face={waits ? 'mic' : 'check'}
+        face="voice"
       />
     </span>
   )

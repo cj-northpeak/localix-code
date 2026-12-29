@@ -7,7 +7,13 @@
  */
 import { useState } from 'react'
 
-export function RollingWords(props: { readonly children: string }) {
+import { ShimmerText } from './shimmer-text.tsx'
+
+export function RollingWords(props: {
+  readonly children: string
+  /** A light passes over the words while they stand (`shimmer-text.tsx`): somebody is waited for. */
+  readonly shimmers?: boolean
+}) {
   const { children } = props
   // How many times the words have changed since they were first drawn; derived while drawing,
   // as React lets a component keep what its props were.
@@ -16,7 +22,7 @@ export function RollingWords(props: { readonly children: string }) {
   return (
     <span className="lx-roll-words">
       <span key={children} className="lx-roll-word" data-rolled={seen.turns > 0 ? '' : undefined}>
-        {children}
+        {props.shimmers ? <ShimmerText>{children}</ShimmerText> : children}
       </span>
     </span>
   )

@@ -20,6 +20,7 @@ import { useVoiceAnswer } from '../voice/voice-answer.ts'
 import type { AskViewProps } from './ask-frame.tsx'
 import { AskFrame, useAnswer } from './ask-frame.tsx'
 import { AnswerRows } from './answer-rows.tsx'
+import { permissionAloud } from './ask-voice.ts'
 import { choiceKey } from './choice-list.tsx'
 
 type PermissionAsk = Extract<Ask, { kind: 'permission' }>
@@ -112,8 +113,13 @@ export function PermissionAskCard({ ask, session, place }: AskViewProps<Permissi
     option && send({ kind: 'option', option: option.id })
   const out = ask.options.find((option) => REFUSES[option.choice])
   const refuse = () => (out ? answer(out) : send({ kind: 'cancel' }))
-  // A yes that is said is for this once.
-  useVoiceAnswer(first < 0 ? null : { yes: () => answer(ask.options[first]), no: refuse })
+  useVoiceAnswer(
+    permissionAloud(ask.options, {
+      pick: (at) => answer(ask.options[at]),
+      refuse,
+      mark: setMarked,
+    }),
+  )
   return (
     <AskFrame
       place={place}

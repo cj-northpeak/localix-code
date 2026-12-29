@@ -10,6 +10,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { flushSync } from 'react-dom'
 
 import { PanelPage } from '../controls/in-page.tsx'
+import type { MenuAsk } from '../controls/menu.tsx'
 import { useHost } from '../host.tsx'
 import { SessionScreen } from '../session/session-screen.tsx'
 import type { Small } from '../slots.tsx'
@@ -37,6 +38,7 @@ import { shownSession } from './spot-shown.ts'
 import type { SpotState } from './spot-state.ts'
 import type { SpotTalk } from './spot-talk.ts'
 import { readyWords } from './spot-voice.ts'
+import type { SpokenCommand } from '../voice/spoken-words.ts'
 
 interface OpenProps {
   readonly state: SpotState
@@ -47,13 +49,20 @@ interface OpenProps {
   readonly others: ReactNode
 }
 
+/** What the keys bring into the window. */
+interface Shows {
+  /** The field, in a window that is one line; null, it is there. */
+  readonly write: (() => void) | null
+  /** The sessions there were. */
+  readonly list: () => void
+}
+
 /** Return, the arrows and the buttons' numbers while the window is open. */
 function useKeys(
   { state, talk }: OpenProps,
   offers: Offers,
   { put }: AnswerNow,
-  /** Shows the field, in a window that is one line; null, it is there. */
-  write: (() => void) | null,
+  { write, list }: Shows,
 ) {
   const host = useHost()
   const { session, asked } = state
@@ -78,6 +87,7 @@ function useKeys(
       voice: talk.voice.now,
       write,
       anew: talk.anew,
+      list,
       leave: talk.leave,
     }),
   )
@@ -144,14 +154,29 @@ function Under(props: {
   const slots = useSlots()
   const ask = useHandsAsks().get(session.id) ?? null
   const stop = () => host.post({ type: 'cancel', session: session.id })
-  const told = { anew: talk.anew, fold: talk.leave, stop: answer.busy ? stop : talk.leave }
+  const { put } = answeredOf(answer)
+  const told: { readonly [C in SpokenCommand]: (() => void) | null } = {
+    anew: talk.anew,
+    fold: talk.leave,
+    before: talk.before,
+    insert: put,
+    stop: answer.busy ? stop : talk.leave,
+  }
   const small: Small = {
     asks: asksOf(state, answer),
+    hints: [
+      asksOf(state, answer),
+      put === null ? 'Say “thanks” to close' : 'Say “insert” to put it in',
+    ],
     reads: whole ? 'end' : 'top',
     ask: ask === null ? null : <HandsAsked ask={ask} />,
     held: state.held,
     listens: state.by === 'person',
-    told: (command) => told[command](),
+    told: (command) => {
+      const act = told[command]
+      act?.()
+      return act !== null
+    },
     heard: talk.voice.heard,
     fell: talk.voice.fell,
     names: state.look === null ? [] : namesIn(state.look),
@@ -211,6 +236,7 @@ export function SpotOpen(props: OpenProps) {
   const offers = useOffers(look)
   const answer = useAnswer(session, state, talk)
   const read = useRead(session, state, answer)
+  const [ask, setAsk] = useState<MenuAsk | null>(null)
   const hands = useHandsAsks().has(id ?? '')
   const face = faceOf({
     asks: hands || (session?.asks.length ?? 0) > 0,
@@ -218,7 +244,10 @@ export function SpotOpen(props: OpenProps) {
     asked: asked !== null,
     open: read.open,
   })
-  useKeys(props, offers, answer, face === 'works' ? () => flushSync(read.unfold) : null)
+  useKeys(props, offers, answer, {
+    write: face === 'works' ? () => flushSync(read.unfold) : null,
+    list: () => setAsk({ asked: () => setAsk(null) }),
+  })
   // The words are seen as they are heard: the line opens for them.
   const { unfold } = read
   const opens = state.speaks && face === 'works'
@@ -243,6 +272,7 @@ export function SpotOpen(props: OpenProps) {
             read={read}
             face={face}
             sessions={sessions}
+            ask={ask}
           />
           <PanelPage value={page}>
             <Under
@@ -260,7 +290,7 @@ export function SpotOpen(props: OpenProps) {
             </Under>
           </PanelPage>
           <Tells face={face} note={state.note} session={session} />
-          {hasHead(face, look) ? null : <Beside {...props} sessions={sessions} />}
+          {hasHead(face, look) ? null : <Beside {...props} sessions={sessions} ask={ask} />}
         </>
       )}
       <div ref={setPage} className="lx-spot-page" />

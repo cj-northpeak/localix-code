@@ -94,7 +94,16 @@ describe('session actions', () => {
     )
   })
 
-  test('a window’s own session is no chat, and starts with what it names alone', () => {
+  test('with no folder open, a new session is refused with a word to the person', () => {
+    const driver = new Driver().ready()
+    driver.intent({ type: 'session.new', harness: null, cwd: null, prompt: null, model: null })
+    expect(driver.count('session/new')).toBe(0)
+    expect(driver.of('notify').length).toBe(1)
+  })
+})
+
+describe('a window’s own session', () => {
+  test('is no chat, and starts with what it names alone', () => {
     const driver = new Driver().ready()
     const options = [
       { option: 'model', value: 'codex-acp/default' },
@@ -113,7 +122,7 @@ describe('session actions', () => {
       cwd: '/home/ana/shop',
       mcpServers: [],
       configOptions: options.map(({ option, value }) => ({ configId: option, type: 'id', value })),
-      _meta: { 'ai.localix/harness': { id: 'codex-acp' }, 'ai.localix/kind': 'system' },
+      _meta: { 'ai.localix/harness': { id: 'codex-acp' }, 'ai.localix/kind': 'aside' },
     })
     expect(driver.view.settings.recentModels).toEqual(recent)
     // Made, it is put in a mode that goes on by itself, and what is chosen in it is no last choice.
@@ -126,11 +135,21 @@ describe('session actions', () => {
     expect(driver.view.settings.recentModels).toEqual(recent)
   })
 
-  test('with no folder open, a new session is refused with a word to the person', () => {
+  test('of before opens by its folder, goes on by itself, and gone is let go', () => {
     const driver = new Driver().ready()
-    driver.intent({ type: 'session.new', harness: null, cwd: null, prompt: null, model: null })
-    expect(driver.count('session/new')).toBe(0)
-    expect(driver.of('notify').length).toBe(1)
+    driver.intent({ type: 'session.open', id: SID, own: { cwd: '/home/ana/shop' } })
+    expect(driver.last('session/resume')?.params).toMatchObject({
+      sessionId: SID,
+      cwd: '/home/ana/shop',
+    })
+    const [model, mode] = NEW_RESULT.configOptions
+    driver.answer('session/resume', { configOptions: [model, { ...mode, currentValue: 'ask' }] })
+    const alone = { configId: 'mode', value: 'code' }
+    expect(driver.last('session/set_config_option')?.params).toMatchObject(alone)
+    const gone = new Driver().ready()
+    gone.intent({ type: 'session.open', id: SID, own: { cwd: '/home/ana/shop' } })
+    gone.fail('session/resume', -32002, 'there is no such session')
+    expect(gone.view.open[SID]).toBeUndefined()
   })
 })
 

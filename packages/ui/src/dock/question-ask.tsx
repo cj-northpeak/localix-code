@@ -10,8 +10,11 @@ import { useState } from 'react'
 import { Button } from '../controls/button.tsx'
 import type { QuestionStep } from '../lib/question-steps.ts'
 import { answered, pickedOf, sendable } from '../lib/question-steps.ts'
+import type { VoiceAnswer } from '../voice/voice-answer.ts'
+import { useVoiceAnswer } from '../voice/voice-answer.ts'
 import type { AskViewProps } from './ask-frame.tsx'
 import { AskFrame, useAnswer } from './ask-frame.tsx'
+import { questionAloud } from './ask-voice.ts'
 import { ChoiceList, choiceKey } from './choice-list.tsx'
 import { initialValues } from './form-fields.tsx'
 
@@ -67,12 +70,47 @@ function ownOf(
   }
 }
 
+/** How the step is answered aloud. Several said at once are all picked; one alone turns on and off, as by its key.
+ *  Where one answer is all, the last one said stands in the place of any before. */
+function aloudOf(
+  { at, values, setValues, setMarked, go }: ReturnType<typeof useSteps>,
+  steps: readonly QuestionStep[],
+  skip: () => void,
+): VoiceAnswer | null {
+  const step = steps[at]
+  if (!step) return null
+  const { field, many, own } = step
+  const put = (next: Values) => (setValues(next), many ? undefined : go(at + 1, next))
+  return questionAloud(
+    step,
+    { answered: answered(step, values), last: at === steps.length - 1 },
+    {
+      pick: (places) => {
+        const said = places.flatMap((place) => field.choices[place]?.value ?? [])
+        const had = pickedOf(values, field.name)
+        if (!many) put(withPick(own ? { ...values, [own.name]: '' } : values, step, said[0] ?? ''))
+        else if (said.length === 1) put(withPick(values, step, said[0] ?? ''))
+        else put({ ...values, [field.name]: [...new Set([...had, ...said])] })
+      },
+      mark: setMarked,
+      own: (text) => {
+        if (own) put({ ...values, ...(many ? {} : { [field.name]: '' }), [own.name]: text })
+      },
+      next: () => go(at + 1, values),
+      back: () => (at > 0 ? go(at - 1, values) : undefined),
+      skip,
+    },
+  )
+}
+
 export function QuestionAsk(
   props: AskViewProps<FormAsk> & { readonly steps: readonly QuestionStep[] },
 ) {
   const { ask, place, steps } = props
   const answer = useAnswer(props)
   const s = useSteps(ask, steps, (now) => answer({ kind: 'form', values: sendable(now) }))
+  const skip = () => answer({ kind: 'decline' })
+  useVoiceAnswer(aloudOf(s, steps, skip))
   const step = steps[s.at]
   if (!step) return null
   const { field } = step
@@ -89,7 +127,6 @@ export function QuestionAsk(
     s.setValues(next)
     s.go(s.at + 1, next)
   }
-  const skip = () => answer({ kind: 'decline' })
   const lead = ask.message.trim() !== field.title.trim() && s.at === 0 ? ask.message.trim() : ''
   return (
     <AskFrame

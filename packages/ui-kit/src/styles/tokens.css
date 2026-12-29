@@ -296,6 +296,7 @@
   --lx-loop-turn: 1s;
   --lx-loop-breathe: 1.6s;
   --lx-loop-band: 1.8s;
+  --lx-loop-hint: 2.4s;
   /* A turn and the band go by steps, twelve and twenty a second. A smooth one has the system draw
      the window anew at the screen's own rate, up to 120 times a second for as long as an agent
      works, and takes the graphics processor from the work itself. Holding a keyframe does not

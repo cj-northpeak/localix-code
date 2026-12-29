@@ -230,7 +230,8 @@ export interface StartModel {
 }
 
 /** A session of the window's own, no chat of the person's and in no list: the model and the other
- *  options it starts with, by their ids, and none of the new chat's. */
+ *  options it starts with, by their ids, and none of the new chat's. The window goes on with it the next
+ *  time it runs, and is the one to delete it. */
 export interface OwnStart {
   readonly options: readonly { readonly option: string; readonly value: string }[]
 }
@@ -259,7 +260,12 @@ export type Intent =
       /** Given, it is the window's own session (`OwnStart`) and no chat. */
       readonly own?: OwnStart | null
     }
-  | { readonly type: 'session.open'; readonly id: SessionId }
+  /** `own`: the window's own session of before (`OwnStart`), which no list tells the folder of. */
+  | {
+      readonly type: 'session.open'
+      readonly id: SessionId
+      readonly own?: { readonly cwd: string } | null
+    }
   | { readonly type: 'session.delete'; readonly id: SessionId }
   | { readonly type: 'session.rename'; readonly id: SessionId; readonly title: string }
   /** Open the new chat (the home route) in an editor tab of its own. */

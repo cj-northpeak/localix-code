@@ -18,7 +18,7 @@ import { createPageStore } from '../src/page/store.ts'
 import type { Small } from '../src/slots.tsx'
 import { SlotsProvider } from '../src/slots.tsx'
 import { useHandsFree } from '../src/voice/hands-free.ts'
-import { useVoiceAnswer, VoiceAnswerProvider } from '../src/voice/voice-answer.ts'
+import { useVoiceAnswer, VoiceAnswerProvider, yesOrNo } from '../src/voice/voice-answer.ts'
 import { VoiceProvider } from '../src/voice/voice-context.tsx'
 import { openPage } from './support/page.ts'
 
@@ -44,8 +44,14 @@ afterAll(async () => {
 const PAUSE_MS = 1400
 
 const said: string[] = []
+const fell: string[] = []
 function Question() {
-  useVoiceAnswer({ yes: () => void said.push('yes'), no: () => void said.push('no') })
+  useVoiceAnswer(
+    yesOrNo(
+      () => void said.push('yes'),
+      () => void said.push('no'),
+    ),
+  )
   return null
 }
 
@@ -57,15 +63,16 @@ function Chat({ session, asks }: { readonly session: SessionView; readonly asks:
     openModel: () => undefined,
   })
   const written = composer.draft.text !== ''
-  const answers = useHandsFree({
+  const free = useHandsFree({
     session: session.id,
     items: session.items,
     ...composer,
     written,
     covered: asks,
+    place: null,
   })
   return asks ? (
-    <VoiceAnswerProvider value={answers}>
+    <VoiceAnswerProvider value={free.setAsks}>
       <Question />
     </VoiceAnswerProvider>
   ) : (
@@ -75,7 +82,7 @@ function Chat({ session, asks }: { readonly session: SessionView; readonly asks:
 
 /** Each test its own session: whether one was spoken to is remembered. */
 let made = 0
-async function small(listens: boolean) {
+async function small(listens: boolean, isChat = false) {
   const id = sessionId(`s${(made += 1)}`)
   if (id === null) throw new Error('no id')
   said.length = 0
@@ -89,8 +96,19 @@ async function small(listens: boolean) {
   const node = document.createElement('div')
   document.body.append(node)
   root = createRoot(node)
-  const told = (command: string) => void said.push(command)
-  const window = { listens, told, held: false, asks: 'Ask', names: [] } as unknown as Small
+  const told = (command: string) => {
+    if (command !== 'insert') said.push(command)
+    return command !== 'insert'
+  }
+  fell.length = 0
+  const window = {
+    fell: (why: string) => void fell.push(why),
+    listens,
+    told,
+    held: false,
+    asks: 'Ask',
+    names: [],
+  } as unknown as Small
   const view = { engine: { at: 'ready' }, packs: [], languages: ['en'], microphone: true } as const
   let items: readonly unknown[] = []
   const draws = (state: 'idle' | 'running', asks = false) =>
@@ -104,7 +122,7 @@ async function small(listens: boolean) {
       const session = { id, open: 'live', turn, items, commands: [] } as unknown as SessionView
       root?.render(
         <HostProvider value={store.host}>
-          <SlotsProvider value={{ microphone: 'computer', small: window }}>
+          <SlotsProvider value={{ microphone: 'computer', ...(isChat ? {} : { small: window }) }}>
             <VoiceProvider view={view}>
               <Chat session={session} asks={asks} />
             </VoiceProvider>
@@ -121,6 +139,7 @@ async function small(listens: boolean) {
     starts: () => starts().length,
     types: () => posted.map(({ type }) => type),
     prompts: () => posted.flatMap((it) => (it.type === 'prompt' ? [it.parts] : [])),
+    hears: (text: string) => tells({ at: 'heard', settled: '', open: text, level: 0.5 }),
     /** Says it and falls silent, and the computer tells the last words. */
     says: async (text: string) => {
       await tells({ at: 'heard', settled: '', open: text, level: 0.5 })
@@ -159,7 +178,13 @@ test('a word for the window is no message', async () => {
   expect([said, chat.prompts()]).toEqual([['anew'], []])
 })
 
-test('it gives way to the hands, and opens by itself for nobody else', async () => {
+test('a word the window has nothing to do for is a message', async () => {
+  const chat = await small(true)
+  await chat.says('Insert')
+  expect([said, chat.prompts()]).toEqual([[], [[{ kind: 'text', text: 'Insert' }]]])
+})
+
+test('it gives way to the hands, and is there again after the answer to a typed message', async () => {
   const chat = await small(true)
   await act(async () =>
     composer.voice.key(new page.KeyboardEvent('keydown', { key: 'a' }) as never),
@@ -169,10 +194,83 @@ test('it gives way to the hands, and opens by itself for nobody else', async () 
   await act(async () => void composer.send())
   await chat.draws('running')
   await chat.draws('idle')
-  // The message was typed: so is the next one.
-  expect(chat.starts()).toBe(1)
+  expect(chat.starts()).toBe(2)
   const other = await small(false)
   expect(other.starts()).toBe(0)
+})
+
+/** Whether the page has the keys, as the person goes to another app and comes back. */
+let hasKeys = true
+document.hasFocus = () => hasKeys
+const goes = (back: boolean) =>
+  act(async () => {
+    hasKeys = back
+    page.dispatchEvent(new page.Event(back ? 'focus' : 'blur'))
+  })
+
+test('in a chat an answer is listened after once, and one that came elsewhere as they are back', async () => {
+  const chat = await small(false, true)
+  expect(chat.starts()).toBe(0)
+  await chat.draws('running')
+  await goes(false)
+  await chat.draws('idle')
+  expect(chat.starts()).toBe(0)
+  await goes(true)
+  expect([chat.starts(), composer.voice.waits()]).toEqual([1, true])
+  // They left before a word: it waits for them.
+  await goes(false)
+  expect(composer.voice.phase).toBe('idle')
+  await goes(true)
+  expect(chat.starts()).toBe(2)
+  await act(async () => composer.voice.cancel())
+  await goes(false)
+  await goes(true)
+  expect(chat.starts()).toBe(2)
+})
+
+test('in a chat thanks ends the talk and is no message, till the next answer', async () => {
+  const chat = await small(false, true)
+  await chat.draws('running')
+  await chat.draws('idle')
+  await chat.says('Thanks')
+  expect([chat.prompts(), chat.starts(), composer.voice.phase]).toEqual([[], 1, 'idle'])
+  await chat.draws('running')
+  await chat.draws('idle')
+  expect(chat.starts()).toBe(2)
+})
+
+const press = (key: string) =>
+  act(async () => {
+    const event = new page.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+    document.body.dispatchEvent(event as never)
+    return event.defaultPrevented
+  })
+
+test('over a question Escape drops what is said and refuses nothing; any other key shuts one that waits', async () => {
+  const chat = await small(true)
+  await chat.draws('running', true)
+  await chat.hears('and what')
+  await press('Escape')
+  expect([composer.voice.phase, said]).toEqual(['idle', []])
+  await chat.draws('running')
+  await chat.draws('running', true)
+  expect(composer.voice.waits()).toBe(true)
+  await press('Shift')
+  expect(composer.voice.waits()).toBe(true)
+  await press('ArrowDown')
+  expect(composer.voice.phase).toBe('idle')
+})
+
+test('a microphone that cannot be had is told once, not after each answer', async () => {
+  const chat = await small(true)
+  await chat.ends()
+  for (const state of ['running', 'idle'] as const) await chat.draws(state)
+  await chat.ends()
+  expect([chat.starts(), fell]).toEqual([2, ['silent']])
+  // Asked for by a press it is told again.
+  await act(async () => composer.voice.start())
+  await chat.ends()
+  expect(fell).toEqual(['silent', 'silent'])
 })
 
 test('with the keyboard chosen it opens for a press alone, and sends nothing by itself', async () => {
