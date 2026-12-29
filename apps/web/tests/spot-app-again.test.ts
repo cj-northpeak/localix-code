@@ -46,7 +46,7 @@ function redrawn(place: 'app' | 'system') {
 test('a panel that shuts as the person answers is opened again, and the control pressed in it', async () => {
   const at = redrawn('system')
   const tools = appWindow(at.port, 's1', placesOf())
-  const system = (input: Asked) => tools.call('window', { tab: 'system', ...input })
+  const system = (input: Asked) => tools.call({ tab: 'system', ...input })
   await system({ action: 'interact' })
   await system({ action: 'interact', click: 'e9' })
   const sent = system({ action: 'interact', click: 'Send' })
@@ -62,9 +62,9 @@ test('a panel that shuts as the person answers is opened again, and the control 
 test('a ref of a window that was opened anew since is the control of that name', async () => {
   const at = redrawn('system')
   const tools = appWindow(at.port, 's1', placesOf())
-  await tools.call('window', { action: 'interact', tab: 'system' })
+  await tools.call({ action: 'interact', tab: 'system' })
   at.now.look = 2
-  const done = await tools.call('window', { action: 'steps', tab: 'system', steps: ['click e9'] })
+  const done = await tools.call({ action: 'steps', tab: 'system', steps: ['click e9'] })
   expect(done.text).toContain('system: Clicked e9.')
   // In the app too, but for what sends: another window of it may have a button of that name.
   const app = redrawn('app')

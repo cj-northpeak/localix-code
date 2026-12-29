@@ -1,6 +1,7 @@
-//! The window for the app in front, and what the shortcut comes to. How it opens is `on/opens.rs`, and where it stands and whether
-//! it has the keys `on/stands.rs`.
+//! The window for the app in front, and what the shortcut comes to. How it opens is `on/opens.rs`, where it stands and whether
+//! it has the keys `on/stands.rs`, and how it goes with Localix Code `on/homes.rs`.
 
+mod homes;
 mod opens;
 mod stands;
 
@@ -14,12 +15,14 @@ use localix_steady::steady;
 use serde_json::json;
 use tauri::{AppHandle, Manager as _, WebviewUrl, WebviewWindowBuilder};
 
+use super::chat::From;
 use super::heard::hears;
 use super::hold::{HOLD, Hold, Let};
 use super::now::Now;
 use super::place::{Corner, Rect, Size};
+use super::sight::Sight;
 use super::turns::Turns;
-use super::{Anywhere, CARD, Manner, System, tell};
+use super::{CARD, Manner, System, later, tell};
 
 pub(super) struct On {
     /// Each window that is worked in, by the number of the opening it was looked at for: until the page gives it back.
@@ -30,6 +33,10 @@ pub(super) struct On {
     folder: PathBuf,
     /// Which of them the window is open over.
     turns: Turns,
+    /// Whether it may be seen, by who is in front.
+    sight: Sight,
+    /// Where the chat stands that it comes out of next.
+    from: Option<From>,
     /// The window may be shown: where the person is was looked at, or why it was not is said.
     stands: bool,
     /// The room of the screen they were on last.
@@ -37,11 +44,13 @@ pub(super) struct On {
     /// Where in that room its lower right corner is, and the file that is kept in.
     corner: Corner,
     kept: PathBuf,
-    /// It was shown and not hidden since: a press of the shortcut goes by what the person sees.
+    /// It was shown open and not hidden since: a press of the shortcut goes by what the person sees.
     seen: bool,
     /// Its size as last drawn, and how it stood folded.
     size: Size,
     folded: Manner,
+    /// Its page has it drawn folded: it is seen so whenever it may be.
+    rests: bool,
     /// The app has its keys for a moment: something is done there.
     aside: bool,
     /// How often it had them so far: what ends an earlier time ends no later one.
@@ -88,6 +97,8 @@ impl On {
             app: app.clone(),
             folder,
             turns: Turns::default(),
+            sight: Sight::of((system.front)()),
+            from: None,
             stands: false,
             area: None,
             // None yet, or none that can be read: the screen's own corner.
@@ -98,6 +109,7 @@ impl On {
             seen: false,
             size: Size::default(),
             folded: Manner::Quiet,
+            rests: false,
             aside: false,
             asides: 0,
             keys,
@@ -123,13 +135,10 @@ impl On {
         }
     }
 
-    /// The person's preferences, as Localix Code's page keeps them.
-    pub(super) fn looks(&self, looks: String) {
-        tell(&self.app, "anywhere://looks", looks);
-    }
-
-    /// It is called by its icon, its folded window or from Localix Code: it opens, whatever stands.
+    /// It is called from Localix Code, which has just given the front back: it opens, whatever stands.
     pub(super) fn call(&mut self) {
+        // The system has not told of that app yet.
+        self.sight.other();
         self.called = !self.hears;
         if self.hears {
             self.open(None, true);
@@ -145,8 +154,14 @@ impl On {
         self.desks.remove(&desk);
     }
 
-    /// The shortcut went down: a window that is not there opens at once.
+    /// The shortcut went down: a window that is not there opens at once. In Localix Code the chat there turns into it, which is
+    /// for that window to begin.
     pub(super) fn press(&mut self) {
+        if self.sight.is_code() {
+            (self.system.folds)(&self.app);
+            let press = self.hold.down(false);
+            return self.lasts(press);
+        }
         if !self.hears {
             self.called = true;
             return;
@@ -158,14 +173,15 @@ impl On {
         if !folds {
             self.open(None, true);
         }
-        let app = self.app.clone();
-        tauri::async_runtime::spawn(async move {
-            tokio::time::sleep(HOLD).await;
-            app.state::<Anywhere>().with(|on| {
-                if on.hold.lasts(press) {
-                    on.speaks(true);
-                }
-            });
+        self.lasts(press);
+    }
+
+    /// Held for long, that press is to speak.
+    fn lasts(&self, press: u64) {
+        later(&self.app, Some(HOLD), move |on| {
+            if on.hold.lasts(press) {
+                on.speaks(true);
+            }
         });
     }
 
@@ -201,7 +217,7 @@ impl Drop for On {
     fn drop(&mut self) {
         self.desks.clear();
         let (over, app) = (self.system.over, self.app.clone());
-        on_main(&self.app, move || {
+        does(&self.app, move || {
             over.hide();
             over.gone();
             if let Some(Err(why)) = app.get_webview_window(CARD).map(|card| card.destroy()) {
@@ -218,7 +234,8 @@ fn shuts(open: bool, looked: bool, seen: bool) -> bool {
     open && (seen || !looked)
 }
 
-fn on_main(app: &AppHandle, work: impl FnOnce() + Send + 'static) {
+/// Has the system do that with the window: at once, on the main thread.
+fn does(app: &AppHandle, work: impl FnOnce() + Send + 'static) {
     if let Err(why) = app.run_on_main_thread(|| {
         steady(work);
     }) {

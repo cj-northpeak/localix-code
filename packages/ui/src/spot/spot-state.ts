@@ -25,6 +25,18 @@ export interface Work {
 export const atRest = (works: readonly Work[]): readonly Work[] =>
   works.filter(({ ended, seen }) => !ended || !seen)
 
+/** A talk of the stack as it is left, `ended` or not: over, it was read. */
+export const workOf = (session: SessionId, hold: Pick<Work, 'desk' | 'app'>, ended: boolean) => ({
+  session,
+  ...hold,
+  ended,
+  seen: ended,
+})
+
+/** The stack but for that chat. */
+export const without = (works: readonly Work[], session: string | null): readonly Work[] =>
+  works.filter((work) => work.session !== session)
+
 /** The stack once the agents that are not at work any more are done; null, nothing of it changed. */
 export function overIn(
   works: readonly Work[],

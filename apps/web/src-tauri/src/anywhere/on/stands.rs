@@ -7,7 +7,7 @@ use serde_json::json;
 
 use super::super::place::{Rect, Size, area_of, corner, corner_of};
 use super::super::{Manner, tell};
-use super::{On, on_main};
+use super::{On, does};
 
 impl On {
     /// On the screen of what the person is at, or of the pointer where nobody says where that is. `takes`: it is to have the
@@ -40,28 +40,37 @@ impl On {
 
     /// Shows the window as large as its page drew it. Nothing, where it was left meanwhile.
     pub(in crate::anywhere) fn show(&mut self, size: Size, keys: bool) {
-        self.size = size;
-        if !self.stands {
+        (self.size, self.rests) = (size, false);
+        if !self.stands || !self.sight.shows(self.seen) {
             return;
         }
+        let from = if self.seen { None } else { self.begins() };
         self.seen = true;
         let manner = if self.aside {
             Manner::Aside
-        } else if keys && std::mem::take(&mut self.takes) {
+        } else if keys && !self.sight.is_code() && std::mem::take(&mut self.takes) {
             self.keys.store(true, Ordering::Relaxed);
             Manner::Takes
         } else {
             Manner::Stays
         };
-        self.put(size, manner);
+        self.put(size, manner, from);
     }
 
-    /// Shows the window folded, in the same corner, unless it is open. `quiet`: nothing in it goes on or waits.
+    /// Shows the window folded, in the same corner, unless it is open, or has it so once it may be seen. `quiet`: nothing in it
+    /// goes on or waits.
     pub(in crate::anywhere) fn corner(&mut self, size: Size, quiet: bool) {
         if self.turns.front().is_none() {
             self.folded = if quiet { Manner::Quiet } else { Manner::Corner };
-            self.size = size;
-            self.put(size, self.folded);
+            (self.size, self.rests) = (size, true);
+            self.rests();
+        }
+    }
+
+    /// The folded window is where it stands folded, where it may be seen.
+    pub(super) fn rests(&self) {
+        if self.rests && self.turns.front().is_none() && !self.sight.holds() {
+            self.put(self.size, self.folded, None);
         }
     }
 
@@ -77,8 +86,8 @@ impl On {
         }
         if self.seen {
             self.show(self.size, false);
-        } else if self.turns.front().is_none() {
-            self.put(self.size, self.folded);
+        } else {
+            self.rests();
         }
     }
 
@@ -90,14 +99,14 @@ impl On {
     }
 
     /// On the screen it stood on last, or on the first where that is there no more.
-    fn put(&self, size: Size, manner: Manner) {
+    fn put(&self, size: Size, manner: Manner, from: Option<Rect>) {
         let areas = self.rooms();
         let Some(area) = (self.area.filter(|area| areas.contains(area))).or(areas.first().copied())
         else {
             return;
         };
         let (over, at) = (self.system.over, corner(area, self.corner, size));
-        on_main(&self.app, move || over.show(at, manner));
+        does(&self.app, move || over.show(at, manner, from));
     }
 
     /// The app has its keys again and the window stays in sight: something is typed or pressed there. Which time this
@@ -110,7 +119,7 @@ impl On {
         // Where the person had gone into the app themselves, the keys stay there after.
         self.takes = self.keys.swap(false, Ordering::Relaxed);
         self.aside = true;
-        self.put(self.size, Manner::Aside);
+        self.put(self.size, Manner::Aside, None);
         self.asides
     }
 
@@ -128,7 +137,7 @@ impl On {
     }
 
     /// The window over `desk` is left; nothing, where it is open over another by now. `stays`: it is in sight until its page
-    /// has drawn what comes in its place.
+    /// has drawn what comes in its place, but not over Localix Code. On its way home it goes on.
     pub(in crate::anywhere) fn leave(&mut self, desk: Option<u64>, stays: bool) {
         if self.turns.front().is_some() && self.turns.front() != desk {
             return;
@@ -137,6 +146,9 @@ impl On {
         self.stands = false;
         self.shut();
         if !stays {
+            self.rests = false;
+        }
+        if !self.sight.is_landing() && (!stays || self.sight.is_code()) {
             self.hide();
         }
     }
@@ -146,9 +158,9 @@ impl On {
         self.keys.store(false, Ordering::Relaxed);
     }
 
-    fn hide(&self) {
+    pub(super) fn hide(&self) {
         let over = self.system.over;
-        on_main(&self.app, move || over.hide());
+        does(&self.app, move || over.hide());
     }
 
     /// The person did something in the app under the window: its page is told, which asks again what they have chosen.

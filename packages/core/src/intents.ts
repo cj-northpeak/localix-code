@@ -75,8 +75,7 @@ const INTENTS: Intents = {
   ready: hosts,
   route: (tx, view, intent) => onRoute(tx, view, intent.route),
   'session.new': (tx, view, intent) => onNew(tx, view, intent),
-  'session.open': (tx, _view, intent) =>
-    openSession(tx, intent.id, intent.own?.cwd ?? null, Boolean(intent.own)),
+  'session.open': (tx, _view, intent) => openSession(tx, intent.id, intent.cwd ?? null),
   'session.delete': (tx, _view, intent) => onDelete(tx, intent.id),
   'session.rename': (tx, _view, intent) => onRename(tx, intent.id, intent.title),
   'chat.pop': hosts,

@@ -40,8 +40,6 @@ export interface SpotShell extends SpotPort {
   ) => Promise<unknown>
   /** The commands of the one menu `path` leads to, the closed others left unread. */
   readonly command: (desk: number, path: readonly string[]) => Promise<readonly MenuCommand[]>
-  /** Hears the person's preferences, as Localix Code's own page keeps them. */
-  readonly looks: (heard: (kept: string) => void) => void
   /** The glass under the page is light or dark as the page is, or `follows` the system. */
   readonly look: (light: boolean, follows: boolean) => void
 }
@@ -66,6 +64,7 @@ const look: Decoder<Look> = fields({
 })
 
 const now: Decoder<SpotNow> = fields({
+  session: orNull(string),
   project: orNull(string),
   folder: string,
   harness: orNull(string),
@@ -115,11 +114,9 @@ const TOLD: { readonly [K in SpotTold['kind']]: (payload: unknown) => SpotTold |
     const read = refused(payload)
     return read && { kind: 'refused', ...read }
   },
+  home: () => ({ kind: 'home' }),
   closed: () => ({ kind: 'closed' }),
 }
-
-/** Where the window's sessions are written down. */
-const SHELF = 'lx-wing-sessions'
 
 /** How many characters round the place go to the agent: some three thousand tokens. */
 const AROUND = 12_000
@@ -178,16 +175,6 @@ export function tauriSpot(shell: ShellCalls, warn: (text: string) => void): Spot
   return {
     ask,
     command: (desk, path) => menu(desk, { path }),
-    looks: (heard) =>
-      void hearUntil<unknown>(
-        (each) => shell.listen('anywhere://looks', each),
-        (payload) => {
-          const looks = string(payload)
-          if (looks === null) warn('anywhere://looks could not be read')
-          else heard(looks)
-        },
-        failed('anywhere://looks'),
-      ),
     look: (light, follows) => tell('anywhere_look', { light, follows }),
     hear: (heard) => hearAll(shell, heard, { warn, failed }),
     again: async (desk, any) => {
@@ -217,11 +204,10 @@ export function tauriSpot(shell: ShellCalls, warn: (text: string) => void): Spot
       parsed('anywhere_go', gone, await shell.invoke('anywhere_go', { app, quiet })),
     where: async (desk) => parsed('where', look, await ask(desk, 'where')),
     drag: () => tell('anywhere_drag'),
-    prefer: (chosen) => tell('anywhere_prefer', { chosen: JSON.stringify(chosen) }),
     leave: (desk, stays) => tell('write_leave', { desk, stays }),
     release: (desk) => tell('anywhere_release', { desk }),
     bring: (desk) => tell('anywhere_bring', { desk }),
-    chat: (text) => tell('write_chat', { text }),
+    home: (session, folder, front) => tell('anywhere_home', { session, cwd: folder, front }),
     allow: (what) => tell('write_allow', { what }),
     voices: () => tell('anywhere_voices'),
     keep: async (project, idea, from) => {
@@ -231,11 +217,6 @@ export function tauriSpot(shell: ShellCalls, warn: (text: string) => void): Spot
       return parsed('anywhere_keep', kept, await shell.invoke('anywhere_keep', args))
     },
     unkeep: (file) => tell('anywhere_unkeep', { file }),
-    // This window's own storage: it is a program apart (`wing/`), and nothing else reads it.
-    shelf: {
-      read: () => localStorage.getItem(SHELF),
-      write: (text) => localStorage.setItem(SHELF, text),
-    },
     warn,
   }
 }

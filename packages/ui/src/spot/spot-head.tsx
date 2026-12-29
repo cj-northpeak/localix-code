@@ -1,14 +1,14 @@
 /**
  * The first line of the window over other apps, where there is something to say in it: what the person
  * has chosen in the app (`spot-scope.ts`), as a line chosen in a file is, or what they asked, whose
- * press lists the sessions; then what goes on in others, all of this one, a new one, and Fold.
+ * press lists the sessions; then what goes on in others, all of this one, a new one, Localix Code's window with it, and Fold.
  */
 import type { ReactNode } from 'react'
 
 import { IconButton } from '../controls/button.tsx'
 import type { MenuAsk } from '../controls/menu.tsx'
 import { onMac } from '../workspace/key-table.ts'
-import { keyLabel } from '../workspace/keys.ts'
+import { keyLabel, withKeys } from '../workspace/keys.ts'
 import { SpotFold } from './spot-fold.tsx'
 import type { SpotPort } from './spot-port.ts'
 import { scopeOf } from './spot-scope.ts'
@@ -59,16 +59,13 @@ export function SpotHead(props: {
         pick={talk.pick}
         port={port}
         mark={busy ? 'spinner' : null}
-        title={talked?.asked}
+        title={talked?.asked ?? app.name}
         ask={ask}
       />
       {talked === null ? (
-        <>
-          <span className="lx-spot-app">{app.name}</span>
-          <span className="lx-spot-note" data-chosen={chosen || undefined} title={says}>
-            {says}
-          </span>
-        </>
+        <span className="lx-spot-note" data-chosen={chosen || undefined} title={says}>
+          {says}
+        </span>
       ) : null}
       <span className="lx-spot-gap" />
       {others}
@@ -82,6 +79,13 @@ export function SpotHead(props: {
           onClick={talk.anew}
         />
       ) : null}
+      <IconButton
+        icon="fill"
+        size="sm"
+        label="Open in Localix Code"
+        title={withKeys('Open in Localix Code', 'open-code')}
+        onClick={talk.goesHome}
+      />
       <SpotFold talk={talk} />
     </div>
   )

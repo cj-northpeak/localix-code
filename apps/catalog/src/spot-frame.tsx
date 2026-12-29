@@ -24,20 +24,21 @@ const forever = () => new Promise<never>(none)
 function drawSettings(root: HTMLElement, { steps, there, later }: SettingsFrame): void {
   let tell: Parameters<WingPort['hear']>[0] = none
   // One that runs is on, as the person has it.
+  setPreference('wing', there.runs)
   setWing({
-    there: () => Promise.resolve({ left: false, ...there }),
+    there: () => Promise.resolve(there),
     hear: (heard) => {
       tell = heard
       return none
     },
     on: none,
+    full: none,
     open: none,
+    from: none,
+    lands: none,
     look: none,
     allow: none,
     now: none,
-    looks: none,
-    chosen: () => none,
-    chats: () => none,
   })
   const store = machineOf({ label: '', told: null })
   createRoot(root).render(
@@ -49,7 +50,7 @@ function drawSettings(root: HTMLElement, { steps, there, later }: SettingsFrame)
     if (steps) (await button(root, '.lx-icon-button'))?.click()
     if (later !== undefined) {
       await button(document.body, '.lx-dialog-card')
-      tell({ left: false, ...later })
+      tell({ kind: 'there', there: later })
     }
     if (!steps) await button(root, '[role="switch"]')
     // The switch is this device's preference: the frame leaves none behind.
@@ -59,8 +60,8 @@ function drawSettings(root: HTMLElement, { steps, there, later }: SettingsFrame)
 
 async function pressed(root: HTMLElement, name: string): Promise<void> {
   const control = await comes(() =>
-    [...root.querySelectorAll<HTMLElement>('.lx-spot-foot button')].find((each) =>
-      each.textContent?.startsWith(name),
+    [...root.querySelectorAll<HTMLElement>('.lx-spot-row button, .lx-composer-foot button')].find(
+      (each) => each.textContent?.startsWith(name),
     ),
   )
   control?.click()
@@ -75,10 +76,17 @@ async function pickRow(root: HTMLElement, name: string): Promise<void> {
   row?.click()
 }
 
-/** An app's picture, as a Mac's are: a rounded square of a colour of its own. */
+/** A page of text, a letter and a table. */
+const PICTURES = [
+  ['#e08a2c', 'M12 13h16M12 18h16M12 23h16M12 28h9'],
+  ['#2f7cf6', 'M10 13h20v14H10zM10 14l10 8 10-8'],
+  ['#3aa76d', 'M11 12h18v16H11zM11 18h18M11 23h18M18 12v16'],
+] as const
+
+/** An app's picture, as a Mac's are: a rounded square of a colour of its own, with what the app is for. */
 const appPicture = (desk: number): string => {
-  const colour = ['#2f7cf6', '#e0523f', '#3aa76d'][desk % 3]
-  const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect x="3" y="3" width="34" height="34" rx="8" fill="${colour}"/><circle cx="20" cy="20" r="8" fill="#fff"/></svg>`
+  const [colour, glyph] = PICTURES[desk % PICTURES.length] ?? PICTURES[0]
+  const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect x="3" y="3" width="34" height="34" rx="8" fill="${colour}"/><path d="${glyph}" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`
   return `data:image/svg+xml,${encodeURIComponent(icon)}`
 }
 
@@ -199,13 +207,11 @@ export function drawSpot(root: HTMLElement, name: string): void {
     go: forever,
     where: forever,
     drag: none,
-    prefer: none,
-    chat: none,
+    home: none,
     allow: none,
     voices: none,
     keep: forever,
     unkeep: none,
-    shelf: { read: () => null, write: none },
     warn: none,
   }
   // What stands only for a moment is over at once, and the frame is of what stays.

@@ -1,8 +1,7 @@
 /**
  * What Localix Wing needs of the system, a row each: to read other apps, which nothing works
  * without, and to see the screen, for a picture of a window. The system asks for each in
- * its own settings, the first by Wing's name and the second by Localix Code's, whose bundle Wing
- * stands in, and Wing says when it has it (`wing-on.ts`).
+ * its own settings, by Localix Code's name, and says when it is given (`wing-on.ts`).
  */
 import { SettingsRow } from '@localix-code/ui-kit'
 import { useEffect } from 'react'
@@ -20,27 +19,18 @@ const WORDS = {
   },
   sees: {
     label: 'Screen Recording',
-    hint: 'For a picture of a window. macOS lists it as Localix Code. It can wait.',
+    hint: 'For a picture of a window. It can wait.',
   },
 } as const satisfies { readonly [L in keyof SpotLeaves]: unknown }
 
-function LeaveRow(props: {
-  readonly what: keyof SpotLeaves
-  readonly has: boolean
-  /** Wing is not there yet to ask the system. */
-  readonly waits: boolean
-}) {
+function LeaveRow(props: { readonly what: keyof SpotLeaves; readonly has: boolean }) {
   const { what, has } = props
   return (
     <SettingsRow label={WORDS[what].label} hint={WORDS[what].hint} inline>
       {has ? (
         <span className="lx-setting-value">Allowed</span>
       ) : (
-        <Button
-          disabled={props.waits}
-          onClick={() => allowWing(what)}
-          aria-label={`Allow ${WORDS[what].label}`}
-        >
+        <Button onClick={() => allowWing(what)} aria-label={`Allow ${WORDS[what].label}`}>
           Allow…
         </Button>
       )}
@@ -56,7 +46,7 @@ export function WingLeaves(props: { readonly wing: WingState; readonly missing?:
   return (
     <>
       {shown.map((what) => (
-        <LeaveRow key={what} what={what} has={there[what]} waits={!there.runs} />
+        <LeaveRow key={what} what={what} has={there[what]} />
       ))}
     </>
   )

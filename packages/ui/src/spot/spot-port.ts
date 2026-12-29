@@ -4,7 +4,6 @@
  * page's own (`machine-window.ts`). What the shell's desk answers is parsed where it comes in
  * (`apps/web` `tauri-spot.ts`).
  */
-import type { Preferences } from '../lib/preferences.ts'
 import type { Idea } from './idea.ts'
 import type { Spot } from './spot.ts'
 
@@ -32,9 +31,11 @@ export interface MenuCommand {
   readonly on: boolean
 }
 
-/** What is open in Localix Code: the chat's own folder and what a session starts with to be the
+/** What is open in Localix Code: the chat, its own folder, and what a new one starts with to be of the
  *  same agent. `folder` is always there: the shell has one for no project. */
 export interface SpotNow {
+  /** Null: a new chat is, that nothing was asked in. */
+  readonly session: string | null
   readonly project: string | null
   readonly folder: string
   readonly harness: string | null
@@ -64,6 +65,8 @@ export type SpotTold =
   | { readonly kind: 'pointed'; readonly is: boolean }
   /** The key that calls the window is held down, or, held, was let go. */
   | { readonly kind: 'held'; readonly is: boolean }
+  /** The person has come to Localix Code's own window. */
+  | { readonly kind: 'home' }
   /** What is open changed: the next session is made ready for it. */
   | { readonly kind: 'now'; readonly now: SpotNow }
   | { readonly kind: 'refused'; readonly why: SpotRefusal }
@@ -140,8 +143,6 @@ export interface SpotPort {
   readonly where: (desk: number) => Promise<Look>
   /** The pointer is down on ground of the window's own: it goes with it until it is let go. */
   readonly drag: () => void
-  /** Preferences chosen here, for Localix Code to keep. */
-  readonly prefer: (chosen: Partial<Preferences>) => void
   /** The keys are the app's again, and the window out of sight; `stays`: it is drawn folded in its
    *  place at once. `desk`: what it was open over; one opened over another meanwhile stays. */
   readonly leave: (desk: number | null, stays: boolean) => void
@@ -149,8 +150,9 @@ export interface SpotPort {
   readonly release: (desk: number) => void
   /** Brings that window in front; the shell then opens this one over it. */
   readonly bring: (desk: number) => void
-  /** Brings Localix Code's window in front, on a new chat with this text in its field. */
-  readonly chat: (text: string) => void
+  /** Has Localix Code's window show that chat, null a new one, and this window go to its place there; `front`, that
+   *  window comes in front for it. */
+  readonly home: (session: string | null, folder: string, front: boolean) => void
   readonly allow: (what: SpotLeave) => void
   /** Shows Localix Code's Settings at the languages that can be spoken. */
   readonly voices: () => void
@@ -161,11 +163,6 @@ export interface SpotPort {
     from: string,
   ) => Promise<{ readonly file: string; readonly again: boolean }>
   readonly unkeep: (file: string) => void
-  /** What the window writes down of its own sessions, for the next time it is started. */
-  readonly shelf: {
-    readonly read: () => string | null
-    readonly write: (text: string) => void
-  }
   /** What went wrong and is not the person's to mend, for the log. */
   readonly warn: (text: string) => void
 }

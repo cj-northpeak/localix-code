@@ -51,19 +51,25 @@ test('the host is told each chord by its id, and again only as that one changes'
   ])
 })
 
-test('the key of Localix Wing is told while it is on, and given back as it goes off', async () => {
+test('the keys of Localix Wing are told while it is on, and given back as it goes off', async () => {
   const told: (readonly [string, string | null])[] = []
   stop = takeAnywhereKeys((id, keys) => Promise.resolve(told.push([id, keys])))
   told.length = 0
-  gone = setWing(fakeWing({ runs: false }).port)
+  gone = setWing(fakeWing().port)
   await turns()
   expect(told).toEqual([])
   expect(listed()).toEqual(['new-anywhere'])
   setPreference('wing', true)
-  expect(told).toEqual([['open-wing', 'ctrl+alt+f']])
-  expect(listed()).toEqual(['new-anywhere', 'open-wing'])
+  expect(told).toEqual([
+    ['open-wing', 'alt+space'],
+    ['open-code', 'alt+shift+space'],
+  ])
+  expect(listed()).toEqual(['new-anywhere', 'open-wing', 'open-code'])
   setPreference('wing', false)
-  expect(told.slice(1)).toEqual([['open-wing', null]])
+  expect(told.slice(2)).toEqual([
+    ['open-wing', null],
+    ['open-code', null],
+  ])
   expect(listed()).toEqual(['new-anywhere'])
 })
 

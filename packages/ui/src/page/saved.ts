@@ -9,7 +9,7 @@ import type { Saved } from './store.ts'
 /** Chips a draft keeps across a reload; a state saved by an older page may hold other parts. */
 const CHIP_KINDS: ReadonlySet<unknown> = new Set(['ref', 'image'])
 
-function cleanDraft(draft: Draft): Draft {
+export function cleanDraft(draft: Draft): Draft {
   const text = typeof draft.text === 'string' ? draft.text : ''
   const parts = Array.isArray(draft.parts) ? draft.parts : []
   // In step as it was kept, then without what this page does not know, each with its mark.

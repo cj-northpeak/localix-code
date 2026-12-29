@@ -1,7 +1,7 @@
 /**
  * Localix Wing over the shell's commands and events: each call by the command the shell has, what it
- * tells parsed as it comes, a text for a chat come for at the start and as one is told of, and what
- * cannot be read, or a command that did not go, said and never thrown at the page.
+ * tells parsed as it comes, and what cannot be read, or a command that did not go, said and never
+ * thrown at the page.
  */
 import { expect, test } from 'bun:test'
 
@@ -41,16 +41,25 @@ const turns = async () => {
   for (let at = 0; at < 6; at += 1) await Promise.resolve()
 }
 
-const THERE = { runs: true, reads: true, sees: false, left: false }
+const THERE = { reads: true, sees: false }
 
 test('each call is the shell’s command of its name', async () => {
   const { wing, asked } = shell({ wing_there: THERE })
-  const now = { project: '/w/shop', harness: 'codex', options: [{ option: 'model', value: 'x' }] }
+  const at = { x: 1, y: 2, width: 3, height: 4 }
+  const now = {
+    session: 's1',
+    project: '/w/shop',
+    harness: 'codex',
+    options: [{ option: 'model', value: 'x' }],
+  }
   wing.on(true)
   wing.open()
   wing.look()
   wing.now(now)
-  wing.looks('{}')
+  wing.full(false)
+  wing.from(at)
+  wing.lands(at)
+  wing.lands(null)
   wing.allow('reads')
   expect(await wing.there()).toEqual(THERE)
   expect(asked).toEqual([
@@ -58,51 +67,36 @@ test('each call is the shell’s command of its name', async () => {
     ['wing_open', null],
     ['wing_look', null],
     ['wing_now', { now }],
-    ['wing_looks', { looks: '{}' }],
+    ['wing_full', { on: false }],
+    ['wing_from', { at }],
+    ['wing_lands', { at }],
+    ['wing_lands', { at: null }],
     ['wing_allow', { what: 'reads' }],
     ['wing_there', null],
   ])
 })
 
-test('how it stands is heard until stopped, and what cannot be read is said', async () => {
+test('what the shell tells is heard until stopped, and what cannot be read is said', async () => {
   const { wing, tell, warned, hearers } = shell()
   const heard: unknown[] = []
-  const stop = wing.hear((there) => heard.push(there))
+  const stop = wing.hear((told) => heard.push(told))
   await turns()
   tell('there', THERE)
-  tell('there', { runs: 1 })
-  expect(heard).toEqual([THERE])
-  expect(warned).toEqual(['how Localix Wing stands could not be read'])
+  tell('there', { reads: 1 })
+  tell('home', { session: 's1', cwd: '/w/shop' })
+  tell('home', { session: null, cwd: '/w/shop' })
+  tell('home', { session: 's1' })
+  tell('folds')
+  expect(heard).toEqual([
+    { kind: 'there', there: THERE },
+    { kind: 'home', session: 's1', folder: '/w/shop' },
+    { kind: 'home', session: null, folder: '/w/shop' },
+    { kind: 'folds' },
+  ])
+  expect(warned).toEqual(['wing://there could not be read', 'wing://home could not be read'])
   stop()
   await turns()
   expect(hearers.size).toBe(0)
-})
-
-test('a text is come for at the start and each time one is told of', async () => {
-  const answers: Record<string, unknown> = { wing_chat: 'Why?' }
-  const { wing, tell } = shell(answers)
-  const texts: string[] = []
-  wing.chats((text) => texts.push(text))
-  await turns()
-  expect(texts).toEqual(['Why?'])
-  // Another window had it.
-  answers['wing_chat'] = null
-  tell('chat')
-  await turns()
-  answers['wing_chat'] = 'And why?'
-  tell('chat')
-  await turns()
-  expect(texts).toEqual(['Why?', 'And why?'])
-})
-
-test('what was chosen in Wing is come for the same way', async () => {
-  const { wing, tell } = shell({ wing_chosen: '{"talksBy":"voice"}' })
-  const chosen: string[] = []
-  wing.chosen((text) => chosen.push(text))
-  await turns()
-  tell('chosen')
-  await turns()
-  expect(chosen).toEqual(Array.from({ length: 2 }, () => '{"talksBy":"voice"}'))
 })
 
 test('an app with no Wing has none, and a command that did not go is said', async () => {

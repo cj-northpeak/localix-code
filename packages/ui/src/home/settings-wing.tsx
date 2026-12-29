@@ -1,78 +1,23 @@
 /**
  * Settings, Localix Wing: the one switch of the window over other apps (`wing/wing-on.ts`), off until
  * chosen and this device's; a section only where the host has a Wing. While it is on: what the
- * system does not let it do yet, the shortcut that opens it, which Keyboard alone shows and changes,
- * the model that answers there, the open chat's own until another is chosen, and whether thoughts for
- * the project are kept.
+ * system does not let it do yet, its shortcuts, which Keyboard alone shows and changes, its button in the corner,
+ * and whether thoughts for the project are kept. What else there is to set is the chat's own.
  */
-import { SettingsRow, SettingsSection } from '@localix-code/ui-kit'
+import { SettingsSection } from '@localix-code/ui-kit'
 
-import { useAgents } from '../agents-context.tsx'
-import { catalogOf } from '../composer/model/model-catalog.ts'
-import { Button } from '../controls/button.tsx'
-import { Menu } from '../controls/menu.tsx'
 import { setPreference, usePreferences } from '../lib/preferences.ts'
 import { WingLeaves } from '../wing/wing-leaves.tsx'
 import { switchWing, useWing } from '../wing/wing-on.ts'
 import { Row, SwitchRow } from './daemon-rows.tsx'
 import { askKeys } from './settings-at.ts'
 
-/** What Keyboard's search finds the shortcut by: its title, and no other's. */
-const KEYS = 'open wing'
-
-/** The menu's first row: no model of its own. */
-const SAME = 'same'
-const SAME_WORDS = 'Same as the open chat'
-
-function ModelRow() {
-  const { wingModel } = usePreferences()
-  const { draftModel, harnesses } = useAgents()
-  const { entries } = catalogOf(draftModel, harnesses, null)
-  const pick = (id: string) => {
-    const entry = entries.find(({ value }) => value === id)
-    const model =
-      entry === undefined || draftModel === null
-        ? null
-        : {
-            harness: entry.tab.id,
-            option: draftModel.id,
-            value: entry.value,
-            name: entry.short,
-            level: null,
-          }
-    setPreference('wingModel', model)
-  }
-  return (
-    <SettingsRow label="Model" hint="A quick one answers sooner." inline>
-      <Menu
-        label="Model"
-        filter="Find a model"
-        align="end"
-        fixed
-        entries={[
-          { id: SAME, label: SAME_WORDS, checked: wingModel === null },
-          ...entries.map(({ value, name, tab }) => ({
-            id: value,
-            label: name,
-            group: tab.name,
-            disabled: !tab.available,
-            checked: value === wingModel?.value,
-          })),
-        ]}
-        pick={({ id }) => pick(id)}
-        trigger={(trigger) => (
-          <Button {...trigger} trail="chevron-down">
-            {wingModel?.name ?? SAME_WORDS}
-          </Button>
-        )}
-      />
-    </SettingsRow>
-  )
-}
+/** What Keyboard's search finds its shortcuts by: the group they stand in. */
+const KEYS = 'localix wing'
 
 export function WingSection() {
   const wing = useWing()
-  const { keepIdeas } = usePreferences()
+  const { keepIdeas, wingCorner, wingFull } = usePreferences()
   if (wing === null) return null
   return (
     <SettingsSection>
@@ -84,9 +29,20 @@ export function WingSection() {
       />
       {wing.on ? (
         <>
-          {wing.there.runs ? <WingLeaves wing={wing} missing /> : null}
-          <Row name="Shortcut" open={() => askKeys(KEYS)} />
-          <ModelRow />
+          <WingLeaves wing={wing} missing />
+          <Row name="Shortcuts" open={() => askKeys(KEYS)} />
+          <SwitchRow
+            name="Shortcuts over full screen"
+            detail="Turn off to leave the keys to a game or an app in full screen."
+            on={wingFull}
+            toggle={() => setPreference('wingFull', !wingFull)}
+          />
+          <SwitchRow
+            name="Button in the corner"
+            detail="Stays there while Wing is folded. Off, you see only an agent at work."
+            on={wingCorner}
+            toggle={() => setPreference('wingCorner', !wingCorner)}
+          />
           <SwitchRow
             name="Keep ideas for the project"
             detail="A useful thought met in other apps goes into the project’s “ideas” folder."

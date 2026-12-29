@@ -1,5 +1,5 @@
 /**
- * The apps of one session as the tabs of its `window` tool: each by its own name, the one the session is
+ * The apps of one chat as the tabs of its `app` tool: each by its own name, the one the session is
  * in now also as `app`, and what the system shows over them all as `system`. What the agent has read of an
  * app is known at its next call, however many others it has been in meanwhile. An act may bring another
  * app in front: the tab is that app's from then on, by the new name.
@@ -13,7 +13,7 @@ import { SYSTEM } from './system-page.ts'
 /** What names the app the session is in now. */
 const APP = 'app'
 
-const LEFT = 'the person has left the app: nothing of it can be reached'
+const LEFT = 'no app is open in this chat now: `open` one by its name'
 
 const isNamed = (one: string, other: string): boolean => one.toLowerCase() === other.toLowerCase()
 

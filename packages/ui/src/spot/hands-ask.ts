@@ -1,7 +1,9 @@
 /**
  * What the agent's hands ask of the person before a press in an app: one question at a time for
- * each talk, drawn in its window or in the stack while the person is
- * elsewhere (`hands-asked.tsx`), and answered by a press there.
+ * each chat, drawn in its window or in the stack while the person is
+ * elsewhere (`hands-asked.tsx`), and answered by a press there. The hands are of the page of the window
+ * over other apps; Localix Code's window has the same questions (`mirrorHandsAsks`), so the
+ * person answers where they are.
  */
 import { useSyncExternalStore } from 'react'
 
@@ -90,9 +92,47 @@ export function dropHandsAsk(chat: string): void {
 /** The question that stands in that chat. */
 export const handsAskNow = (chat: string): HandsAsk | null => now.get(chat) ?? null
 
-const followHandsAsks = (watcher: () => void): (() => void) => {
+export const followHandsAsks = (watcher: () => void): (() => void) => {
   watchers.add(watcher)
   return () => void watchers.delete(watcher)
+}
+
+/** A question as another page is told of it. */
+export interface HandsAskTold {
+  readonly chat: string
+  readonly words: string
+  readonly yes: string
+}
+
+export const handsAsksNow = (): readonly HandsAskTold[] =>
+  [...now].map(([chat, { words, yes }]) => ({ chat, words, yes }))
+
+/** The person's word, given in another page. */
+export function answerHandsAsk({ chat, words }: Pick<HandsAskTold, 'chat' | 'words'>, is: boolean) {
+  const ask = now.get(chat)
+  if (ask?.words !== words) return
+  if (is) ask.allow()
+  else ask.refuse()
+}
+
+/** The questions of another page, all there are; `answer` takes the person's word there. */
+export function mirrorHandsAsks(
+  all: readonly HandsAskTold[],
+  answer: (ask: HandsAskTold, is: boolean) => void,
+): void {
+  const next = new Map<string, HandsAsk>()
+  for (const told of all) {
+    const { chat, words, yes } = told
+    const stands = now.get(chat)
+    const since = Date.now()
+    const allow = () => {
+      if (Date.now() - since >= MEANT_AFTER) answer(told, true)
+    }
+    const ask = { words, yes, allow, refuse: () => answer(told, false) }
+    next.set(chat, stands?.words === words ? stands : ask)
+  }
+  now = next
+  for (const watcher of watchers) watcher()
 }
 
 /** The questions that stand, by their chats. */

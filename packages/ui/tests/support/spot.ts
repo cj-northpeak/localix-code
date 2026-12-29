@@ -2,18 +2,29 @@
  * What the tests of the window over other apps stand on: a place in an app, a machine that makes the
  * sessions it is asked for, and a shell that writes down what it is told.
  */
-import type { Intent, SessionView } from '@localix-code/contracts'
+import type { Intent, SessionRow, SessionView } from '@localix-code/contracts'
 import { sessionId } from '@localix-code/contracts'
 import { EMPTY_STATE } from '@localix-code/view'
 
+import { createDrafts } from '../../src/page/drafts.ts'
 import type { PageStore } from '../../src/page/store.ts'
 import type { Look, SpotNow, SpotPort, SpotPut, SpotTold } from '../../src/spot/spot-port.ts'
 
 export const NOW: SpotNow = {
+  session: null,
   project: '/w/shop',
   folder: '/w/shop',
   harness: 'codex',
   options: [{ option: 'model', value: 'codex/large' }],
+}
+/** The model of `NOW`, as a chat made of it says it. */
+const MODEL = {
+  kind: 'select',
+  id: 'model',
+  name: 'Model',
+  category: 'model',
+  value: 'codex/large',
+  choices: { groups: [] },
 }
 export const LOOK: Look = {
   text: 'teh cat',
@@ -42,6 +53,12 @@ export const opened = (
   now: NOW,
 })
 
+const known = (of: string) => {
+  const id = sessionId(of)
+  if (id === null) throw new Error('fixture id rejected')
+  return id
+}
+
 /** A machine that makes each session it is asked for, and the page's store over it. */
 export function machine() {
   const posted: Intent[] = []
@@ -52,26 +69,39 @@ export function machine() {
   const tell = () => {
     for (const listener of listeners) listener()
   }
-  const answer = () => {
-    const id = sessionId(`s${(made += 1)}`)
-    if (id === null) throw new Error('fixture id rejected')
+  /** A chat is open on the page. */
+  const opens = (of: string) => {
+    const id = known(of)
     const session = {
       id,
       items: [],
-      options: [],
-      harness: null,
+      options: [MODEL],
+      harness: { id: 'codex', name: 'Codex' },
       turn: { state: 'idle' },
     } as unknown as SessionView
     view = { ...view, open: { ...view.open, [id]: session } }
     route = { kind: 'session', session: id }
     tell()
   }
-  const drafts = new Map<string, string>()
+  const answer = () => opens(`s${(made += 1)}`)
+  /** All the chats there are, the last one written in first. */
+  const lists = (chats: readonly (Omit<Partial<SessionRow>, 'id'> & { readonly id: string })[]) => {
+    const sessions = chats.map((chat, at) => {
+      const times = { updatedAt: 9 - at, orderAt: 9 - at, createdAt: 0 }
+      const row = { title: chat.id, cwd: '/w/shop', harness: null, turn: 'idle', ...times }
+      return { ...row, ...chat, id: known(chat.id) } as SessionRow
+    })
+    view = { ...view, sessions, listing: 'complete' }
+    tell()
+  }
+  const drafts = createDrafts({}, () => undefined)
   const store = {
     host: {
       post: (intent: Intent) => posted.push(intent),
       signal: () => undefined,
-      readDraft: (id: string) => ({ text: drafts.get(id) ?? '', parts: [] }),
+      readDraft: drafts.read,
+      writeDraft: drafts.write,
+      followDrafts: drafts.follow,
     },
     subscribe: (listener: () => void) => {
       listeners.add(listener)
@@ -83,6 +113,12 @@ export function machine() {
     store,
     posted,
     answer,
+    opens,
+    closes: (id: string) => {
+      const { [known(id)]: _, ...open } = view.open
+      view = { ...view, open }
+    },
+    lists,
     of: (type: Intent['type']) => posted.filter((intent) => intent.type === type),
     /** Something of a session is told anew. */
     tells: (id: string, next: Partial<SessionView>) => {
@@ -92,7 +128,8 @@ export function machine() {
       view = { ...view, open: { ...view.open, [at]: { ...session, ...next } } }
       tell()
     },
-    writes: (id: string, text: string) => void drafts.set(id, text),
+    writes: (id: string, text: string) => drafts.write(id, { text, parts: [] }),
+    written: (id: string) => drafts.read(id).text,
     goes: (phase: 'ready' | 'stopped') => {
       view = { ...view, open: {}, connection: { ...view.connection, phase } } as typeof view
       tell()
@@ -108,8 +145,6 @@ export function shell(
     look: LOOK,
   }),
   puts: () => SpotPut = () => ({ kind: 'done' }),
-  /** What the window has written down, now and from before. */
-  shelf: { text: string | null } = { text: null },
 ) {
   const called: string[] = []
   let heard: ((told: SpotTold) => void) | null = null
@@ -145,16 +180,15 @@ export function shell(
       return Promise.resolve(goes('').look)
     },
     drag: () => void called.push('drag'),
-    prefer: (chosen) => void called.push(`prefer ${JSON.stringify(chosen)}`),
     leave: (_desk, stays) => void called.push(stays ? 'folds' : 'leave'),
     release: (desk) => void called.push(`release ${desk}`),
     bring: (desk) => void called.push(`bring ${desk}`),
-    chat: (text) => void called.push(`chat ${text}`),
+    home: (session, folder, front) =>
+      void called.push(`home ${session} ${folder}${front ? ' front' : ''}`),
     allow: () => undefined,
     voices: () => undefined,
     keep: () => Promise.resolve({ file: '/w/shop/ideas/2026-12/27-a.md', again: false }),
     unkeep: (file) => void called.push(`unkeep ${file}`),
-    shelf: { read: () => shelf.text, write: (text) => void (shelf.text = text) },
     warn: (text) => void called.push(`warn ${text}`),
   }
   return { port, called, tell: (told: SpotTold) => heard?.(told) }

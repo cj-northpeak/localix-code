@@ -1,6 +1,6 @@
 /**
  * The door to Localix Wing at the side's foot, right of the account: a press opens its window over
- * the app in front. The first one, while Wing may not read other apps yet, asks for all it needs in
+ * the app the person was in, with the chat that is open here. The first one, while Wing may not read other apps yet, asks for all it needs in
  * the ui's one dialog: the system's two leaves and the keys that open it from then on. Cancel leaves
  * Wing as it was. Nothing where the host has no Wing (`wing-on.ts`).
  */
@@ -23,7 +23,6 @@ export function WingButton() {
   const press = () => {
     if (wing.there.reads) return openWing()
     setSteps({ was: wing.on })
-    // Only Wing itself can ask the system for its leaves, so it is started for them.
     switchWing(true)
   }
   const cancel = () => {
@@ -43,7 +42,7 @@ export function WingButton() {
         tone="neutral"
         icon="wing"
         title="Localix Wing"
-        detail="Your agent, in any Mac app: a small window that fixes, translates, answers and fills in, and knows the project you have open."
+        detail="Your agent, in any Mac app: the chat you have open here, in a small window over the app you are in. It fixes, translates, answers and fills in."
         body={
           <div className="lx-settings-rows">
             <WingLeaves wing={wing} />

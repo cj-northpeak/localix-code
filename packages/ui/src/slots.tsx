@@ -49,11 +49,14 @@ export interface Small {
   readonly hints: readonly string[]
   /** Where the chat is read from: an answer alone from its top, all of it from its end. */
   readonly reads: ReadFrom
-  /** The line under the field, in the place of the composer's tools; `model` opens their
-   *  picker, `restore` gives the keys back to the field, `voice` is the field's microphone. */
-  readonly foot: (model: () => void, restore: () => void, voice: Dictate) => ReactNode
-  /** What the window itself asks the person, in the field's place; null, nothing. */
-  readonly ask: ReactNode
+  /** A line of its own between the field and the composer's tools: what can be done there, or what
+   *  became of it. */
+  readonly row: ReactNode
+  /** What stands among the composer's tools, before the round button; `restore` gives the keys back to
+   *  the field. */
+  readonly tools: (restore: () => void) => ReactNode
+  /** What the microphone says of itself, with the window's own key. */
+  readonly speak: string
   /** The key that calls the window is held down: the microphone listens as long. */
   readonly held: boolean
   /** The person has opened it to speak: the microphone opens with it, for who talks by voice. */

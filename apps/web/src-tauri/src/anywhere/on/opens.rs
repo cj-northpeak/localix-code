@@ -11,7 +11,7 @@ use tauri::Manager as _;
 use super::super::now::{Now, Told};
 use super::super::place::Rect;
 use super::super::{Anywhere, tell};
-use super::{On, on_main};
+use super::{On, does};
 
 /// Where the person is, for the page.
 #[derive(Clone, Serialize)]
@@ -42,7 +42,11 @@ impl On {
         let app = self.app.clone();
         let told = move |came: Result<Value, String>| {
             app.state::<Anywhere>().with(|on| match came {
-                Ok(_) => on.open(Some(desk), true),
+                Ok(_) => {
+                    // The system may tell of it only after this.
+                    on.sight.other();
+                    on.open(Some(desk), true);
+                }
                 // It would open over another app, as if it were of that one.
                 Err(_) => on.fails(true, "silent"),
             });
@@ -51,23 +55,34 @@ impl On {
     }
 
     /// Looks where the person is, and opens over it. `from`: the desk whose talk it is opened with. Not `asked`, it leaves an
-    /// open window as it is, and says nothing where it cannot open.
+    /// open window as it is, and says nothing where it cannot open. Over Localix Code itself it never does: that is not even
+    /// looked at.
     pub(in crate::anywhere) fn open(&mut self, from: Option<u64>, asked: bool) {
+        let may = if asked {
+            self.sight.asked()
+        } else {
+            self.sight.unasked(from)
+        };
+        if !may {
+            return;
+        }
         let turn = if asked {
             self.leave(self.turns.front(), true);
             self.turns.asked()
         } else {
             // One that says why it could not open is over nothing, and in sight.
             let Some(turn) = self.turns.unasked().filter(|_| !self.stands) else {
-                return;
+                return self.settles(from);
             };
             turn
         };
         let Some(desk) = (self.system.desk)() else {
-            return self.fails(asked, "silent");
+            self.fails(asked, "silent");
+            return self.settles(from);
         };
         if !desk.allowed().reads {
-            return self.fails(asked, "reads");
+            self.fails(asked, "reads");
+            return self.settles(from);
         }
         let desk: Arc<dyn Desk> = desk.into();
         self.desks.insert(turn, Arc::clone(&desk));
@@ -75,7 +90,10 @@ impl On {
         let told = move |look: Result<Value, String>| {
             let state = app.state::<Anywhere>();
             let now = state.open_now();
-            state.with(|on| on.looked(turn, from, asked, look, &now));
+            state.with(|on| {
+                on.looked(turn, (from, asked), look, &now);
+                on.settles(from);
+            });
         };
         desk.ask("look", json!({ "quiet": !asked }), Box::new(told));
     }
@@ -83,8 +101,7 @@ impl On {
     fn looked(
         &mut self,
         desk: u64,
-        from: Option<u64>,
-        asked: bool,
+        (from, asked): (Option<u64>, bool),
         look: Result<Value, String>,
         now: &Now,
     ) {
@@ -131,9 +148,13 @@ impl On {
     pub(in crate::anywhere) fn goes(&mut self, quiet: bool) -> Option<Going> {
         let held: Arc<dyn Desk> = (self.system.desk)()?.into();
         let over = self.system.over;
-        on_main(&self.app, move || over.goes(true));
+        does(&self.app, move || over.goes(true));
+        let desk = self.turns.next();
+        if !quiet {
+            self.sight.brings(desk);
+        }
         Some(Going {
-            desk: self.turns.next(),
+            desk,
             held,
             from: self.turns.front(),
             time: (!quiet).then(|| self.aside()),
@@ -143,7 +164,12 @@ impl On {
     /// It was, or was not: the window goes on over it, if it is where it was, and has its place and its keys again.
     pub(in crate::anywhere) fn went(&mut self, going: Going, came: &Result<Value, String>) {
         let over = self.system.over;
-        on_main(&self.app, move || over.goes(false));
+        does(&self.app, move || over.goes(false));
+        if came.is_ok() {
+            self.brought(going.desk);
+        } else {
+            self.settles(Some(going.desk));
+        }
         if let Ok(look) = came {
             self.desks.insert(going.desk, going.held);
             if going.time.is_some()

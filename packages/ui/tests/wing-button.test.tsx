@@ -52,7 +52,7 @@ test('an app with no Wing has no door to it', async () => {
 })
 
 test('one press opens it, turned on by that', async () => {
-  const shell = await drawn({ runs: false })
+  const shell = await drawn({})
   await act(async () => button('Open Wing')?.click())
   expect(shell.of('open')).toHaveLength(1)
   expect(preferences().wing).toBe(true)
@@ -60,15 +60,13 @@ test('one press opens it, turned on by that', async () => {
 })
 
 test('the first press asks for what it needs, and opens it once it may read', async () => {
-  const shell = await drawn({ runs: false, reads: false, sees: false })
+  const shell = await drawn({ reads: false, sees: false })
   await act(async () => button('Open Wing')?.click())
   expect(shell.of('on').at(-1)).toEqual([true])
   expect(yes()?.disabled).toBe(true)
-  expect(button('Allow Accessibility')?.disabled).toBe(true)
-  await act(async () => shell.stands({ runs: true }))
   await act(async () => button('Allow Accessibility')?.click())
   expect(shell.of('allow')).toEqual([['reads']])
-  await act(async () => shell.stands({ reads: true }))
+  await act(async () => shell.lets({ reads: true }))
   // Seeing the screen can wait: nothing but a picture needs it.
   expect(button('Allow Screen Recording')).toBeDefined()
   expect(yes()?.disabled).toBe(false)
@@ -77,7 +75,7 @@ test('the first press asks for what it needs, and opens it once it may read', as
 })
 
 test('cancelled, it is as it was', async () => {
-  const shell = await drawn({ runs: false, reads: false })
+  const shell = await drawn({ reads: false })
   await act(async () => button('Open Wing')?.click())
   await act(async () => button('Cancel')?.click())
   expect(preferences().wing).toBe(false)

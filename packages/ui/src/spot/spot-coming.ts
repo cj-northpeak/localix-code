@@ -83,6 +83,11 @@ export class SpotComing {
     if (!away && !works.some(this.asks)) this.opens('answer', desk)
   }
 
+  /** A chat comes here from Localix Code's window, with the app its agent has opened. */
+  brings(desk: number): void {
+    this.opens('answer', desk)
+  }
+
   private readonly asks = ({ session }: Work): boolean =>
     handsAskNow(session) !== null ||
     (this.store.snapshot().view.open[session]?.asks?.length ?? 0) > 0

@@ -1,98 +1,73 @@
 /**
- * The person's switch for Localix Wing says what is: quit by its own icon it goes off, opened by
- * itself it goes on, and a page told so tells the shell once. The person's preferences go to Wing at
- * the start and at each change, and come out on its page as they were.
+ * The person's switch for Localix Wing, which is this device's preference: the shell is told it at the start and
+ * at each change, and only opening it turns it on by itself. A shell with no Wing has none of it.
  */
-import { afterEach, expect, test } from 'bun:test'
+import { afterAll, afterEach, expect, test } from 'bun:test'
 
-import {
-  preferences,
-  preferencesKept,
-  setPreference,
-  takePreferences,
-} from '../src/lib/preferences.ts'
-import { openWing, setWing, wingOn } from '../src/wing/wing-on.ts'
+import { preferences, setPreference } from '../src/lib/preferences.ts'
+import { openWing, setWing, switchWing, wingOn } from '../src/wing/wing-on.ts'
+import { openPage } from './support/page.ts'
 import { fakeWing } from './support/wing.ts'
+
+const page = openPage()
+afterAll(() => page.close())
 
 let gone = () => {}
 afterEach(() => {
   gone()
   gone = () => {}
   setPreference('wing', false)
-  setPreference('keepIdeas', false)
-  setPreference('wingModel', null)
-  setPreference('talksBy', 'keyboard')
 })
 
 const turns = async () => {
   for (let at = 0; at < 4; at += 1) await Promise.resolve()
 }
 
-async function begun(there: Parameters<typeof fakeWing>[0]) {
+async function begun(there: Parameters<typeof fakeWing>[0] = {}) {
   const shell = fakeWing(there)
   gone = setWing(shell.port)
   await turns()
   return shell
 }
 
-test('quit from its icon it is off here, and does not come back with this app', async () => {
-  setPreference('wing', true)
-  const shell = await begun({ runs: true })
-  shell.stands({ runs: false, left: true })
-  expect(preferences().wing).toBe(false)
+test('the shell is told the switch at the start and at each change, once', async () => {
+  const shell = await begun()
   expect(wingOn()).toBe(false)
-  expect(shell.of('on')).toEqual([[true], [false]])
-})
-
-test('quit while this app was shut, it is off from the start', async () => {
-  setPreference('wing', true)
-  const shell = await begun({ runs: false, left: true })
-  expect(shell.of('on')).toEqual([[false]])
-})
-
-test('opened by the person without this app, it is on', async () => {
-  const shell = await begun({ runs: true })
-  expect(preferences().wing).toBe(true)
-  expect(shell.of('on')).toEqual([[true]])
-})
-
-test('one that ended by itself, or is starting, stays on', async () => {
-  setPreference('wing', true)
-  const shell = await begun({ runs: false })
-  shell.stands({ runs: true })
-  shell.stands({ runs: false })
-  expect(preferences().wing).toBe(true)
-  expect(shell.of('on')).toEqual([[true]])
-})
-
-test('opened from here, it is turned on by that', async () => {
-  const shell = await begun({ runs: false })
-  openWing()
-  expect(shell.called.map(([name]) => name).filter((name) => name !== 'looks')).toEqual([
-    'on',
-    'on',
-    'open',
-  ])
-})
-
-test('Wing’s page has the person’s preferences as they stand here', async () => {
-  const shell = await begun({ runs: false })
+  switchWing(true)
+  switchWing(true)
+  expect(wingOn()).toBe(true)
   setPreference('keepIdeas', true)
-  const told = shell.of('looks').at(-1)?.[0] as string
-  expect(told).toBe(preferencesKept())
   setPreference('keepIdeas', false)
-  takePreferences(told)
-  expect(preferences().keepIdeas).toBe(true)
+  switchWing(false)
+  expect(shell.of('on')).toEqual([[false], [true], [false]])
 })
 
-test('what is chosen in Wing’s own window is this app’s from then on, and nothing else of it', async () => {
-  const shell = await begun({ runs: true })
-  setPreference('keepIdeas', true)
-  const wingModel = { harness: 'codex', option: 'model', value: 'fast', name: 'Fast', level: null }
-  shell.chooses({ wingModel, keepIdeas: false, theme: 'dark' })
-  expect(preferences()).toMatchObject({ wingModel, keepIdeas: true, theme: 'system' })
-  shell.chooses({ talksBy: 'voice' })
-  expect(preferences()).toMatchObject({ wingModel, talksBy: 'voice' })
-  // Wing hears it back with the rest, as at any change.
-  expect(shell.of('looks').at(-1)).toEqual([preferencesKept()])
+test('opened, it is turned on by that, before it opens', async () => {
+  const shell = await begun()
+  openWing()
+  expect(preferences().wing).toBe(true)
+  // There is no chat on this page for it to come out of.
+  expect(shell.called.map(([name]) => name)).toEqual(['on', 'full', 'on', 'open'])
+})
+
+test('a leave taken back by the system leaves the switch as the person has it', async () => {
+  setPreference('wing', true)
+  const shell = await begun()
+  shell.lets({ reads: false })
+  expect(wingOn()).toBe(true)
+  expect(shell.of('on')).toEqual([[true]])
+})
+
+test('whether its keys work over full screen is told as it is chosen', async () => {
+  const shell = await begun()
+  setPreference('wingFull', false)
+  setPreference('wingFull', true)
+  expect(shell.of('full')).toEqual([[true], [false], [true]])
+})
+
+test('a shell with no Wing has none, however the switch stands', async () => {
+  setPreference('wing', true)
+  const shell = await begun(null)
+  expect(wingOn()).toBe(false)
+  expect(shell.called).toEqual([])
 })

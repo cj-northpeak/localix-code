@@ -10,7 +10,7 @@
  */
 import type { DraftPart, HarnessView, SessionView, SettingsView } from '@localix-code/contracts'
 import type { ReactNode } from 'react'
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 
 import { useOncePanelGone } from '../controls/in-page.tsx'
 import { entryId } from '../controls/option-list.tsx'
@@ -19,7 +19,9 @@ import { useSlots } from '../slots.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { AskLaterProvider } from './ask-later.ts'
 import type { FolderSlot } from './folder-button.tsx'
-import type { DraftSlot, ToolbarProps } from './toolbar.tsx'
+import type { DraftSlot } from './toolbar.tsx'
+import { useHandsAsks } from '../spot/hands-ask.ts'
+import { HandsAsked } from '../spot/hands-asked.tsx'
 import { ComposerField } from './composer-field.tsx'
 import { useComposerHandle } from './composer-handle.tsx'
 import { OfferedRow } from './offered-row.tsx'
@@ -27,8 +29,6 @@ import type { FieldRef } from './use-draft.ts'
 import { SuggestPopup } from './suggest-popup.tsx'
 import { Toolbar } from './toolbar.tsx'
 import { useComposer } from './use-composer.ts'
-import type { Dictate } from '../voice/dictation.ts'
-import { useWaits } from '../voice/dictation.ts'
 import { useHandsFree } from '../voice/hands-free.ts'
 import { VoiceAnswerProvider } from '../voice/voice-answer.ts'
 import { VoiceAsked } from '../voice/voice-asked.tsx'
@@ -97,16 +97,18 @@ function useAskDefer(
   return { deferred: next, setDeferred }
 }
 
-/** What stands in the field's place: a question, else what the chat has there; `waits`: a question
+/** What stands in the field's place: a question, one of the agent's hands in an app first, else what the chat has there; `waits`: a question
  *  that is put off. The small window has no room for both, and gives the words back after. */
 function useStanding(
+  session: string,
   { ask: asked, askCount = 0, instead }: Pick<ComposerProps, 'ask' | 'askCount' | 'instead'>,
   sent: number,
   /** The person is in the middle of a message, by the keys or aloud. */
   begun: boolean,
 ) {
   const { small } = useSlots()
-  const ask = small?.ask ?? asked
+  const hands = useHandsAsks().get(session)
+  const ask = hands === undefined ? asked : <HandsAsked ask={hands} />
   const { deferred, setDeferred } = useAskDefer(askCount, sent, small === undefined && begun)
   const later = useCallback(() => setDeferred(true), [setDeferred])
   const isAsked = Boolean(ask) && !deferred
@@ -179,25 +181,6 @@ function Instead(props: {
   )
 }
 
-/** The line under the field: the composer's tools, or what a small window over another app has to
- *  say there while nothing is written. */
-function Foot({
-  writes,
-  dictate,
-  ...tools
-}: Omit<ToolbarProps, 'voice'> & { readonly writes: boolean; readonly dictate: Dictate }) {
-  const { small } = useSlots()
-  const { modelOpen, setModelOpen, restore } = tools
-  const waits = useWaits(dictate)
-  const quiet = dictate.phase === 'idle' || waits
-  const says = small !== undefined && !modelOpen && !writes && quiet
-  // The picker opens over its chip, so the chip has to stand before it does, in the same frame.
-  const [stood, setStood] = useState(!says)
-  useLayoutEffect(() => setStood(!says), [says])
-  if (says) return small.foot(() => setModelOpen(true), restore, dictate)
-  return <Toolbar {...tools} voice={dictate} modelOpen={modelOpen && stood} />
-}
-
 export function Composer(props: ComposerProps) {
   const { session, settings, harnesses, draft, folder, head, askCount = 0, instead } = props
   const { small } = useSlots()
@@ -211,6 +194,7 @@ export function Composer(props: ComposerProps) {
     openModel: () => setModelOpen(true),
   })
   const { stands, waits, later, review } = useStanding(
+    session.id,
     { ask: props.ask, askCount, instead },
     c.sent,
     isWritten(c.draft) || (c.voice.phase !== 'idle' && !c.voice.waits()),
@@ -239,7 +223,6 @@ export function Composer(props: ComposerProps) {
         <VoiceAnswerProvider value={free.setAsks}>{stands}</VoiceAnswerProvider>
         <VoiceEdge voice={c.voice} place={place} />
         <VoiceAsked {...free} voice={c.voice} foot={small !== undefined} />
-        {small?.foot(() => setModelOpen(true), restore, c.voice)}
       </Instead>
     )
   }
@@ -256,8 +239,8 @@ export function Composer(props: ComposerProps) {
         activeId={activeId}
         underWay={session.items.length > 0}
       />
-      <Foot
-        writes={written}
+      {small?.row}
+      <Toolbar
         session={session}
         harnesses={harnesses}
         settings={settings}
@@ -268,7 +251,7 @@ export function Composer(props: ComposerProps) {
         restore={restore}
         draft={draft}
         folder={folder}
-        dictate={c.voice}
+        voice={c.voice}
         stop={c.stops}
         queues={c.busy && c.ready}
         ready={c.ready}

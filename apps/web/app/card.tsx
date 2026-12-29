@@ -1,11 +1,10 @@
 /**
  * Localix Wing's page (`index.html?card=1`), the window over other apps: the ui's own page of it, in
- * the person's look, over this computer's localixd and the shell's way to other apps. Wing is a
- * program of its own with a storage of its own, so what the person set in Localix Code comes to it
- * by the shell. No account, no project's window and no errors sent: it holds what the person has in
- * another app, and lives as the shell shows it.
+ * the person's look, over this computer's localixd and the shell's way to other apps. It is a second
+ * window of Localix Code, with the same settings and the same chats. No account, no project's window
+ * and no errors sent: it holds what the person has in another app, and lives as the shell shows it.
  */
-import { applyPreferences, takePreferences } from '@localix-code/ui'
+import { applyPreferences, followOtherWindows } from '@localix-code/ui'
 
 import { currentPlatform } from '../src/host/platform/index.ts'
 import { followGround } from '../src/host/platform/tauri-ground.ts'
@@ -19,7 +18,7 @@ export function startCard(root: HTMLElement, shell: SpotShell): void {
   dataset['card'] = ''
   dataset['frame'] = ''
   applyPreferences()
-  shell.looks(takePreferences)
+  followOtherWindows()
   followGround(shell.look)
   const machine = currentPlatform().thisMachine
   if (machine === null) throw new Error('this computer has no localixd to reach')

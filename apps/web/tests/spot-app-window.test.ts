@@ -89,8 +89,8 @@ test('a control the agent never read is not pressed, and nobody is asked about i
 test('a control read in one call of the tool is asked about by its name in the next', async () => {
   const at = shell()
   const tools = appWindow(at.port, 's1', placesOf())
-  await tools.call('window', { action: 'interact' })
-  const pressed = tools.call('window', { action: 'interact', click: 'e2' })
+  await tools.call({ action: 'interact' })
+  const pressed = tools.call({ action: 'interact', click: 'e2' })
   while (handsAskNow('s1') === null) await Promise.resolve()
   expect(handsAskNow('s1')?.words).toBe('Press “Send” in Safari?')
   dropHandsAsk('s1')
@@ -114,17 +114,17 @@ test('a menu’s command is found by its path, and one that cannot be undone wai
 
 test('a menu command that is not where it was looked for is offered from the others', async () => {
   const tools = appWindow(shell().port, 's1', placesOf())
-  const missed = await tools.call('window', { action: 'interact', click: 'File › Print Preview' })
+  const missed = await tools.call({ action: 'interact', click: 'File › Print Preview' })
   expect([missed.isError, missed.text.includes('"View › Print Preview"')]).toEqual([true, true])
 })
 
 test('an app’s own Back is pressed by its name, and a miss is an error', async () => {
   const at = shell()
   const tools = appWindow(at.port, 's1', placesOf())
-  const back = await tools.call('window', { action: 'interact', click: 'back' })
+  const back = await tools.call({ action: 'interact', click: 'back' })
   expect(back.text).toContain('Clicked "back" (e8).')
   expect(at.of('act')).toEqual([['act', { op: 'click', ref: 'e8', epoch: '1' }]])
-  const forward = await tools.call('window', { action: 'interact', click: 'forward' })
+  const forward = await tools.call({ action: 'interact', click: 'forward' })
   expect(forward.isError).toBe(true)
 })
 
@@ -143,19 +143,19 @@ test('the tool has the app as its one tab, and nothing once the window is shut',
     's1',
     placesOf(() => app),
   )
-  const [info] = tools.list()
-  const actions = JSON.stringify(info?.inputSchema)
+  const { info } = tools
+  const actions = JSON.stringify(info.inputSchema)
   expect(actions).not.toContain('"url"')
-  expect(info?.description).toContain('A password is never read')
-  const read = await tools.call('window', { action: 'interact' })
+  expect(info.description).toContain('A password is never read')
+  const read = await tools.call({ action: 'interact' })
   expect(read.text).toContain('button "Send" [e2]')
   expect(read.text).not.toContain('toolbar')
-  expect((await tools.call('window', { action: 'list' })).text).toContain(
+  expect((await tools.call({ action: 'list' })).text).toContain(
     'Safari (app) [shown]: the app this is about now, also `app`',
   )
   app = null
-  const shut = await tools.call('window', { action: 'interact' })
-  expect([shut.isError, shut.text.includes('left the app')]).toEqual([true, true])
+  const shut = await tools.call({ action: 'interact' })
+  expect([shut.isError, shut.text.includes('no app is open')]).toEqual([true, true])
 })
 
 test('a wait is one question, which the desk answers as the words or a control come', async () => {
@@ -214,8 +214,8 @@ test('a step but the last reads nothing, and its names are looked up as they are
   const at = shell()
   const tools = appWindow(at.port, 's1', placesOf())
   const steps = ['click Next', 'fill Name Ada', 'click e3']
-  await tools.call('window', { action: 'interact' })
-  const done = await tools.call('window', { action: 'steps', steps })
+  await tools.call({ action: 'interact' })
+  const done = await tools.call({ action: 'steps', steps })
   expect(done.text).toContain('3. Safari: Clicked e3.')
   expect(at.asked.slice(1).map(([what, args]) => [what, (args as Asked)['named']])).toEqual([
     ['outline', 'Next'],
@@ -230,7 +230,7 @@ test('a step but the last reads nothing, and its names are looked up as they are
 test('a step that only reads tells what it read, though more steps follow', async () => {
   const tools = appWindow(shell().port, 's1', placesOf())
   const steps = ['read app --in e1', 'click Next']
-  const done = await tools.call('window', { action: 'steps', steps })
+  const done = await tools.call({ action: 'steps', steps })
   const [first = '', second = ''] = done.text.split('2. Safari: ')
   expect(first).toContain('button "Send" [e2]')
   expect(second).toContain('Clicked "Next" (e3).')
@@ -239,30 +239,30 @@ test('a step that only reads tells what it read, though more steps follow', asyn
 test('the system’s own place is a tab, where an icon opens, any other press waits and a permission is never given', async () => {
   const at = shell()
   const tools = appWindow(at.port, 's1', placesOf())
-  expect((await tools.call('window', { action: 'list' })).text).toContain('system (app)')
-  const read = await tools.call('window', { action: 'interact', tab: 'system' })
+  expect((await tools.call({ action: 'list' })).text).toContain('system (app)')
+  const read = await tools.call({ action: 'interact', tab: 'system' })
   expect(read.text).toContain('icon "Clock" [e1]')
-  const leave = await tools.call('window', { action: 'interact', click: 'e2' })
+  const leave = await tools.call({ action: 'interact', click: 'e2' })
   expect(leave.text).toContain('a permission is the person’s to give')
-  const chosen = await tools.call('window', { action: 'interact', select: { e1: 'Allow' } })
+  const chosen = await tools.call({ action: 'interact', select: { e1: 'Allow' } })
   expect(chosen.text).toContain('a permission is the person’s to give')
   expect(handsAskNow('s1')).toBeNull()
-  const pressed = tools.call('window', { action: 'interact', tab: 'system', click: 'Clear All' })
+  const pressed = tools.call({ action: 'interact', tab: 'system', click: 'Clear All' })
   while (handsAskNow('s1') === null) await Promise.resolve()
   expect(handsAskNow('s1')?.words).toBe('Press “Clear All” in macOS?')
   dropHandsAsk('s1')
   expect((await pressed).text).toContain('the person said no')
   expect(at.of('act')).toEqual([])
-  await tools.call('window', { action: 'interact', tab: 'system', click: 'Clock' })
+  await tools.call({ action: 'interact', tab: 'system', click: 'Clock' })
   expect(handsAskNow('s1')).toBeNull()
   expect(at.of('act')).toHaveLength(1)
-  await tools.call('window', { action: 'steps', tab: 'system', steps: ['press Escape'] })
+  await tools.call({ action: 'steps', tab: 'system', steps: ['press Escape'] })
   expect(at.of('keys')).toEqual([['keys', { keys: ['Escape'], place: 'system' }]])
   const saidOf = async (name: string) =>
-    (await tools.call('window', { action: 'interact', tab: 'system', click: name })).text
+    (await tools.call({ action: 'interact', tab: 'system', click: name })).text
   expect(await saidOf('at 640,380')).toContain('a place is of the app’s picture')
   expect(await saidOf('File › Print…')).toContain('the app’s own menu is in the tab `app`')
-  const shot = await tools.call('window', { action: 'screenshot', tab: 'system' })
+  const shot = await tools.call({ action: 'screenshot', tab: 'system' })
   expect(shot.text).toContain('Screenshot of the page (300x400).')
   expect(shot.text).not.toContain('A place in it')
 })

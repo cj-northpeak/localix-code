@@ -1,6 +1,6 @@
 /**
  * Localix Wing's section of Settings: nothing where the host has no Wing; one switch, off until
- * chosen, that says what is; while it is on the way to its shortcut, its model, the ideas, and the
+ * chosen, that says what is; while it is on the way to its shortcut, the ideas, and the
  * system's leaves only while they are missing. No chord is said here: Keyboard has them.
  */
 import { afterAll, afterEach, expect, test } from 'bun:test'
@@ -8,9 +8,6 @@ import { act } from 'react'
 import type { Root } from 'react-dom/client'
 import { createRoot } from 'react-dom/client'
 
-import { EMPTY_STATE } from '@localix-code/view'
-
-import { AgentsProvider } from '../src/agents-context.tsx'
 import { KeysSection } from '../src/home/settings-keys.tsx'
 import { WingSection } from '../src/home/settings-wing.tsx'
 import { preferences, setPreference } from '../src/lib/preferences.ts'
@@ -32,7 +29,6 @@ afterEach(async () => {
   gone = () => {}
   document.body.innerHTML = ''
   setPreference('wing', false)
-  setPreference('wingModel', null)
   setPreference('keepIdeas', false)
 })
 
@@ -56,7 +52,7 @@ test('a host with no way to other apps shows nothing of it', async () => {
 })
 
 test('one switch, off until chosen', async () => {
-  const shell = fakeWing({ runs: false })
+  const shell = fakeWing()
   gone = setWing(shell.port)
   const node = await drawn()
   expect(shell.of('on')).toEqual([[false]])
@@ -68,19 +64,19 @@ test('one switch, off until chosen', async () => {
   expect(shell.of('on')).toEqual([[false], [true], [false]])
 })
 
-test('while on it leads to its shortcut, found there, and says no chord itself', async () => {
+test('while on it leads to its shortcuts, found there, and says no chord itself', async () => {
   setPreference('wing', true)
   gone = setWing(fakeWing().port)
   const stop = takeAnywhereKeys(() => Promise.resolve())
   const node = await drawn()
   expect(node.querySelector('kbd, .lx-keycap')).toBeNull()
-  await act(async () => button(node, 'Shortcut')?.click())
+  await act(async () => button(node, 'Shortcuts')?.click())
   expect(routeNow().settings?.section).toBe('keyboard')
   await act(async () => root?.render(<KeysSection />))
   const names = [...node.querySelectorAll('.lx-pref-chord')].map(
     (chip) => chip.getAttribute('aria-label')?.split(':')[0],
   )
-  expect(names).toEqual(['Open Wing'])
+  expect(names).toEqual(['Open Wing', 'Open Localix Code'])
   // Keyboard opened by its own name shows every shortcut again.
   await act(async () => root?.render(null))
   await act(async () => root?.render(<KeysSection />))
@@ -88,52 +84,12 @@ test('while on it leads to its shortcut, found there, and says no chord itself',
   stop()
 })
 
-/** A row of the open menu. */
-const row = (words: string) =>
-  [...document.querySelectorAll<HTMLElement>('[role^="menuitem"], [role="option"]')].find((each) =>
-    each.textContent?.includes(words),
-  )
-
-test('a model of its own is chosen from the agents’ and given back to the open chat’s', async () => {
-  setPreference('wing', true)
-  gone = setWing(fakeWing().port)
-  const fast = { value: 'codex/fast', name: 'Fast', description: null, provider: null }
-  const model = {
-    kind: 'select' as const,
-    id: 'model',
-    name: 'Model',
-    category: 'model',
-    value: 'codex/large',
-    choices: { groups: [{ id: 'codex', name: 'Codex', values: [fast] }] },
-  }
-  const node = await drawn(
-    <AgentsProvider agents={EMPTY_STATE.agents} harnesses={[]} draftModel={model} favourites={[]}>
-      <WingSection />
-    </AgentsProvider>,
-  )
-  await act(async () => button(node, 'Same as the open chat')?.click())
-  await act(async () => row('Fast')?.click())
-  const chosen = {
-    harness: 'codex',
-    option: 'model',
-    value: 'codex/fast',
-    name: 'Fast',
-    level: null,
-  }
-  expect(preferences().wingModel).toEqual(chosen)
-  await act(async () => button(node, 'Fast')?.click())
-  await act(async () => row('Same as the open chat')?.click())
-  expect(preferences().wingModel).toBeNull()
-})
-
-test('the system’s leaves are asked for only while it runs and has not them', async () => {
-  const shell = fakeWing({ runs: false, reads: false, sees: false })
+test('the system’s leaves are asked for only while it is on and has not them', async () => {
+  const shell = fakeWing({ reads: false, sees: false })
   gone = setWing(shell.port)
   const node = await drawn()
-  await act(async () => toggle(node)?.click())
-  // Only Wing itself can ask the system, and it is not there yet.
   expect(button(node, 'Allow')).toBeUndefined()
-  await act(async () => shell.stands({ runs: true }))
+  await act(async () => toggle(node)?.click())
   const allows = () =>
     [...node.querySelectorAll('button')].filter(({ textContent }) => textContent === 'Allow…')
   expect(allows().map((each) => each.getAttribute('aria-label'))).toEqual([
@@ -146,6 +102,6 @@ test('the system’s leaves are asked for only while it runs and has not them', 
   const looks = shell.of('look').length
   window.dispatchEvent(new page.Event('focus') as unknown as Event)
   expect(shell.of('look').length).toBe(looks + 1)
-  await act(async () => shell.stands({ reads: true, sees: true }))
+  await act(async () => shell.lets({ reads: true, sees: true }))
   expect(button(node, 'Allow')).toBeUndefined()
 })

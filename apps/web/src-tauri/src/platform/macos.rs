@@ -8,8 +8,8 @@
 //! (`menu.rs`); files dropped from the Finder given to the page with their real places
 //! (`drop.rs`); what waits for the person told as the system's notices and the Dock's count
 //! (`notices.rs`); the last chats in the menu of the app's icon in the Dock (`dock.rs`); the
-//! shortcuts that work in any app (`chords.rs`); Localix Wing, the window over other apps, a program of
-//! its own inside this one's bundle (`wing.rs`, `over.rs`); the app's own updates from the product's one channel, made ready as the
+//! shortcuts that work in any app (`chords.rs`); Localix Wing, the small window over other apps, one
+//! more window of this app (`crate::anywhere`, `wing.rs`, `over.rs`); the app's own updates from the product's one channel, made ready as the
 //! person works and finished by a restart (`update.rs`); several windows, a tab torn out into its
 //! own (`windows.rs`), each kept where it was left between launches (`placement.rs`); Minimize
 //! putting a window out of sight still drawing, the app's icon bringing it back, and Quit
@@ -51,9 +51,8 @@ use localix_steady::steady;
 use tauri::{AppHandle, Builder, Emitter as _, Manager, RunEvent, Window, WindowEvent, Wry};
 
 use super::Platform;
+use crate::anywhere::{self, Anywhere};
 use crate::{commands, loopback};
-
-pub(crate) use wing::Wing;
 
 /// The app on macOS.
 pub(crate) struct Macos;
@@ -73,49 +72,11 @@ impl Platform for Macos {
             .manage(notices::Told::default())
             .manage(dock::Told::default())
             .manage(presence::Leaving::default())
+            .manage(Anywhere::of(over::SYSTEM))
+            .manage(wing::Wing::default())
+            .manage(wing::front::Full::default())
             .manage(Arc::new(keeper::Keeper::of_this_app()))
-            .setup(|app| {
-                // The keeper's first look, on a thread of its own: it installs and starts nothing.
-                let kept = app.state::<Arc<keeper::Keeper>>();
-                keeper::commands::begin(app.handle(), &kept);
-                // This Mac's localixd installed and running from the start, whoever is signed in.
-                machine::begin(&kept);
-                // The app's own updater and its first look, on a thread of its own.
-                let updater = Arc::new(update::commands::of_this_app(app.handle()));
-                update::commands::begin(app.handle(), &updater);
-                app.manage(updater);
-                // Localix Wing beside it, which the page has started where the person has it on.
-                app.manage(wing::Door::of(app.handle()));
-                wing::Door::follow(app.handle());
-                // The first window where the person left it, before it is first drawn, with its
-                // vibrancy aligned to the window's theme so Light mode never flashes dark.
-                if let Some(main) = app.get_webview_window("main") {
-                    look::apply_initial(&main);
-                    placement::restore(&main);
-                }
-                // The bar before the page says its shortcuts: the app's menu, Edit and Window.
-                menu::install(app.handle())?;
-                // The menu of the app's icon: New Session until a page names its last chats.
-                dock::install(app.handle());
-                // A press on a notice heard from the start, even the one that opened the app.
-                notices::follow(app.handle());
-                // System sleep/display wake wakes every WebView so daemon streams verify liveness.
-                let wake_app = app.handle().clone();
-                localix_macos::follow_wake(Box::new(move || {
-                    let _ = wake_app.emit("shell://wake", ());
-                }));
-                let left = app.handle().clone();
-                localix_macos::follow_full_screen_left(Box::new(move || {
-                    presence::left_full_screen(&left);
-                }));
-                let seen = app.handle().clone();
-                localix_macos::follow_display(Box::new(move || told::tell_all(&seen)));
-                let pushed = app.handle().clone();
-                localix_macos::follow_fingers(Box::new(move |window, down| {
-                    told::tell_fingers(&pushed, window, down);
-                }));
-                Ok(())
-            })
+            .setup(|app| begin(app.handle()))
             .invoke_handler(commands::answered(tauri::generate_handler![
                 look::look,
                 machine::machine_open,
@@ -130,15 +91,33 @@ impl Platform for Macos {
                 menu::menu,
                 dock::recents,
                 chords::anywhere,
-                wing::door::wing_there,
-                wing::door::wing_on,
-                wing::door::wing_open,
-                wing::door::wing_allow,
-                wing::door::wing_look,
-                wing::door::wing_now,
-                wing::door::wing_looks,
-                wing::door::wing_chat,
-                wing::door::wing_chosen,
+                wing::wing_there,
+                wing::wing_on,
+                wing::wing_from,
+                wing::wing_open,
+                wing::wing_lands,
+                wing::wing_allow,
+                wing::wing_look,
+                wing::wing_now,
+                wing::front::wing_full,
+                anywhere::anywhere_hears,
+                anywhere::anywhere_look,
+                anywhere::anywhere_ask,
+                anywhere::anywhere_shot,
+                anywhere::anywhere_release,
+                anywhere::anywhere_bring,
+                anywhere::anywhere_open,
+                anywhere::anywhere_go,
+                anywhere::anywhere_drag,
+                anywhere::anywhere_home,
+                anywhere::anywhere_voices,
+                anywhere::anywhere_keep,
+                anywhere::anywhere_unkeep,
+                anywhere::anywhere_files,
+                anywhere::write_allow,
+                anywhere::write_leave,
+                anywhere::write_size,
+                anywhere::write_put,
                 menu_off::menu_off,
                 notices::notices,
                 drop::dropped,
@@ -180,7 +159,7 @@ impl Platform for Macos {
             })
             .on_window_event(|window, event| {
                 // Each by itself: a place that could not be kept closes no window.
-                for part in [kept, closing, told_of] {
+                for part in [kept, closing, told_of, wing::of_window] {
                     steady(|| part(window, event));
                 }
             })
@@ -221,6 +200,49 @@ impl Platform for Macos {
         "downloads",
         "loopback",
     ];
+}
+
+/// What the app starts with, each part on its own.
+fn begin(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
+    // The keeper's first look, on a thread of its own: it installs and starts nothing.
+    let kept = app.state::<Arc<keeper::Keeper>>();
+    keeper::commands::begin(app, &kept);
+    // This Mac's localixd installed and running from the start, whoever is signed in.
+    machine::begin(&kept);
+    // The app's own updater and its first look, on a thread of its own.
+    let updater = Arc::new(update::commands::of_this_app(app));
+    update::commands::begin(app, &updater);
+    app.manage(updater);
+    // Localix Wing, which the page turns on where the person has it so.
+    wing::begin(app);
+    // The first window where the person left it, before it is first drawn, with its
+    // vibrancy aligned to the window's theme so Light mode never flashes dark.
+    if let Some(main) = app.get_webview_window("main") {
+        look::apply_initial(&main);
+        placement::restore(&main);
+    }
+    // The bar before the page says its shortcuts: the app's menu, Edit and Window.
+    menu::install(app)?;
+    // The menu of the app's icon: New Session until a page names its last chats.
+    dock::install(app);
+    // A press on a notice heard from the start, even the one that opened the app.
+    notices::follow(app);
+    // System sleep/display wake wakes every WebView so daemon streams verify liveness.
+    let wake_app = app.clone();
+    localix_macos::follow_wake(Box::new(move || {
+        let _ = wake_app.emit("shell://wake", ());
+    }));
+    let left = app.clone();
+    localix_macos::follow_full_screen_left(Box::new(move || {
+        presence::left_full_screen(&left);
+    }));
+    let seen = app.clone();
+    localix_macos::follow_display(Box::new(move || told::tell_all(&seen)));
+    let pushed = app.clone();
+    localix_macos::follow_fingers(Box::new(move |window, down| {
+        told::tell_fingers(&pushed, window, down);
+    }));
+    Ok(())
 }
 
 /// What a window holds goes with it, and where it stands is kept.

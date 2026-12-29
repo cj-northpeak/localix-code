@@ -16,7 +16,7 @@ const HOLD_MS = 350
 export function VoiceButton(props: {
   readonly voice: Dictate
   /** What it says when pointed at, where there is more to say than its name. */
-  readonly title?: string
+  readonly title?: string | undefined
 }) {
   const { start, finish, asks, asked } = props.voice
   const here = useVoice()

@@ -89,32 +89,6 @@ html:not([data-card]) .lx-spot::after {
   display: none;
 }
 
-/* Under an answer the field and what is done next are one row, and stay one while a reply is written:
-   the model and what to attach are behind the dots. */
-.lx-spot-open[data-face='answer'] .lx-composer {
-  display: grid;
-  grid-template-columns: minmax(40%, 1fr) minmax(0, auto);
-  align-items: end;
-}
-
-/* As high as the field's one line, so that they stand on it. */
-.lx-spot-open[data-face='answer'] .lx-composer-foot {
-  height: calc(var(--lx-space-8) + var(--lx-space-3));
-  padding-block: 0;
-}
-
-.lx-spot-open[data-face='answer'] .lx-composer > :not(.lx-composer-field, .lx-composer-foot) {
-  grid-column: 1 / -1;
-}
-
-.lx-spot-open[data-face='answer'] .lx-composer-foot:not(.lx-spot-foot) > :not(:last-child) {
-  display: none;
-}
-
-.lx-spot-open[data-face='answer'] .lx-spot-foot > .lx-spot-note {
-  max-width: var(--lx-pop-width);
-}
-
 /* An answer alone: its steps are behind the press on what was asked. */
 .lx-spot-open:not([data-whole]) .lx-row:has(> .lx-activity-chain, > .lx-activity-line) {
   display: none;
@@ -123,9 +97,9 @@ html:not([data-card]) .lx-spot::after {
 .lx-spot-line {
   display: flex;
   align-items: center;
-  gap: var(--lx-space-2);
+  gap: var(--lx-space-1);
   height: calc(var(--lx-row-lg) + var(--lx-space-3));
-  padding: 0 var(--lx-space-2) 0 var(--lx-space-4);
+  padding: 0 var(--lx-space-3) 0 var(--lx-space-4);
 }
 
 .lx-spot-line-open {
@@ -159,48 +133,9 @@ html:not([data-card]) .lx-spot::after {
   font-size: var(--lx-text-sm);
 }
 
-/* The app stands in the field's own line, and the other apps at its end. */
-.lx-spot-open:has(> .lx-spot-beside) {
-  position: relative;
-}
-
-.lx-spot-beside {
-  position: absolute;
-  inset: 0 0 auto;
-  display: flex;
-  align-items: center;
-  height: calc(var(--lx-space-8) + var(--lx-space-3));
-  padding: 0 var(--lx-space-2) 0 var(--lx-space-4);
-  pointer-events: none;
-}
-
-/* The commands or the files of a list stand over the field, whose line is then counted from its foot. */
-.lx-spot-open:has(.lx-sw) > .lx-spot-beside {
-  inset: auto 0 calc(var(--lx-control-md) + var(--lx-space-1) + var(--lx-space-2));
-}
-
-.lx-spot-beside > :is(.lx-spot-stack, .lx-icon-button, .lx-spot-switch) {
-  pointer-events: auto;
-}
-
-.lx-spot-open:has(> .lx-spot-beside) .lx-composer-input {
-  padding-inline: calc(var(--lx-space-4) + var(--lx-glyph-lg) + var(--lx-space-3))
-    calc(var(--lx-control-sm) + var(--lx-space-3));
-}
-
-/* The words begin after the whole stack and its arrow. */
-.lx-spot-open:has(> .lx-spot-beside [data-behind='1']) .lx-composer-input {
-  padding-inline-start: calc(
-    var(--lx-space-4) + var(--lx-glyph-lg) + var(--lx-glyph-sm) + var(--lx-space-4) +
-      var(--lx-space-1) + var(--lx-space-0)
-  );
-}
-
-.lx-spot-open:has(> .lx-spot-beside [data-behind='2']) .lx-composer-input {
-  padding-inline-start: calc(
-    var(--lx-space-4) + var(--lx-glyph-lg) + var(--lx-glyph-sm) + var(--lx-space-4) + 2 *
-      (var(--lx-space-1) + var(--lx-space-0))
-  );
+/* What can be done here at once waits while a command or a file is chosen from a list. */
+.lx-spot-open:has(.lx-sw) .lx-spot-row {
+  display: none;
 }
 
 .lx-spot-project {
@@ -240,7 +175,7 @@ html:not([data-card]) .lx-spot::after {
 
 /* A panel of the composer's or of the line under it, or a picture of the talk, takes the window whole (`controls/in-page.tsx`):
    the talk stands behind it, and comes back as it shuts. */
-.lx-spot-open:has(> .lx-spot-page > *) > :is(.lx-session, .lx-spot-head, .lx-spot-beside) {
+.lx-spot-open:has(> .lx-spot-page > *) > :is(.lx-session, .lx-spot-head, .lx-spot-line) {
   display: none;
 }
 
@@ -301,15 +236,23 @@ html:not([data-card]) .lx-spot::after {
   max-height: calc(8 * var(--lx-suggest-row));
 }
 
-/* The one line under the field: the composer's own foot, its place and its height. */
-.lx-spot-foot {
-  gap: var(--lx-space-2);
-  min-height: calc(var(--lx-control-md) + var(--lx-space-3));
+/* Its marks and its details end where the field's words do. */
+.lx-spot .lx-sw-row {
+  padding-inline: var(--lx-space-3) var(--lx-space-4);
 }
 
-/* A line's first words stand under the field's; a button's own room reaches out past them. */
-.lx-spot-foot > .lx-spinner {
-  margin-inline-start: var(--lx-space-2);
+.lx-spot .lx-sw-note {
+  padding-inline: var(--lx-space-4);
+}
+
+/* What can be done here at once, or what became of an answer: a line over the composer's own tools, its first
+   button in line with theirs. */
+.lx-spot-row {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  min-height: var(--lx-control-md);
+  padding: 0 var(--lx-space-2) var(--lx-space-1);
 }
 
 .lx-spot-words {
@@ -329,9 +272,14 @@ html:not([data-card]) .lx-spot::after {
   white-space: nowrap;
 }
 
-/* What a voice ended by, in the buttons' place: in line with their words. */
-.lx-spot-foot > .lx-spot-note:first-child {
-  margin-inline-start: calc(var(--lx-space-1) + var(--lx-space-0));
+/* While a voice is heard it keeps its place, as the tools under it do. */
+.lx-spot .lx-composer:has(.lx-foot-tools[inert]) .lx-spot-row {
+  visibility: hidden;
+}
+
+/* Words that begin the line stand under the field's own. */
+.lx-spot-row > :is(.lx-spot-note, .lx-icon):first-child {
+  margin-inline-start: var(--lx-space-2);
 }
 
 /* A sentence about the answer: whole, in line with the field's words. */
@@ -377,8 +325,7 @@ html:not([data-card]) .lx-spot::after {
   white-space: inherit;
 }
 
-.lx-spot-gap,
-.lx-spot-foot > .lx-spinner + .lx-spot-note {
+.lx-spot-gap {
   flex: 1;
 }
 
@@ -423,6 +370,9 @@ html:not([data-card]) .lx-spot::after {
 }
 
 .lx-app-mark {
+  /* Its own size in a finger's list too, where a row's glyphs are larger. */
+  --lx-glyph: calc(var(--lx-space-3) + var(--lx-space-0));
+
   position: absolute;
   right: calc(-1 * var(--lx-space-1));
   bottom: calc(-1 * var(--lx-space-0));
@@ -474,11 +424,11 @@ html:not([data-card]) .lx-spot::after {
 }
 
 /* In the list of sessions the app's picture has a mark on its corner, which the words stand clear of. */
-.lx-spot-sessions {
+.lx-in-page:has(.lx-list-lead > .lx-app-icon) {
   --lx-list-lead: calc(var(--lx-glyph-lg) + var(--lx-space-2));
 }
 
-.lx-spot-sessions .lx-list-lead {
+.lx-in-page .lx-list-lead:has(> .lx-app-icon) {
   justify-items: start;
 }
 
@@ -522,13 +472,19 @@ html:not([data-card]) .lx-spot::after {
   white-space: nowrap;
 }
 
-/* The window's first line: its words stand in line with the field's. */
+/* The window's first line: its picture stands in line with the field's words, its buttons over the field's own. */
 .lx-spot-head {
   display: flex;
   align-items: center;
-  gap: var(--lx-space-2);
+  gap: var(--lx-space-1);
   min-height: var(--lx-row-lg);
-  padding: 0 var(--lx-space-2) 0 var(--lx-space-4);
+  padding: 0 var(--lx-space-3) 0 var(--lx-space-4);
+}
+
+/* An app's name is whole before what is open in it. */
+.lx-spot-head > :has(+ .lx-spot-note) {
+  flex: none;
+  max-width: 50%;
 }
 
 .lx-spot-note[data-chosen] {

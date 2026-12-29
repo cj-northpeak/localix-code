@@ -2,8 +2,9 @@
 //! `unsafe`: a press on one of its notices, told back by the notice's key (`follow_clicks`), the
 //! system's wake, a display's change and a window out of full screen (`wake`), the fingers on the
 //! trackpad (`trackpad`), the menu of its icon in the Dock (`dock`), the app's registered defaults (`defaults`), and the in-app browser's
-//! pages, each a WebKit view of its own over the window's page (`pages`), and the card over other apps (`card`).
-//! What the lab's own apps say to each other is `signals`, and which apps run and which was in front `apps`. Elsewhere nothing.
+//! pages, each a WebKit view of its own over the window's page (`pages`), the card over other apps (`card`), and a window that fades in as
+//! it comes in front (`fade`).
+//! What the programs of this Mac say to each other is `signals`, and which apps run and which was in front `apps`. Elsewhere nothing.
 
 #[cfg(target_os = "macos")]
 #[allow(
@@ -23,7 +24,7 @@ pub use clicks::follow_clicks;
 mod wake;
 
 #[cfg(target_os = "macos")]
-pub use wake::{follow_display, follow_full_screen_left, follow_power_off, follow_wake};
+pub use wake::{follow_display, follow_full_screen_left, follow_space, follow_wake};
 
 #[cfg(target_os = "macos")]
 #[allow(
@@ -62,6 +63,13 @@ pub mod pages;
     reason = "a panel is a class of the app's own, and the page is moved into it by its window's address"
 )]
 pub mod card;
+
+#[cfg(target_os = "macos")]
+#[allow(
+    unsafe_code,
+    reason = "an animation's context is handed to a block as a raw pointer"
+)]
+pub mod fade;
 
 #[cfg(target_os = "macos")]
 #[allow(

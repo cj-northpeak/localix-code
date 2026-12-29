@@ -8,8 +8,8 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Manager as _, State};
 use tokio::sync::oneshot;
 
-use super::Anywhere;
 use super::place::Size;
+use super::{Anywhere, Home, on_main};
 
 /// The page gave the window back, or it was never looked at.
 const GONE: &str = "the window is no longer open";
@@ -50,7 +50,6 @@ pub(crate) fn anywhere_hears(state: State<'_, Anywhere>) {
         on.now(&now);
         on.fresh();
     });
-    state.looks_on();
 }
 
 /// Whether the window is light, and whether that `follows` the system: the glass under the page is the shell's.
@@ -74,12 +73,12 @@ pub(crate) async fn anywhere_ask(
         .find(|(name, _)| *name == what)
         .ok_or_else(|| format!("no question is called {what}"))?;
     let keys = keys && args["quiet"] != true && args["place"] != "system";
-    let state = app.state::<Anywhere>();
-    let held = state.with(|on| {
+    let held = on_main(&app, move |on| {
         let held = on.desk(desk)?;
         let time = if keys { on.aside() } else { 0 };
         Some((held, time))
-    });
+    })
+    .await;
     let (held, time) = held.flatten().ok_or(GONE)?;
     let (tell, told) = oneshot::channel();
     held.ask(name, args, Box::new(move |came| drop(tell.send(came))));
@@ -88,16 +87,17 @@ pub(crate) async fn anywhere_ask(
     if keys && came.as_ref().is_ok_and(|came| came["menu"] == true) {
         // It would shut as the window takes the keys, before anything in it is picked.
         let until = json!({ "within": MENU_MS });
-        let app = app.clone();
+        let shell = app.clone();
         let back = move |_| {
-            app.state::<Anywhere>().with(|on| on.returns(time));
+            shell.state::<Anywhere>().with(|on| on.returns(time));
         };
-        match state.with(|on| on.desk(desk)).flatten() {
+        on_main(&app, move |on| match on.desk(desk) {
             Some(held) => held.ask("shut", until, Box::new(back)),
-            None => back(Ok(Value::Null)),
-        }
+            None => on.returns(time),
+        })
+        .await;
     } else if keys {
-        state.with(|on| on.returns(time));
+        on_main(&app, move |on| on.returns(time)).await;
     }
     came
 }
@@ -106,8 +106,8 @@ pub(crate) async fn anywhere_ask(
 /// and asks the person then, or with `unseen` where there is none to see.
 #[tauri::command]
 pub(crate) async fn anywhere_shot(app: AppHandle, desk: u64) -> Result<String, String> {
-    let state = app.state::<Anywhere>();
-    let desk = state.with(|on| on.desk(desk)).flatten().ok_or("unseen")?;
+    let desk = on_main(&app, move |on| on.desk(desk)).await;
+    let desk = desk.flatten().ok_or("unseen")?;
     if !desk.allowed().sees {
         desk.allow(Leave::Sees);
         return Err("sees".to_owned());
@@ -133,7 +133,8 @@ pub(crate) fn anywhere_release(state: State<'_, Anywhere>, desk: u64) {
 }
 
 /// It opens over the app in front, with the talk of the desk `from`: `asked`, the person pressed the folded window. Else it takes no
-/// keys, and nothing comes of it where it is open already or may not look into that app.
+/// keys, and nothing comes of it where it is open already, may not look into that app, or Localix Code is in front. `from` a desk
+/// that an app was just opened as from there, it opens as soon as that app is the one in front.
 #[tauri::command]
 pub(crate) fn anywhere_open(state: State<'_, Anywhere>, from: Option<u64>, asked: bool) {
     state.with(|on| on.open(from, asked));
@@ -147,15 +148,15 @@ pub(crate) struct Gone {
 }
 
 /// Opens the app of that name, id or file and takes a desk of its own for its window. It comes in front, under this window, or,
-/// `quiet`, stays behind what the person has. An error is words for the agent.
+/// `quiet`, stays behind what the person has. From a chat of Localix Code's the window is opened over it by [`anywhere_open`]
+/// after. An error is words for the agent.
 #[tauri::command]
 pub(crate) async fn anywhere_go(
     shell: AppHandle,
     app: String,
     quiet: bool,
 ) -> Result<Gone, String> {
-    let state = shell.state::<Anywhere>();
-    let going = state.with(|on| on.goes(quiet)).flatten();
+    let going = on_main(&shell, move |on| on.goes(quiet)).await.flatten();
     let going = going.ok_or("no app can be opened here")?;
     let desk = going.desk;
     let (tell, told) = oneshot::channel();
@@ -164,8 +165,9 @@ pub(crate) async fn anywhere_go(
     going.held.ask("go", args, answer);
     // Whatever came of it, the window has its place back.
     let came = told.await.unwrap_or_else(|why| Err(why.to_string()));
-    state.with(|on| on.went(going, &came));
-    came.map(|look| Gone { desk, look })
+    let look = came.clone();
+    on_main(&shell, move |on| on.went(going, &came)).await;
+    look.map(|look| Gone { desk, look })
 }
 
 /// The button is down on ground of the page's own, folded or open: the window goes with the pointer until it is let go.
@@ -174,12 +176,12 @@ pub(crate) fn anywhere_drag(state: State<'_, Anywhere>) {
     state.system.over.drag();
 }
 
-/// The person chose preferences here, a JSON object: Localix Code is to keep them.
+/// The chat goes on in Localix Code, whose window in front, or the last that was, shows it; `front`, it is brought in front for
+/// that, as the person asks.
 #[tauri::command]
-pub(crate) fn anywhere_prefer(app: AppHandle, chosen: String) -> Result<(), String> {
-    let state = app.state::<Anywhere>();
-    state.chose((state.system.prefer)(&app, &chosen)?);
-    Ok(())
+pub(crate) fn anywhere_home(app: AppHandle, session: Option<String>, cwd: String, front: bool) {
+    let home = app.state::<Anywhere>().system.home;
+    home(&app, Home { session, cwd }, front);
 }
 
 /// The person asks back the window that is worked in.
@@ -217,10 +219,11 @@ pub(crate) async fn write_put(
     text: String,
     how: How,
 ) -> Result<Put, String> {
-    let desk = app.state::<Anywhere>().with(|on| {
+    let desk = on_main(&app, move |on| {
         on.yields();
         on.desk(desk)
-    });
+    })
+    .await;
     let desk = desk.flatten().ok_or(GONE)?;
     let (tell, told) = oneshot::channel();
     desk.put(
@@ -236,12 +239,7 @@ pub(crate) async fn write_put(
 
 /// Localix Code comes in front with its Settings at the languages that can be spoken.
 #[tauri::command]
-pub(crate) fn anywhere_voices(state: State<'_, Anywhere>) {
-    (state.system.voices)();
-}
-
-/// The text goes on in a chat of Localix Code, which comes in front with it.
-#[tauri::command]
-pub(crate) fn write_chat(app: AppHandle, text: String) -> Result<(), String> {
-    (app.state::<Anywhere>().system.chat)(&app, text)
+pub(crate) fn anywhere_voices(app: AppHandle) {
+    let voices = app.state::<Anywhere>().system.voices;
+    voices(&app);
 }

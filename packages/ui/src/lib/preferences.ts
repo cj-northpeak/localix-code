@@ -7,8 +7,6 @@
  * key of its own (`keptSetting`: the terminals' font, the shortcuts' chords, the Git list's mode)
  * is owned here too, so every window follows a change made in another one.
  */
-import type { Decoder } from '@localix-code/contracts'
-import { fields, orNull, string } from '@localix-code/contracts'
 import { useSyncExternalStore } from 'react'
 
 import { isLanguage } from '../wing/language.ts'
@@ -81,27 +79,18 @@ export interface Preferences {
    * localixd), offered as `browser: "chrome"`; off until chosen, and never without `agentAccess`.
    */
   readonly agentChrome: boolean
-  /** Whether Localix Wing, the window over other apps, runs and comes with this app
+  /** Whether Localix Wing, the window over other apps, is there
    *  (`wing/wing-on.ts`), where the host has one; off until chosen. */
   readonly wing: boolean
+  /** Folded, it leaves its button in the corner of the screen; else only what is at work shows there. */
+  readonly wingCorner: boolean
+  /** Its shortcuts work over an app in full screen too; else that app has them (a game). */
+  readonly wingFull: boolean
   /** The language, by its tag, a text of another app is translated into: the one chosen last. */
   readonly translateInto: string
-  /** The model that answers there, as a session's option has it, and its agent; null: the open
-   *  chat's own. */
-  readonly wingModel: WingModel | null
   /** Thoughts for the project met there are kept in its folder of ideas; off until chosen. */
   readonly keepIdeas: boolean
   readonly talksBy: TalksBy
-}
-
-export interface WingModel {
-  readonly harness: string
-  readonly option: string
-  readonly value: string
-  /** Its name for a person. */
-  readonly name: string
-  /** How long it thinks, where that was chosen with it. */
-  readonly level: { readonly option: string; readonly value: string } | null
 }
 
 export const DEFAULTS: Preferences = {
@@ -116,8 +105,9 @@ export const DEFAULTS: Preferences = {
   agentAccess: true,
   agentChrome: false,
   wing: false,
+  wingCorner: true,
+  wingFull: true,
   translateInto: 'en',
-  wingModel: null,
   keepIdeas: false,
   talksBy: 'keyboard',
 }
@@ -184,14 +174,6 @@ export function keptSetting<T>(
 const known = <T extends string>(value: unknown, of: readonly T[], fallback: T): T =>
   of.find((one) => one === value) ?? fallback
 
-const wingModel: Decoder<WingModel> = fields({
-  harness: string,
-  option: string,
-  value: string,
-  name: string,
-  level: orNull(fields({ option: string, value: string })),
-})
-
 function objectOf(raw: string | null): Readonly<Record<string, unknown>> {
   try {
     const kept: unknown = JSON.parse(raw ?? '{}')
@@ -218,10 +200,11 @@ function decodePreferences(raw: string | null): Preferences {
     agentChrome:
       typeof kept['agentChrome'] === 'boolean' ? kept['agentChrome'] : DEFAULTS.agentChrome,
     wing: kept['wing'] === true,
+    wingCorner: kept['wingCorner'] !== false,
+    wingFull: kept['wingFull'] !== false,
     translateInto: isLanguage(kept['translateInto'])
       ? kept['translateInto']
       : DEFAULTS.translateInto,
-    wingModel: wingModel(kept['wingModel']),
     keepIdeas: kept['keepIdeas'] === true,
     talksBy: known(kept['talksBy'], TALKS_BY, DEFAULTS.talksBy),
   }
@@ -279,24 +262,6 @@ export function followOtherWindows(page: EventTarget = globalThis.window): void 
 
 /** Calls `listener` at each change of the preferences, until the returned call. */
 export const watchPreferences = (listener: () => void): (() => void) => store.watch(listener)
-
-/** The preferences as this page keeps them, for a page of the same person's that shares no storage
- *  with it (Localix Wing's), which takes them with `takePreferences`. */
-export const preferencesKept = (): string => JSON.stringify(store.read())
-export const takePreferences = (kept: string): void => store.write(decodePreferences(kept))
-
-/** What the person has chosen in Wing's own window, taken over what is kept here: of its choices alone, and
- *  a thing that cannot be read is the default, as in all that is kept. */
-export function takeChosen(chosen: string): void {
-  const picked = decodePreferences(chosen)
-  const names = new Set(Object.keys(objectOf(chosen)))
-  const { wingModel: model, talksBy } = picked
-  store.write({
-    ...store.read(),
-    ...(names.has('wingModel') ? { wingModel: model } : {}),
-    ...(names.has('talksBy') ? { talksBy } : {}),
-  })
-}
 
 /** The preferences as they stand, for code that reads them on an event (a key pressed). */
 export const preferences = (): Preferences => store.read()

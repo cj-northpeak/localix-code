@@ -1,6 +1,6 @@
-//! A word from one of the lab's apps on this Mac to another: posted under a name the two know, heard by whoever follows it,
-//! also while another app is in front. Every program of the person's hears it, so it says only that there is something to
-//! do or to read, never what.
+//! A word from one program of this Mac to another, the system's own among them: posted under a name the two know, heard by
+//! whoever follows it, also while another app is in front. Every program of the person's hears it, so it says only that there is
+//! something to do or to read, never what.
 
 use std::ptr::NonNull;
 

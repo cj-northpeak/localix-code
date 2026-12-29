@@ -6,7 +6,8 @@
  * model, the control for what options it has (`agent-options.tsx`), then the usage ring (this chat
  * pointed at, every plan pressed) and the one round button that sends, queues or stops.
  * A quiet placeholder stands in while a new chat's options load. Where the row runs out of room
- * the model's name is cut at its end; nothing else gives way.
+ * the model's name is cut at its end; nothing else gives way. The small window over another app has
+ * the same foot, with what is its own before the usage ring (`slots.tsx` `Small`).
  */
 import type { HarnessView, SessionView, SettingsView } from '@localix-code/contracts'
 import { memo, useMemo } from 'react'
@@ -15,6 +16,7 @@ import { useAgents } from '../agents-context.tsx'
 import { useHost } from '../host.tsx'
 import { SkeletonBar } from '../controls/skeleton.tsx'
 import { MachineWait } from '../home/machine-wait.tsx'
+import { useSlots } from '../slots.tsx'
 import { newPromptKey } from '../lib/prompt-key.ts'
 import { AddMenu } from './add-menu.tsx'
 import { AgentOptions } from './agent-options.tsx'
@@ -82,10 +84,11 @@ function useCompact(session: SessionView): (() => void) | null {
  * microphone beside it, so a message can still be spoken while the agent works.
  */
 function RoundButton({ voice, stop, queues, ready, sent, press }: ToolbarProps) {
+  const { small } = useSlots()
   if (voice.phase !== 'idle') return <VoiceDone voice={voice} sent={sent} />
   return (
     <>
-      {ready ? null : <VoiceButton voice={voice} />}
+      {ready ? null : <VoiceButton voice={voice} title={small?.speak} />}
       {ready || stop ? (
         <SendButton stop={stop} queues={queues} ready={ready} sent={sent} press={press} />
       ) : null}
@@ -96,6 +99,7 @@ function RoundButton({ voice, stop, queues, ready, sent, press }: ToolbarProps) 
 export const Toolbar = memo(function Toolbar(props: ToolbarProps) {
   const { session, harnesses, settings, modelOpen, setModelOpen, restore, draft, folder, voice } =
     props
+  const { small } = useSlots()
   const waits = useWaits(voice)
   const speaks = voice.phase !== 'idle' && !waits
   const { favourites } = useAgents()
@@ -151,6 +155,7 @@ export const Toolbar = memo(function Toolbar(props: ToolbarProps) {
           ) : null}
         </div>
       </div>
+      {speaks ? null : small?.tools(restore)}
       {speaks ? null : <UsageRing usage={session.usage} compact={draft ? null : compact} />}
       <RoundButton {...props} />
     </div>

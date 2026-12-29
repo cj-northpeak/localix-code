@@ -100,8 +100,16 @@ export const WORKSPACE_KEYS = [
   {
     id: 'open-wing',
     title: 'Open Wing',
-    group: 'Localix Code',
-    keys: 'ctrl+alt+f',
+    group: 'Localix Wing',
+    keys: 'alt+space',
+    anywhere: true,
+  },
+  // The same with Shift is this app's own window, from any app and from Wing, with the chat it is at.
+  {
+    id: 'open-code',
+    title: 'Open Localix Code',
+    group: 'Localix Wing',
+    keys: 'alt+shift+space',
     anywhere: true,
   },
   { id: 'quit', title: 'Quit Localix Code', group: 'Localix Code', keys: 'cmd+q', kept: true },

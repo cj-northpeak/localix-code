@@ -1,24 +1,32 @@
 /**
  * The small window over other apps, put together: an ordinary client of this computer's localixd
- * with a store of its own (`machine-window.ts`), its sessions no chats of the person's; the apps
- * each was asked in as its chip's text and as the tabs of its `window` tool; and the ui's own page.
+ * with a store of its own (`machine-window.ts`), its chats Localix Code's; the app each is asked in as
+ * its chip's text; the tool `app` of every chat of this computer, done here (`app-line.ts`); and the ui's
+ * own page.
  */
-import type { Product, Toolbox } from '@localix-code/runtime'
-import { isSettings, mountSpot, SpotTalk } from '@localix-code/ui'
+import type { WindowTool } from '@localix-code/runtime'
+import {
+  answerHandsAsk,
+  followDraftWay,
+  followHandsAsks,
+  handsAsksNow,
+  isSettings,
+  mountSpot,
+  pageChannel,
+  SpotTalk,
+} from '@localix-code/ui'
 
 import { machineWindow } from '../machine-window.ts'
 import type { Reaching } from '../platform/port.ts'
 import type { SpotShell } from '../platform/tauri-spot.ts'
 import type { AppUnder } from './app-known.ts'
 import type { Places } from './app-window.ts'
+import { appsDone, DRAFTS } from './app-line.ts'
 import { appWindow } from './app-window.ts'
 
 type Held = ReturnType<SpotTalk['places']['under']>[number]
 
-/** What the window makes is Localix Wing's, no chat of Localix Code's. */
-const LOCALIX_WING: Product = { key: 'localix-wing' }
-
-/** Nothing of another app's is kept by the page: its storage ends with it. */
+/** Which chat stands here, and what is half written, is kept by nothing: it ends with the page. */
 function ownStorage(): Pick<Storage, 'getItem' | 'setItem'> {
   const kept = new Map<string, string>()
   return {
@@ -27,12 +35,12 @@ function ownStorage(): Pick<Storage, 'getItem' | 'setItem'> {
   }
 }
 
-/** The most sessions whose tools are kept: the talks the window keeps are fewer. */
+/** The most chats whose tools are kept. */
 const TOOLED = 32
 
-/** Each session's own tools: what it has read of its app is known at its next call. */
-function toolsBy(make: (chat: string) => Toolbox): (chat: string) => Toolbox {
-  const made = new Map<string, Toolbox>()
+/** Each chat's own tool: what it has read of its app is known at its next call. */
+function toolsBy(make: (chat: string) => WindowTool): (chat: string) => WindowTool {
+  const made = new Map<string, WindowTool>()
   return (chat) => {
     const tools = made.get(chat) ?? make(chat)
     made.set(chat, tools)
@@ -64,18 +72,30 @@ export function startSpot(root: HTMLElement, shell: SpotShell, connect: Reaching
     // Each session names its own folder: the window has no project.
     at: { id: 'this', name: 'This Mac', folder: '', kept: 'lx-spot', closed: true },
     connect,
-    product: LOCALIX_WING,
     acts: null,
     quiet: true,
     storage: ownStorage(),
-    instead: {
-      tools: toolsBy((chat) => appWindow(minding(chat), chat, places(chat))),
-      view: (at) => talk.view(at),
-    },
+    instead: { served: 'elsewhere', view: (at) => talk.view(at) },
   })
   const talk = new SpotTalk(machine.store, shell)
+  const toolOf = toolsBy((chat) => appWindow(minding(chat), chat, places(chat)))
+  const line = appsDone({
+    tool: ({ chat, folder, seen }) => ({
+      ends: talk.calls(chat, folder, seen),
+      tool: toolOf(chat),
+    }),
+    asks: handsAsksNow,
+    word: answerHandsAsk,
+  })
+  const unfollow = followHandsAsks(line.tell)
+  const words = pageChannel(DRAFTS)
+  const alone = followDraftWay(machine.store.host, words, { from: 'wing', chat: talk.chatNow })
   const unmount = mountSpot(root, { store: machine.store, talk, port: shell })
   return () => {
+    unfollow()
+    alone()
+    words.close()
+    line.stop()
     unmount()
     talk.stop()
     machine.dispose()

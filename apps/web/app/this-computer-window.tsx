@@ -156,6 +156,7 @@ function acquireComputer(
         place: { name: windowName, carry },
         walk: true,
         ...probesOf(platform, located.machine.id),
+        wing: located.machine.id === THIS ? platform.wing : null,
       }),
   })
 }
@@ -209,7 +210,7 @@ function LiveComputerWindow(props: {
   const { store, act, request } = builtHandles(built)
   const follower = useSignedFollower(followedBy(located, side), store, act, platform)
   const refresh = useOthersFollower(followsDaemonOthers(located, side), store, request)
-  useWindowSubscriptions(platform, side.machine, store, isHere(located))
+  useWindowSubscriptions(platform, side.machine, store, { here: isHere(located), located })
   if (located === null || built === null) return null
   const email = side.signed?.view().email ?? ''
   const over = follower === null ? null : <OtherAccountAsk other={follower} page={email} />

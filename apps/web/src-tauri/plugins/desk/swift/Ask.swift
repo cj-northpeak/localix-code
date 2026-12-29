@@ -51,7 +51,8 @@ extension Front {
         switch what {
         case "front":
             await off { _ = root.perform(kAXRaiseAction) }
-            try await hand(seen, quiet: false).front()
+            guard self.seen?.turn == seen.turn else { throw .closed }
+            try await comes(seen.app, works: false)
             return try Self.written(None())
         // As it is now, and nothing that is kept of it changes: what an outline has named stands.
         case "where": return try Self.written(try await Looking(at: seen.app, copies: .nothing).look)

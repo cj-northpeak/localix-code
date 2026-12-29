@@ -229,10 +229,9 @@ export interface StartModel {
   readonly value: string
 }
 
-/** A session of the window's own, no chat of the person's and in no list: the model and the other
- *  options it starts with, by their ids, and none of the new chat's. The window goes on with it the next
- *  time it runs, and is the one to delete it. */
-export interface OwnStart {
+/** What a chat starts with that is made for another window of the app (the one over other apps): the
+ *  options of what is open there, by their ids, in the place of this window's own new chat's. */
+export interface ChatStart {
   readonly options: readonly { readonly option: string; readonly value: string }[]
 }
 
@@ -257,14 +256,13 @@ export type Intent =
       readonly prompt: { readonly key: PromptKey; readonly parts: readonly DraftPart[] } | null
       /** A model of another harness picked in a started chat (`StartModel`); null: the draft's. */
       readonly model: StartModel | null
-      /** Given, it is the window's own session (`OwnStart`) and no chat. */
-      readonly own?: OwnStart | null
+      readonly start?: ChatStart | null
     }
-  /** `own`: the window's own session of before (`OwnStart`), which no list tells the folder of. */
+  /** `cwd`: its folder, for a chat the list may not have yet. */
   | {
       readonly type: 'session.open'
       readonly id: SessionId
-      readonly own?: { readonly cwd: string } | null
+      readonly cwd?: string | null
     }
   | { readonly type: 'session.delete'; readonly id: SessionId }
   | { readonly type: 'session.rename'; readonly id: SessionId; readonly title: string }
@@ -434,5 +432,5 @@ export type CoreIntent =
       readonly cwd: string | null
       readonly prompt: { readonly key: PromptKey; readonly parts: readonly PromptPart[] } | null
       readonly model: StartModel | null
-      readonly own?: OwnStart | null
+      readonly start?: ChatStart | null
     }

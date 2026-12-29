@@ -84,12 +84,7 @@ export { beginSignIn } from './home/sign-in-page.ts'
 export { AccountButton } from './home/account-foot.tsx'
 // An id made in the window, where `crypto.randomUUID` is not offered too (a page not secure).
 export { uuid } from './lib/prompt-key.ts'
-export {
-  applyPreferences,
-  followOtherWindows,
-  preferences,
-  takePreferences,
-} from './lib/preferences.ts'
+export { applyPreferences, followOtherWindows, preferences } from './lib/preferences.ts'
 export { terminalShot } from './terminals/terminal-shot.ts'
 export { followWindowTitle } from './workspace/window-title.ts'
 export { followEvents } from './workspace/follow-events.ts'
@@ -100,12 +95,28 @@ export { takeAnywhereKeys } from './workspace/anywhere.ts'
 export type { AnywhereKeyId } from './workspace/key-table.ts'
 export { keyLabel } from './workspace/keys.ts'
 // The text of other apps, where the host's shell has a way there: its small window, and what is open.
-export type { WingNow, WingPort, WingThere } from './wing/wing-port.ts'
+export type { WingNow, WingPlace, WingPort, WingTold } from './wing/wing-port.ts'
 export { followOpenNow } from './wing/open-now.ts'
-export { setWing } from './wing/wing-on.ts'
-export { askHands, dropHandsAsk, handsAskNow } from './spot/hands-ask.ts'
+export { setWing, wingOn } from './wing/wing-on.ts'
+export { followWingWay } from './wing/wing-way.ts'
+export { chatPlace } from './wing/chat-place.ts'
+export { chatOf as routeChat } from './workspace/route.ts'
+export {
+  answerHandsAsk,
+  askHands,
+  dropHandsAsk,
+  followHandsAsks,
+  handsAskNow,
+  handsAsksNow,
+  mirrorHandsAsks,
+} from './spot/hands-ask.ts'
+export type { HandsAskTold } from './spot/hands-ask.ts'
 export type { Idea } from './spot/idea.ts'
 export { isSettings } from './spot/places.ts'
+export { atPage } from './lib/at-page.ts'
+export { pageChannel } from './lib/page-channel.ts'
+export type { PageChannel } from './lib/page-channel.ts'
+export { followDraftWay } from './wing/draft-way.ts'
 export { CANS, PARTS } from './spot/spot.ts'
 export type { Spot } from './spot/spot.ts'
 export { mountSpot } from './spot/spot-page.tsx'

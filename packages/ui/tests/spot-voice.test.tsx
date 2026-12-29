@@ -93,7 +93,7 @@ test('left while a voice is heard, its words are kept first, and the talk with t
   tell({ kind: 'closed' })
   expect(talk.state()).toMatchObject({ stage: 'gone', speaks: false })
   tell(opened())
-  expect(String(talk.state().session)).toBe('s1')
+  expect([String(talk.state().session), at.written('s1')]).toEqual(['s1', 'half a thought'])
 })
 
 test('why a voice ended is said for a while; what the person can mend stays until they speak again', () => {

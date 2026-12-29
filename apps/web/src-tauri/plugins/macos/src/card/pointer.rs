@@ -19,7 +19,8 @@ use objc2_app_kit::{
 };
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 
-use super::{HAS, Held, Told, standing, with};
+use super::place::standing;
+use super::{HAS, Held, Told, with};
 
 /// So far the pointer goes with its button down before it drags: a hand that presses shakes.
 const SHAKES: f64 = 4.0;

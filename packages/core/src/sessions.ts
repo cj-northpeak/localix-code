@@ -1,8 +1,8 @@
 /**
  * What the person does to whole sessions: start one (`session/new`, in the folder asked or the
  * workspace's first, in the harness picked or the new chat's, with the new chat's options as its
- * first values, `draft.ts`, or the one model picked for it; a window's own session, which is no chat,
- * with the options it names alone), delete one, rename one, stop one tool call or one terminal. A new
+ * first values, `draft.ts`, or the one model picked for it; one made for another window with what that names,
+ * `alone.ts`), delete one, rename one, stop one tool call or one terminal. A new
  * session opens at once and the page that asked is routed to it; started by its first prompt,
  * that prompt is sent as soon as the session is made and the page hears `launch` (`launch.ts`).
  */
@@ -10,13 +10,12 @@ import type {
   HarnessPick,
   InitialSessionConfigOption,
   NewSessionRequest,
-  SessionKind,
 } from '@localix-ai/localixd-sdk'
 import type {
+  ChatStart,
   CoreIntent,
   HarnessId,
   ItemId,
-  OwnStart,
   SessionId,
   ViewId,
 } from '@localix-code/contracts'
@@ -69,18 +68,13 @@ function newOptions(
   return [{ configId: model.option, type: 'id', value: model.value }, ...(mode ? [mode] : [])]
 }
 
-/** A window's own session starts with what it names, and the person's last choices stay theirs. */
-const ownOptions = ({ options }: OwnStart): InitialSessionConfigOption[] =>
+/** A chat made for another window starts with what it names, not with this window's new chat's. */
+const startOptions = ({ options }: ChatStart): InitialSessionConfigOption[] =>
   options.map(({ option, value }) => ({ configId: option, type: 'id', value }))
 
-/** What a `session/new` says beside the agent's own fields: its harness, and that it is no chat. */
-function newMeta(harness: HarnessId | null, own: boolean): Pick<NewSessionRequest, '_meta'> {
-  const meta = {
-    ...(harness ? { 'ai.localix/harness': { id: harness } satisfies HarnessPick } : {}),
-    ...(own ? { 'ai.localix/kind': 'aside' satisfies SessionKind } : {}),
-  }
-  return Object.keys(meta).length === 0 ? {} : { _meta: meta }
-}
+/** What a `session/new` says beside the agent's own fields: its harness. */
+const newMeta = (harness: HarnessId | null): Pick<NewSessionRequest, '_meta'> =>
+  harness ? { _meta: { 'ai.localix/harness': { id: harness } satisfies HarnessPick } } : {}
 
 export function onNew(tx: Tx, view: ViewId, intent: Extract<CoreIntent, { type: 'session.new' }>) {
   // A model picked in a started chat starts the new one in that chat's folder.
@@ -96,17 +90,17 @@ export function onNew(tx: Tx, view: ViewId, intent: Extract<CoreIntent, { type: 
     return launchFailed(tx, { view, launch }, 'localixd is not running yet; try again in a moment.')
   }
   const harness = intent.harness ?? tx.state.view.draft.harness
-  const own = intent.own ?? null
+  const start = intent.start ?? null
   // A model picked for it starts with that model and any remembered mode for its harness.
-  const configOptions = own === null ? newOptions(tx, harness, intent.model) : ownOptions(own)
+  const configOptions = start === null ? newOptions(tx, harness, intent.model) : startOptions(start)
   const served = `new-${nextSeq(tx)}`
   const params: NewSessionRequest = {
     cwd,
     mcpServers: mcpServers(tx, served),
     ...(configOptions.length > 0 ? { configOptions } : {}),
-    ...newMeta(harness, own !== null),
+    ...newMeta(harness),
   }
-  call(tx, 'session/new', params, { kind: 'new', view, cwd, launch, served, own: own !== null })
+  call(tx, 'session/new', params, { kind: 'new', view, cwd, launch, served, alone: start !== null })
 }
 
 /** Records `chosenMode` on a new session when its mode matches a remembered or picked one. */
@@ -124,7 +118,7 @@ function initialChosenMode(
 }
 
 export function onCreated(tx: Tx, tag: Extract<Tag, { kind: 'new' }>, result: unknown): void {
-  const { view, cwd, launch, own } = tag
+  const { view, cwd, launch, alone } = tag
   const answer = obj(result)
   const id = sessionOf(answer)
   if (!id) {
@@ -146,10 +140,10 @@ export function onCreated(tx: Tx, tag: Extract<Tag, { kind: 'new' }>, result: un
     const chosenMode = initialChosenMode(tx, harness?.id ?? null, options)
     tx.state = {
       ...tx.state,
-      live: { ...tx.state.live, [id]: { ...newLive(cwd), resumed: true, chosenMode, own } },
+      live: { ...tx.state.live, [id]: { ...newLive(cwd), resumed: true, chosenMode } },
     }
     emit(tx, { op: 'session.open', session })
-    if (own) goesAlone(tx, id, options)
+    if (alone) goesAlone(tx, id, options)
   }
   touchOpen(tx, id)
   if (view !== null) {

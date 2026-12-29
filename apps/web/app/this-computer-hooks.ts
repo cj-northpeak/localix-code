@@ -10,15 +10,20 @@ import {
   followEvents,
   followOpenNow,
   followRecents,
+  followDraftWay,
+  followWingWay,
+  pageChannel,
+  routeChat,
   goTo,
   routeNow,
-  takeShared,
 } from '@localix-code/ui'
 import { useEffect, useRef, useState } from 'react'
 
 import { followAppLinks } from '../src/host/app-links.ts'
+import type { machineLocation } from '../src/host/machine-location.ts'
 import type { PageAccount } from '../src/host/page-account.ts'
 import { browseOf } from '../src/host/platform/index.ts'
+import { DRAFTS } from '../src/host/spot/app-line.ts'
 import type { Platform, ThisMachine } from '../src/host/platform/port.ts'
 import { windowOf } from '../src/host/window-place.ts'
 import { followOthers } from './this-computer-list.tsx'
@@ -75,9 +80,20 @@ export function useWindowSubscriptions(
   platform: Platform,
   machine: ThisMachine | null,
   store: PageStore | null,
-  /** The window is on this computer, whose folders and models the shell knows. */
-  here: boolean,
+  {
+    here,
+    located,
+  }: {
+    /** The window is on this computer, whose folders and models the shell knows. */
+    readonly here: boolean
+    /** The project it shows, and the way to another; null, there is no window yet. */
+    readonly located: Pick<ReturnType<typeof machineLocation>, 'at' | 'openProject'> | null
+  },
 ): void {
+  const shows = useRef(located)
+  useEffect(() => {
+    shows.current = located
+  })
   const linksFollowed = useRef(false)
   useEffect(() => {
     if (platform.notices === null || store === null) return undefined
@@ -87,17 +103,28 @@ export function useWindowSubscriptions(
     if (platform.recents === null || store === null) return undefined
     return followRecents(store, platform.recents)
   }, [platform.recents, store])
-  // Localix Wing: what is open here is what its answers come from, and a text the person goes on
-  // with in a chat stands in a new one's field, not sent.
+  // Localix Wing: the chat that is open here is the one it goes on with, and the person comes back with.
   useEffect(() => {
     const { wing } = platform
     if (wing === null || store === null) return undefined
     const stops = [
       followOpenNow(store, here, wing.now),
-      wing.chats((text) => takeShared(store, { subject: null, text, files: [], missed: [] })),
+      followWingWay(store, wing, {
+        goes: (chat, folder) => {
+          const { at, openProject } = shows.current ?? {}
+          const isHere = at === undefined || at.closed || folder === '' || folder === at.folder
+          if (isHere) goTo({ ...routeNow(), chat, settings: null }, 'step')
+          else openProject?.(folder, chat ?? undefined)
+        },
+      }),
     ]
+    if (!here) return () => stops.forEach((stop) => stop())
+    const words = pageChannel(DRAFTS)
+    const chat = () => routeChat(store.snapshot().route)
+    const alone = followDraftWay(store.host, words, { from: 'code', chat })
     return () => {
-      for (const stop of stops) stop()
+      for (const stop of [...stops, alone]) stop()
+      words.close()
     }
   }, [platform, store, here])
   useEffect(() => {

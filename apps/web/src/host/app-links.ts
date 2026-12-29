@@ -30,7 +30,7 @@ export const appLinkOf = (route: WindowRoute): string => `${WINDOW}${writeRoute(
 const LINKS: Readonly<Record<string, (opens: AppOpens, fragment: string) => void>> = {
   [APP_REMOTE_LINK]: ({ settings }) =>
     settings?.({ section: 'computers', machine: null, here: true }),
-  // The Settings… of Localix Wing's menus (`src-tauri/src/platform/macos/wing.rs`).
+  // Localix Wing's section.
   'ai.localix.code://settings/wing': ({ settings }) =>
     settings?.({ section: 'wing', machine: null, here: false }),
   // Other languages, where a voice has none yet in Localix Wing.

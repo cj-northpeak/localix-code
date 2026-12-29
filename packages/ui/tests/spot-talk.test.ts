@@ -1,18 +1,18 @@
 /**
- * The window over other apps as it is used: a session made ahead that no list has, a button's press
+ * The window over other apps as it is used: a chat made ahead, a button's press
  * as its message with the app as its chip, the chip's text written as the message goes, and all of
  * it gone when it is left for good.
  */
 import { afterEach, expect, test } from 'bun:test'
 
-import { preferences, setPreference } from '../src/lib/preferences.ts'
+import { setPreference } from '../src/lib/preferences.ts'
 import { SpotSessions } from '../src/spot/spot-session.ts'
 import { SpotTalk } from '../src/spot/spot-talk.ts'
 import { LOOK, machine, NOW, opened, shell, turns } from './support/spot.ts'
 
 afterEach(() => setPreference('keepIdeas', false))
 
-test('a session is ready before the window opens, as an own one with what is open', () => {
+test('a session is ready before the window opens, with what is open', () => {
   const at = machine()
   const { port, tell } = shell()
   const talk = new SpotTalk(at.store, port, () => ['en'])
@@ -24,7 +24,7 @@ test('a session is ready before the window opens, as an own one with what is ope
       cwd: '/w/shop',
       prompt: null,
       model: null,
-      own: { options: NOW.options },
+      start: { options: NOW.options },
     },
   ])
   at.answer()
@@ -70,10 +70,10 @@ test('one’s own words take the window’s text, once while it stays the same',
   at.answer()
   const first = await talk.view('own')
   expect(first).toContain('Do you like it?')
-  expect(first).toContain('You are in Localix Wing')
+  expect(first).toContain('writes to you from Localix Wing')
   const second = await talk.view('own')
   expect(second).not.toContain('Do you like it?')
-  expect(second).not.toContain('You are in Localix Wing')
+  expect(second).not.toContain('writes to you from Localix Wing')
   expect(second).toContain('teh cat')
 })
 
@@ -90,35 +90,6 @@ test('a text written for them is told what the project has, once; a corrected on
   expect(await talk.view('reply')).not.toContain('prices.md')
 })
 
-test('a talk that was left stays, however long, and only past a great many does the oldest go', () => {
-  const at = machine()
-  const sessions = new SpotSessions(at.store, () => undefined)
-  const talks = Array.from({ length: 25 }, () => {
-    sessions.open(NOW, null)
-    if (sessions.current() === null) at.answer()
-    sessions.used()
-    const talk = sessions.current()
-    sessions.leave()
-    at.answer()
-    return talk
-  })
-  expect(at.of('session.delete')).toEqual([{ type: 'session.delete', id: talks[0] as never }])
-  expect(sessions.open(NOW, talks[1] ?? null)).toBe(true)
-})
-
-test('a talk whose agent failed is gone on with', () => {
-  const at = machine()
-  const sessions = new SpotSessions(at.store, () => undefined)
-  sessions.open(NOW, null)
-  at.answer()
-  sessions.used()
-  const talk = sessions.current()
-  sessions.leave()
-  at.tells('s1', { queueHeld: 'error' })
-  expect(sessions.open(NOW, talk)).toBe(true)
-  expect(at.of('session.delete')).toEqual([])
-})
-
 test('localixd gone and back, the sessions are those there were', () => {
   const at = machine()
   const sessions = new SpotSessions(at.store, () => undefined)
@@ -129,8 +100,6 @@ test('localixd gone and back, the sessions are those there were', () => {
   expect(String(sessions.current())).toBe('s1')
   expect(at.of('session.new')).toHaveLength(1)
 })
-
-afterEach(() => setPreference('wingModel', null))
 
 test('another agent’s model picked here is the window’s, and no chat is made', () => {
   const at = machine()
@@ -146,7 +115,7 @@ test('another agent’s model picked here is the window’s, and no chat is made
   expect(at.of('session.new').at(-1)).toMatchObject({
     harness: 'claude',
     model: null,
-    own: { options: [{ option: 'model', value: 'claude/fast' }] },
+    start: { options: [{ option: 'model', value: 'claude/fast' }] },
   })
 })
 
@@ -179,49 +148,6 @@ test('an agent that is done by the time the page hears of it is not waited for',
   expect(talk.state().starting).toBe(true)
   at.tells('s1', { items: [asked, { markdown: 'the cat' }] as never })
   expect(talk.state().starting).toBe(false)
-})
-
-const MODEL = {
-  id: 'model',
-  name: 'Model',
-  category: 'model',
-  value: 'codex/large',
-  choices: {
-    groups: [
-      {
-        id: null,
-        name: null,
-        values: [
-          { value: 'codex/large', name: 'Large', description: null },
-          { value: 'codex/fast', name: 'Fast', description: null },
-        ],
-      },
-    ],
-  },
-}
-
-test('a model picked here is Wing’s own from then on, and the words half written stay', async () => {
-  const at = machine()
-  const { port, tell, called } = shell()
-  const talk = new SpotTalk(at.store, port, () => ['en'])
-  tell(opened())
-  at.answer()
-  at.tells('s1', { options: [MODEL], harness: { id: 'codex', name: 'Codex' } } as never)
-  const session = talk.state().session ?? ('' as never)
-  talk.post({ type: 'option', session, option: 'model', value: 'codex/fast' } as never)
-  const kept = { harness: 'codex', option: 'model', value: 'codex/fast', name: 'Fast', level: null }
-  expect(preferences().wingModel).toEqual(kept)
-  // Localix Code is told, so Settings says it, and the next chat there does not take it back.
-  expect(called).toContain(`prefer ${JSON.stringify({ wingModel: kept })}`)
-  tell({ kind: 'now', now: NOW })
-  expect([String(talk.state().session), at.of('session.new').length]).toEqual(['s1', 1])
-  // The next one is made with it.
-  talk.press('fix')
-  await turns()
-  talk.leave()
-  expect(at.of('session.new').at(-1)).toMatchObject({
-    own: { options: [{ option: 'model', value: 'codex/fast' }] },
-  })
 })
 
 /** Words of the person's own were asked, and the answer has a text for the app. */

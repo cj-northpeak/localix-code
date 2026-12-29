@@ -1,6 +1,6 @@
 /**
  * The window over another app while it is open, by its face (`spot-face.ts`): the composer a chat has
- * with one line under its field (`spot-foot.tsx`); one line while the agent works (`spot-line.tsx`),
+ * with a few things of its own at its field (`spot-foot.tsx`); one line while the agent works (`spot-line.tsx`),
  * its question under it; and with an answer that alone, under what was asked (`spot-head.tsx`): a text
  * for the app as one (`spot-result.tsx`), all else as the chat it is. It is as tall as what it holds.
  */
@@ -20,10 +20,9 @@ import { keyWords } from '../workspace/keys.ts'
 import { dropHandsAsk, handsAskNow, useHandsAsks } from './hands-ask.ts'
 import type { Offers } from './offers.ts'
 import { givesText } from './result.ts'
-import { Beside, First, hasHead, Tells } from './spot-first.tsx'
+import { First, Tells } from './spot-first.tsx'
 import { SpotFold } from './spot-fold.tsx'
-import { SpotFoot, useOffers } from './spot-foot.tsx'
-import { HandsAsked } from './hands-asked.tsx'
+import { SpotRow, SpotTools, useOffers } from './spot-foot.tsx'
 import type { AnswerNow } from './spot-answer.ts'
 import { answeredOf, givesOf, useAnswer, useRead } from './spot-answer.ts'
 import type { Face } from './spot-face.ts'
@@ -122,18 +121,20 @@ function NotYet({ ready, talk }: { readonly ready: boolean; readonly talk: SpotT
 /** More of a title than the field's one line has room for. */
 const TITLE_MOST = 36
 
-/** What a question would be of: what the window shows, by its name; a chosen part is in the line above. */
-function invites(look: SpotState['look']): string {
+/** What a question would be of: a new chat's first line names it, over a chat it is said here. */
+function invites(look: SpotState['look'], begun: boolean): string {
   if (look === null) return 'Ask about this app'
-  const { says, chosen } = scopeOf(look)
-  if (chosen) return 'Ask about this'
+  if (!begun) return 'Ask about this'
+  const { says } = scopeOf(look)
   const of = says === '' ? look.spot.app.name : says
   return `Ask about ${of.length > TITLE_MOST ? `${of.slice(0, TITLE_MOST).trimEnd()}…` : of}`
 }
 
+const speakTitle = (keys: string): string => (keys === '' ? 'Speak' : `Speak (or hold ${keys})`)
+
 /** What the field asks for: a question, what to change in a text, or the next words of a chat. */
-function asksOf({ asked, look }: SpotState, { result, busy }: AnswerNow): string {
-  if (asked === null) return invites(look)
+function asksOf({ asked, look }: SpotState, { result, busy }: AnswerNow, begun: boolean): string {
+  if (asked === null) return invites(look, begun)
   if (busy) return 'Say more…'
   return result === null ? 'Reply…' : 'Say what to change'
 }
@@ -152,9 +153,10 @@ function Under(props: {
   const { state, talk, port, view } = open
   const host = useHost()
   const slots = useSlots()
-  const ask = useHandsAsks().get(session.id) ?? null
   const stop = () => host.post({ type: 'cancel', session: session.id })
-  const { put } = answeredOf(answer)
+  const asks = asksOf(state, answer, session.items.length > 0)
+  const line = { state, talk, offers, answer: answeredOf(answer) }
+  const { put } = line.answer
   const told: { readonly [C in SpokenCommand]: (() => void) | null } = {
     anew: talk.anew,
     fold: talk.leave,
@@ -163,13 +165,9 @@ function Under(props: {
     stop,
   }
   const small: Small = {
-    asks: asksOf(state, answer),
-    hints: [
-      asksOf(state, answer),
-      put === null ? 'Say “thanks” to close' : 'Say “insert” to put it in',
-    ],
+    asks,
+    hints: [asks, put === null ? 'Say “thanks” to close' : 'Say “insert” to put it in'],
     reads: whole ? 'end' : 'top',
-    ask: ask === null ? null : <HandsAsked ask={ask} />,
     held: state.held,
     listens: state.by === 'person',
     told: (command) => {
@@ -182,22 +180,21 @@ function Under(props: {
     names: state.look === null ? [] : namesIn(state.look),
     ready: readyWords(keyWords('open-wing')),
     settings: port.voices,
-    foot: (model, restore, voice) => (
-      <SpotFoot
-        state={state}
-        talk={talk}
-        offers={offers}
-        answer={answeredOf(answer)}
+    speak: speakTitle(keyWords('open-wing')),
+    row: <SpotRow {...line} allow={() => port.allow('hears')} />,
+    tools: (restore) => (
+      <SpotTools
+        {...line}
         begun={session.items.length > 0}
-        asks={ask !== null || session.asks.length > 0}
-        project={(back) => (
-          <SpotProject now={state.now} sessions={view.sessions} work={talk.work} restore={back} />
-        )}
-        stop={stop}
-        model={model}
         restore={restore}
-        voice={voice}
-        allow={() => port.allow('hears')}
+        project={
+          <SpotProject
+            now={state.now}
+            sessions={view.sessions}
+            work={talk.work}
+            restore={restore}
+          />
+        }
       />
     ),
   }
@@ -230,7 +227,7 @@ function useFocus(turn: string, writes: boolean): void {
 export function SpotOpen(props: OpenProps) {
   const { state, talk, view } = props
   const { look, asked, session: id, turn } = state
-  // The composer's panels are pages of this window (`in-page.tsx`).
+  // The panels are pages of this window (`in-page.tsx`).
   const [page, setPage] = useState<HTMLElement | null>(null)
   const session = id === null ? undefined : view.open[id]
   const offers = useOffers(look)
@@ -264,7 +261,7 @@ export function SpotOpen(props: OpenProps) {
       {session === undefined ? (
         <NotYet ready={view.connection.phase === 'ready'} talk={talk} />
       ) : (
-        <>
+        <PanelPage value={page}>
           <First
             open={props}
             session={session}
@@ -274,24 +271,15 @@ export function SpotOpen(props: OpenProps) {
             sessions={sessions}
             ask={ask}
           />
-          <PanelPage value={page}>
-            <Under
-              open={props}
-              session={session}
-              offers={offers}
-              answer={answer}
-              whole={read.whole}
-            >
-              <SessionScreen
-                state={shown}
-                id={session.id}
-                body={bodyOf(face, props, answer, session.items.length > 0)}
-              />
-            </Under>
-          </PanelPage>
+          <Under open={props} session={session} offers={offers} answer={answer} whole={read.whole}>
+            <SessionScreen
+              state={shown}
+              id={session.id}
+              body={bodyOf(face, props, answer, session.items.length > 0)}
+            />
+          </Under>
           <Tells face={face} note={state.note} session={session} />
-          {hasHead(face, look) ? null : <Beside {...props} sessions={sessions} ask={ask} />}
-        </>
+        </PanelPage>
       )}
       <div ref={setPage} className="lx-spot-page" />
     </div>

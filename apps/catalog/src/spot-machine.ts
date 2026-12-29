@@ -47,12 +47,31 @@ export function machineOf(frame: SpotFrame) {
   const speaks = computer((message) => store.receive(message), frame.until)
   let made = 0
   let prompts = 0
+  const titles = new Map<string, string>()
+  /** The list has a chat from its first words, by them. */
+  const lists = (id: typeof base.id, text: string, turn: 'running' | 'idle') => {
+    if (!titles.has(id)) titles.set(id, text)
+    const { view } = store.snapshot()
+    const at = Date.now()
+    const row = {
+      id,
+      title: titles.get(id) ?? '',
+      cwd: base.cwd,
+      harness: base.harness,
+      turn,
+      updatedAt: at,
+      orderAt: at,
+      createdAt: at,
+    }
+    const rows = [row, ...view.sessions.filter((each) => each.id !== id)]
+    store.receive({ type: 'ops', ops: [{ op: 'sessions', rows, listing: 'complete' }] })
+  }
   const store = createPageStore({
     saved: null,
     save: none,
     post: (intent) => {
       speaks(intent)
-      if ('own' in intent) {
+      if ('start' in intent) {
         const id = `${base.id}-${(made += 1)}` as typeof base.id
         store.receive({ type: 'ops', ops: [{ op: 'session.open', session: { ...session, id } }] })
         store.receive({ type: 'route', route: { kind: 'session', session: id } })
@@ -70,6 +89,7 @@ export function machineOf(frame: SpotFrame) {
       const tells = (state: 'running' | 'idle') => {
         const now = { ...session, id, items, turn: { ...session.turn, state } }
         store.receive({ type: 'ops', ops: [{ op: 'session.open', session: now }] })
+        lists(id, asked.map(({ text }) => text).join(' '), state)
       }
       // An agent is seen at work before it is done.
       tells('running')

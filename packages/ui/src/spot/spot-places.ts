@@ -1,7 +1,8 @@
 /**
  * The apps of the window's talks, as they change: an agent opens one, or what it does in one brings
  * another in front, and the talk goes on there with what it knows. What it was in before is still held
- * (`spot-holds.ts`), so it can go back to it as to a tab.
+ * (`spot-holds.ts`), so it can go back to it as to a tab. A chat the person has before them in Localix
+ * Code comes along with the app its agent opens: that comes in front, and the window over it.
  */
 import type { SessionId } from '@localix-code/contracts'
 
@@ -16,9 +17,14 @@ interface Window {
   readonly isOpen: (session: string) => boolean
   /** The field's chip is of that place now. */
   readonly sight: (look: Look) => void
+  /** The chat comes from Localix Code's window into this one, over the app of that hold. */
+  readonly brings: (session: SessionId, hold: Hold) => void
 }
 
 export class SpotPlaces {
+  /** The chats the person has before them in Localix Code, as their agents ask for an app. */
+  private readonly before = new Set<string>()
+
   constructor(
     private readonly port: SpotPort,
     private readonly holds: SpotHolds,
@@ -37,15 +43,24 @@ export class SpotPlaces {
     return isSameApp(hold.app, look.spot.app) ? desk : hold.desk
   }
 
+  /** Whether the person `is` at that chat in Localix Code's window. */
+  sees(session: string, is: boolean): void {
+    if (is) this.before.add(session)
+    else this.before.delete(session)
+  }
+
   /** Its agent opens an app, and the talk goes on there. Where the person is not at the talk it comes behind
    *  what they are at. */
   readonly go = async (session: string, app: string): Promise<Hold> => {
     const isOpen = this.window.isOpen(session)
-    const { desk, look } = await this.port.go(app, !isOpen)
+    const comes = !isOpen && this.before.delete(session)
+    const { desk, look } = await this.port.go(app, !isOpen && !comes)
+    const hold = { desk, app: look.spot.app }
     this.comes(session as SessionId, desk, look)
+    if (comes) this.window.brings(session as SessionId, hold)
     // They have left meanwhile, and the shell has it for a window that is open there.
     if (isOpen && !this.window.isOpen(session)) this.port.leave(desk, true)
-    return { desk, app: look.spot.app }
+    return hold
   }
 
   /** What its agent did on that hold has brought another app in front. */

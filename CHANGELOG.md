@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Localix Wing is Localix Code's own small window now, and no app apart. The chat you have open goes on in it, with the same chats, models and settings in
+  both. Press ⌥Space in any app to have it at hand, and again to fold it. Press ⌥⇧Space for Localix Code's window, and again to go back to where
+  you were. Both keys are yours to change in Settings › Keyboard, and Settings › Localix Wing leaves them to an app in full screen if you like.
+- The chat itself goes from one window into the other: it glides from its field in Localix Code to the corner of the screen and back, with what you have
+  half written. Ask in Localix Code for something in another app, and the app opens with your chat beside it. Every chat can work in your apps this way, one
+  you began on your phone too, while Localix Wing is on.
+- Wing's field has all that Localix Code's has: + for files and pictures, the model with its effort and mode, and your plan's usage. The model is the chat's, so
+  Wing has no model of its own in Settings any more.
+- Wing's button in the corner of the screen can be turned off in Settings › Localix Wing. An agent at work still shows there.
+- Because Wing is part of Localix Code now, macOS asks for Accessibility once more, this time for Localix Code. Talks from the Wing of 0.22 are
+  not in the list of chats, and with Localix Code quit Wing is not there either.
 - Speak a message instead of typing it. The microphone stands where Send does while nothing is written; press it, and the words come up in the field
   as you say them: soft while they may still change, then in full. Done (or Enter) puts them in the message to read over
   and send; Escape drops them. While you speak the button shows your voice, so you see you are heard. Hold the microphone to talk only while it is held. It is the same in the app, on the web, on
@@ -10,7 +21,7 @@
   end to end encrypted, and nothing is kept. In the extensions the computer's own microphone listens, for now on a Mac.
 - The languages are yours to pick, 78 of them, about 35 MB a download: once as you start, and any time in
   Settings › Voice. The one you speak is told from the others by itself.
-- Speak to Localix Wing in any app. Hold ⌃⌥F and talk: Wing opens at once, your words come up as you say them, and when you let go they
+- Speak to Localix Wing in any app. Hold ⌥Space and talk: Wing opens at once, your words come up as you say them, and when you let go they
   stand in its field to read over and send. A short press opens and folds it as before. The microphone is also the last button
   in Wing's window, under an answer and while your agent works too. Click in the app as you talk to show what you mean:
   Wing stays. If it folds, what you said is kept.
@@ -21,23 +32,22 @@
   when you talk to agents by Voice, in the chat in front of you and in Wing while its window is open; nothing else you say meanwhile is sent or kept.
 - Answer your agent's questions aloud: “yes”, “no” or “always” to a permission, an answer's number or its words to a question, an answer of your own, a form value by value. A line
   under the question says what to say, and the answer lights up as you say it. One short word is enough. In Wing it works while the window is folded too, and “insert” puts the text where you are.
-- Wing keeps one session for each project, in whatever app you open it: ask it to open an app, then say the next step there. A new one begins only
-  when you press New Session. Wing's title, with its arrow, lists the sessions before (or press ⇧⌘A, or say “previous session”), and any of them goes on with a
-  press. They are there after a restart too.
+- Wing stays with one chat in whatever app you open it: ask it to open an app, then say the next step there. A new one begins only
+  when you press New Session. Wing's title, with its arrow, lists your chats (or press ⇧⌘A, or say “previous session”), and any of them goes on with a
+  press.
 - When an answer comes, Wing unfolds by itself so you can go on, and never takes the keyboard from what you type. Rest the pointer on the folded button to unfold it.
   Hide Wing is under …, and the open window can be dragged too.
 - Wing asks you only before it sends, pays, publishes or deletes. It no longer asks about a field or a switch that only has such a word in its name.
 - Texts Wing writes for an app each have their own Insert, and go where you click for them. With no field there Wing says so, and is there again over the place you click.
 - Wing opens apps itself and goes back to those it was in, instead of asking the shell.
-- The model you pick in Wing stays picked.
 - Reply and Comment give one text at once instead of three to choose from.
 - Wing's window no longer goes blank when you open its line before the agent has said anything.
 - Localix Wing's window is made anew. While your agent works it is one line that says what the agent is doing,
   with Stop; press it, or just start typing, to see the whole talk and add to it. A long answer opens at its
-  beginning, with the reply field and the buttons in one row under it, and the steps stay out of the way until you want them.
-- Wing says which project your agent works in and lets you choose another one there.
-- Wing folds instead of closing. Its − is always at the same place, and Esc or ⌃⌥F do the same. Folded, it is a small
-  button in the corner that is always there: press it and the same talk is back. Drag it where it suits you. With nothing at
+  beginning, with the reply field under it, and the steps stay out of the way until you want them.
+- A new chat in Wing says which project your agent works in and lets you choose another one there.
+- Wing folds instead of closing. Its − is always at the same place, and Esc or ⌥Space do the same. Folded, it is a small
+  button in the corner: press it and the same talk is back. Drag it where it suits you. With nothing at
   work it stays out of full-screen apps.
 - Wing gets out of your way: type or click in the app and it folds by itself. It stays while you choose words or
   files there, are in the middle of a question, or have a text to put in.

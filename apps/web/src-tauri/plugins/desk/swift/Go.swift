@@ -30,7 +30,7 @@ extension Front {
             // Some put themselves in front as they start. After a key or a click it may be the person who went there.
             if let before, before != app, app.isActive, Paste.touches() == touches { try? await toFront(before, field: false, keys: false) }
         } else {
-            try await comes(app)
+            try await comes(app, works: false)
         }
         guard let window = await off({ Self.window(of: id, inSight: false) }) else { throw Words("\(name) runs, and shows no window that can be read: it may still be starting, or ask the person something first") }
         return (app, window)
@@ -51,12 +51,13 @@ extension Front {
         }
         guard let place = named.place else { throw Words("\(named.names.first ?? named.id) has no window, and nobody knows where it stands") }
         do {
-            let id = try await within(Self.starting) {
+            // The app itself as it is answered, and not looked up by its number: the system may not know that one yet.
+            let app = try await within(Self.starting) {
                 let how = NSWorkspace.OpenConfiguration()
                 (how.activates, how.addsToRecentItems) = (!quiet, false)
-                return try await NSWorkspace.shared.openApplication(at: place, configuration: how).processIdentifier
+                return try await NSWorkspace.shared.openApplication(at: place, configuration: how)
             }
-            guard let app = NSRunningApplication(processIdentifier: id) else { throw Words("it ended at once") }
+            guard !app.isTerminated else { throw Words("it ended at once") }
             return app
         } catch {
             let why = error is Late ? "the system may be asking the person about it" : (error as? Words)?.said ?? error.localizedDescription
@@ -73,9 +74,9 @@ extension Front {
         }
     }
 
-    /// The app comes in front, with the `keys` or without, or it is said why not.
-    func comes(_ app: NSRunningApplication, keys: Bool = true) async throws(Words) {
-        do throws(Untaken) { try await toFront(app, field: false, keys: keys) } catch {
+    /// The app comes in front, with the `keys` or without, or it is said why not. `works`: something is done there next.
+    func comes(_ app: NSRunningApplication, keys: Bool = true, works: Bool = true) async throws(Words) {
+        do throws(Untaken) { try await toFront(app, field: false, keys: keys, works: works) } catch {
             throw Words(error == .away ? "the app did not come to the front" : "the window over the app still has the keys")
         }
     }

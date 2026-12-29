@@ -93,12 +93,56 @@ test('Fold is the last button of the first line, at one place whatever the windo
   await expect(page.locator('.lx-spot-open')).toHaveCount(0)
 })
 
+test('the picture, the field and the tools begin on one line, and nothing but words is in the field', async ({
+  page,
+}) => {
+  for (const state of ['typed', 'chosen', 'words', 'commands']) {
+    await opened(page, state)
+    const starts = await page.evaluate(() => {
+      const window = document.querySelector('.lx-spot-open')
+      const range = document.createRange()
+      range.selectNodeContents(document.querySelector('.lx-composer-input .cm-line') ?? document)
+      const begins = [
+        document.querySelector('.lx-spot-head .lx-app-icon')?.getBoundingClientRect(),
+        range.getBoundingClientRect(),
+        document.querySelector('.lx-foot-icon .lx-icon')?.getBoundingClientRect(),
+      ]
+      const left = window?.getBoundingClientRect().left ?? 0
+      return begins.map((each) => Math.round((each?.left ?? 0) - left))
+    })
+    expect(
+      Math.max(...starts) - Math.min(...starts),
+      `${state}: ${starts.join()}`,
+    ).toBeLessThanOrEqual(1)
+    await expect(page.locator('.lx-dock').locator('.lx-app-icon, .lx-spot-note')).toHaveCount(0)
+  }
+})
+
 test('folded it is one small button, with nothing else to press', async ({ page }) => {
   await opened(page, 'folded')
   await expect(page.getByRole('button', { name: 'Open Wing' })).toBeVisible()
   await expect(page.getByRole('button')).toHaveCount(1)
   const small = await page.locator('.lx-spot').boundingBox()
   expect(small?.width).toBe(small?.height)
+})
+
+test('with the button turned off nothing is left folded but what is at work', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('lx-preferences', '{"wingCorner":false}'))
+  await opened(page, 'folded')
+  await expect(page.locator('.lx-spot')).toHaveCount(0)
+  await opened(page, 'works')
+  await expect(page.getByRole('button', { name: 'Safari: Working' })).toBeVisible()
+})
+
+test('an answer has the way to Localix Code at hand, and the chat’s own tools under it', async ({
+  page,
+}) => {
+  await opened(page, 'says')
+  for (const name of ['Open in Localix Code', 'Copy', 'Speak'])
+    await expect(page.getByRole('button', { name, exact: true })).toBeVisible()
+  await expect(
+    page.locator('.lx-composer-foot .lx-model-chip, .lx-composer-foot .lx-pickers'),
+  ).not.toHaveCount(0)
 })
 
 test('folded, the other sessions are the pictures of their apps, and it is no taller', async ({
@@ -117,10 +161,10 @@ test('the sessions before are listed by the stack, and one that is picked goes o
   page,
 }) => {
   await opened(page, 'sessions')
-  const before = page.getByRole('menuitemradio')
-  await expect(before.first()).toHaveAttribute('aria-checked', 'true')
-  // Its title: one that is open says no time.
-  const words = ((await before.nth(1).textContent()) ?? '').replace(/\d\d:\d\d$/, '')
+  const before = page.getByRole('option')
+  await expect(before.first()).toBeVisible()
+  // Its title: the one that is open says neither project nor time.
+  const words = ((await before.nth(1).textContent()) ?? '').replace(/atlas · .*$/, '')
   // By the keys alone, which go back to the field.
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')

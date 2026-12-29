@@ -1,6 +1,6 @@
 /**
  * What stands round the window's field and its answer: the first line, by what the window is at
- * (`spot-face.ts`), the app in the field's own line where it has none, and what there is to say of an answer.
+ * (`spot-face.ts`), and what there is to say of an answer.
  */
 import type { SessionView } from '@localix-code/contracts'
 import type { ReactNode } from 'react'
@@ -10,14 +10,11 @@ import { useHost } from '../host.tsx'
 import { stopWords } from '../lib/session-facts.ts'
 import type { AnswerNow, useRead } from './spot-answer.ts'
 import type { Face } from './spot-face.ts'
-import { SpotFold } from './spot-fold.tsx'
 import { SpotSays } from './spot-foot.tsx'
 import { SpotHead } from './spot-head.tsx'
 import { SpotLine } from './spot-line.tsx'
-import type { Look, SpotPort } from './spot-port.ts'
-import { scopeOf } from './spot-scope.ts'
+import type { SpotPort } from './spot-port.ts'
 import type { Session } from './spot-sessions.tsx'
-import { SpotSessions } from './spot-sessions.tsx'
 import { titleOf } from './spot-shown.ts'
 import type { SpotState } from './spot-state.ts'
 import type { SpotTalk } from './spot-talk.ts'
@@ -33,8 +30,8 @@ interface RoundProps {
   readonly ask: MenuAsk | null
 }
 
-/** The window's first line. At work and asking it is all there is of the talk; over an answer, or what
- *  is chosen in the app, it is the head; and none, the app stands in the field's own line (`Beside`). */
+/** The window's first line. At work and asking it is all there is of the talk; else it is the head, over a field that is
+ *  the chat's own and holds nothing but what is written. A chat in which something was said names itself there. */
 export function First(props: {
   readonly open: Omit<RoundProps, 'sessions' | 'ask'>
   readonly session: SessionView
@@ -64,7 +61,6 @@ export function First(props: {
         stop={() => host.post({ type: 'cancel', session: session.id })}
       />
     )
-  if (!hasHead(face, look)) return null
   // A question the agent did not take is in none of its turns, and still waits over the field.
   const words = titleOf(session) || look.spot.app.name
   const talked = { asked: words, whole: read.whole, turn: read.turn }
@@ -74,27 +70,11 @@ export function First(props: {
       talk={talk}
       port={port}
       busy={answer.busy}
-      talked={face === 'fresh' ? null : talked}
+      talked={session.items.length === 0 && face === 'fresh' ? null : talked}
       sessions={sessions}
       others={others}
       ask={ask}
     />
-  )
-}
-
-export const hasHead = (face: Face, look: Look): boolean => face !== 'fresh' || scopeOf(look).chosen
-
-/** The app in the field's own line, and at its end what goes on in other sessions and Fold. */
-export function Beside({ state, talk, port, others, sessions, ask }: RoundProps) {
-  const { look, desk } = state
-  if (look === null || desk === null) return null
-  return (
-    <div className="lx-spot-beside">
-      <SpotSessions all={sessions} pick={talk.pick} port={port} ask={ask} />
-      <span className="lx-spot-gap" />
-      {others}
-      <SpotFold talk={talk} />
-    </div>
   )
 }
 

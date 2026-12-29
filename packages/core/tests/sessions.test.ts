@@ -102,54 +102,41 @@ describe('session actions', () => {
   })
 })
 
-describe('a window’s own session', () => {
-  test('is no chat, and starts with what it names alone', () => {
+describe('a chat made for another window', () => {
+  test('starts with what it names, goes on by itself, and is a chat as any other', () => {
     const driver = new Driver().ready()
-    const options = [
-      { option: 'model', value: 'codex-acp/default' },
-      { option: 'mode', value: 'read-only' },
-    ]
-    const recent = driver.view.settings.recentModels
+    const options = [{ option: 'model', value: 'codex-acp/default' }]
+    const { recentModels, recentModes } = driver.view.settings
     driver.intent({
       type: 'session.new',
       harness: must(harnessId('codex-acp')),
       cwd: '/home/ana/shop',
       prompt: null,
       model: null,
-      own: { options },
+      start: { options },
     })
     expect(driver.last('session/new')?.params).toEqual({
       cwd: '/home/ana/shop',
       mcpServers: [],
-      configOptions: options.map(({ option, value }) => ({ configId: option, type: 'id', value })),
-      _meta: { 'ai.localix/harness': { id: 'codex-acp' }, 'ai.localix/kind': 'aside' },
+      configOptions: [{ configId: 'model', type: 'id', value: 'codex-acp/default' }],
+      _meta: { 'ai.localix/harness': { id: 'codex-acp' } },
     })
-    expect(driver.view.settings.recentModels).toEqual(recent)
-    // Made, it is put in a mode that goes on by itself, and what is chosen in it is no last choice.
     const [model, mode] = NEW_RESULT.configOptions
     const asking = { ...NEW_RESULT, configOptions: [model, { ...mode, currentValue: 'ask' }] }
     driver.answer('session/new', asking)
     const alone = { configId: 'mode', value: 'code' }
     expect(driver.last('session/set_config_option')?.params).toMatchObject(alone)
+    // Neither is a choice of the person's; what they pick in it then is.
+    expect(driver.view.settings).toMatchObject({ recentModels, recentModes })
     driver.intent({ type: 'option', session: SID, option: 'model', value: 'claude-acp/smart' })
-    expect(driver.view.settings.recentModels).toEqual(recent)
+    expect(driver.view.settings.recentModels[0]).toBe('claude-acp/smart')
   })
 
-  test('of before opens by its folder, goes on by itself, and gone is let go', () => {
+  test('opens by the folder it is told of before the list has it', () => {
     const driver = new Driver().ready()
-    driver.intent({ type: 'session.open', id: SID, own: { cwd: '/home/ana/shop' } })
-    expect(driver.last('session/resume')?.params).toMatchObject({
-      sessionId: SID,
-      cwd: '/home/ana/shop',
-    })
-    const [model, mode] = NEW_RESULT.configOptions
-    driver.answer('session/resume', { configOptions: [model, { ...mode, currentValue: 'ask' }] })
-    const alone = { configId: 'mode', value: 'code' }
-    expect(driver.last('session/set_config_option')?.params).toMatchObject(alone)
-    const gone = new Driver().ready()
-    gone.intent({ type: 'session.open', id: SID, own: { cwd: '/home/ana/shop' } })
-    gone.fail('session/resume', -32002, 'there is no such session')
-    expect(gone.view.open[SID]).toBeUndefined()
+    driver.intent({ type: 'session.open', id: SID, cwd: '/home/ana/shop' })
+    const at = { sessionId: SID, cwd: '/home/ana/shop' }
+    expect(driver.last('session/resume')?.params).toMatchObject(at)
   })
 })
 

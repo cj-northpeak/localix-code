@@ -41,28 +41,13 @@ test('however long after and wherever, it goes on, and what can be done there is
   expect(now()).toEqual(['s1', null])
 })
 
-test('each project has its own session, and Localix Code’s open one says which', async () => {
+test('a new chat opened in another project of Localix Code is a new one here, of that project', async () => {
   const { tell, talk, now, asks, answer } = begun()
-  const inBlog = {
-    ...opened(inApp('Slack'), 2),
-    now: { ...NOW, project: '/w/blog', folder: '/w/blog' },
-  }
   await asks(LOOK, 1, 's1', true)
-  tell(inBlog)
+  const inBlog = { ...NOW, project: '/w/blog', folder: '/w/blog' }
+  tell({ ...opened(inApp('Slack'), 2), now: inBlog })
   answer()
-  expect(now()[1]).toBeNull()
-  talk.press('fix')
-  await turns()
-  talk.leave()
-  answer()
-  tell(opened(titled('Birds'), 3))
-  expect(now()[0]).toBe('s1')
-  // Chosen in the window it stands until another is opened there.
-  talk.work('/w/blog')
-  expect(now()).toEqual(['s3', 'fix'])
-  talk.leave()
-  tell(opened(titled('Birds'), 4))
-  expect([now()[0], talk.state().now?.folder]).toEqual(['s3', '/w/blog'])
+  expect([...now(), talk.state().now?.folder]).toEqual(['s3', null, '/w/blog'])
 })
 
 test('what is read goes along to another app, and a text to put in does not', async () => {
@@ -97,14 +82,17 @@ test('in a field they went to since, the buttons are for that field', async () =
 })
 
 test('words that were not sent wait, wherever it is opened next', () => {
-  const { tell, talk, now, answer, writes } = begun()
+  const { tell, talk, now, answer, writes, written } = begun()
   tell(opened(titled('Cats'), 1))
   answer()
   writes('s1', 'say that')
   talk.leave()
-  answer()
   tell(opened(inApp('Slack'), 2))
   expect(now()).toEqual(['s1', null])
+  // Of another project by then, they stand in the new one made for that.
+  tell({ ...opened(LOOK, 3), now: { ...NOW, folder: '/w/blog' } })
+  answer()
+  expect([now()[0], written('s2')]).toEqual(['s2', 'say that'])
 })
 
 test('left at work it goes on in the stack, and says it is done until they come to it', async () => {
@@ -318,7 +306,6 @@ test('only New Session begins anew, and those before are gone back to', async ()
   expect(of('session.delete')).toEqual([])
   talk.pick('s1')
   expect([...now(), talk.state().desk]).toEqual(['s1', 'fix', 3])
-  expect(talk.history.all().map(({ session }) => String(session))).toEqual(['s2', 's1'])
   talk.leave()
   tell(opened(LOOK, 4))
   expect(now()[0]).toBe('s1')

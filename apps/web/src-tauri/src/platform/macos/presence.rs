@@ -18,8 +18,8 @@ use std::sync::Mutex;
 use tauri::{AppHandle, CloseRequestApi, Emitter as _, Manager, Url, WebviewWindow};
 
 use super::keeper::held;
+use super::placement;
 use super::windows::{self, first, in_front};
-use super::{placement, wing};
 
 /// The shortcut table's Minimize.
 pub(super) const COLLAPSE: &str = "collapse";
@@ -30,8 +30,6 @@ pub(super) const QUIT: &str = "quit";
 const SCHEME: &str = "ai.localix.code";
 /// The first part of the app's own links that open a place in its window.
 const PLACE: &str = "settings";
-/// What a page hears as a text of Localix Wing's waits for it (`wing_chat`).
-const CHAT: &str = "wing://chat";
 
 /// Whether `url` is the app's own link to a place in its window, not a sign-in coming back.
 pub(super) fn opens_place(url: &Url) -> bool {
@@ -39,11 +37,10 @@ pub(super) fn opens_place(url: &Url) -> bool {
 }
 
 /// The app opened by `urls`: a link to a place in it brings the windows put away back and the
-/// first window in front, where its page shows the place; so does Localix Wing's, whose text the
-/// page then comes for. Any other address (a sign-in coming back) moves no window.
+/// first window in front, where its page shows the place. Any other address (a sign-in coming
+/// back) moves no window.
 pub(super) fn opened(app: &AppHandle, urls: &[Url]) {
-    let chat = urls.iter().any(wing::is_chat);
-    if !chat && !urls.iter().any(opens_place) {
+    if !urls.iter().any(opens_place) {
         return;
     }
     let front = in_front(app);
@@ -53,9 +50,6 @@ pub(super) fn opened(app: &AppHandle, urls: &[Url]) {
     };
     if let Err(why) = window.set_focus() {
         eprintln!("Localix Code: the window did not come in front: {why}");
-    }
-    if chat && let Err(why) = app.emit_to(window.label(), CHAT, ()) {
-        eprintln!("Localix Code: the page was not told of a text: {why}");
     }
 }
 

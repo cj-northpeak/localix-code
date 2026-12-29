@@ -2,7 +2,7 @@
 # through calls the bindings mark `unsafe`: the answer to a press on one of the app's notices
 # (`src/clicks.rs`), the system's wake and display changes (`src/wake.rs`), the fingers on the
 # trackpad (`src/trackpad.rs`), the menu of the app's icon in the Dock (`src/dock.rs`), the app's
-# registered defaults (`src/defaults.rs`), what the lab's apps say to each other (`src/signals.rs`) and
+# registered defaults (`src/defaults.rs`), what programs say to each other (`src/signals.rs`) and
 # which apps run (`src/apps.rs`), and the in-app browser's pages, each a WebKit view of its
 # own over the window's page (`src/pages`).
 # Apart from the shell so that the shell keeps `unsafe_code` forbidden; here `unsafe` is denied
@@ -27,8 +27,8 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = [
   "NSObject",
   "NSString",
   "NSArray",
-  "NSBundle",
   "NSData",
+  "NSDate",
   "NSDictionary",
   "NSDistributedNotificationCenter",
   "NSEnumerator",
@@ -37,6 +37,7 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = [
   "NSKeyValueObserving",
   "NSNotification",
   "NSOperation",
+  "NSRunLoop",
   "NSTimer",
   "NSURL",
   "NSURLAuthenticationChallenge",
@@ -68,7 +69,9 @@ objc2-quartz-core = { version = "0.3.2", default-features = false, features = [
   "std",
   "objc2-core-foundation",
   "objc2-core-graphics",
+  "CAAnimation",
   "CALayer",
+  "CAMediaTiming",
   "CAMediaTimingFunction",
   "CAShapeLayer",
 ] }

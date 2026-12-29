@@ -10,6 +10,7 @@ import type { MouseEvent } from 'react'
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 
 import { Button } from '../controls/button.tsx'
+import { usePreferences } from '../lib/preferences.ts'
 import { SpotFold } from './spot-fold.tsx'
 import { SpotOpen } from './spot-open.tsx'
 import type { SpotPort, SpotRefusal } from './spot-port.ts'
@@ -26,14 +27,15 @@ const REFUSED: { readonly [W in SpotRefusal]: string } = {
 
 /** Tells the shell the size the window is drawn at, each time it changes: the shell shows it by that.
  *  Nothing while a text is put in, which it is out of sight for, and its size anew after. */
-function useSize(port: SpotPort, state: SpotState) {
+function useSize(port: SpotPort, state: SpotState, away: boolean) {
   const corner = state.stage === 'gone'
   const quiet = atRest(state.works).length === 0
-  const none = corner && quiet && state.away
+  const none = corner && quiet && away
   const box = useRef<HTMLDivElement>(null)
   const { turn, stage, putting } = state
   useLayoutEffect(() => {
     const node = box.current
+    if (none) port.leave(null, false)
     if (node === null || none || putting) return undefined
     let told = ''
     const tell = () => {
@@ -101,11 +103,13 @@ export function SpotWindow(props: {
 }) {
   const { talk, port, view } = props
   const state = useSyncExternalStore(talk.subscribe, talk.state)
-  const box = useSize(port, state)
+  const { wingCorner } = usePreferences()
+  const away = state.away || !wingCorner
+  const box = useSize(port, state, away)
   const gone = state.stage === 'gone'
   const works = atRest(state.works)
   const { asks, rest, fold, unfold } = useStack(works, view)
-  if (gone && works.length === 0 && state.away) return null
+  if (gone && works.length === 0 && away) return null
   const stack = { all: rest, talk, port, unfold }
   return (
     <div ref={box} className="lx-spot-room">

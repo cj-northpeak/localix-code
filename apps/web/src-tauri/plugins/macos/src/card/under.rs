@@ -1,5 +1,6 @@
 //! The app the card stands over, and when the person has left it. What an agent does there may bring another app in front, and an
-//! app may be opened for the person: they have gone nowhere by that, and the card stands over the one that came.
+//! app may be opened for the person: they have gone nowhere by that, and the card stands over the one that came. As its own app
+//! comes in front, that app itself says what becomes of the card (`apps::follow_front`).
 
 use std::cell::{Cell, RefCell};
 use std::ptr::NonNull;
@@ -71,7 +72,7 @@ pub(super) fn follow_front() {
     let heard = RcBlock::new(|_: NonNull<NSNotification>| {
         steady(|| {
             with(|held| {
-                let other = !is_asked() && in_front() != UNDER.get();
+                let other = !is_asked() && !crate::apps::is_front() && in_front() != UNDER.get();
                 if held.panel.isVisible() && is_away(HAS.get(), GOES.get() > 0, other) {
                     (held.panel.ivars())(Told::Away);
                 }

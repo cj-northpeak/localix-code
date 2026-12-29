@@ -15,15 +15,12 @@
  * this client's own over ACP), where the host gives one.
  */
 import { type HostMessage, type ViewId, viewId, type WorkspaceAsk } from '@localix-code/contracts'
-import type { ChromeParts, DaemonWindowParts, Log, Product } from '@localix-code/runtime'
-import type { PageActions, PageClient, Toolbox, WindowDocs } from '@localix-code/runtime'
+import type { Log, PageActions, PageClient, Product } from '@localix-code/runtime'
 import {
   attachAnswers,
   createPageClient,
   cardReader,
-  chromeBrowser,
   daemonTerminal,
-  daemonWindow,
   LOCALIX_CODE,
   momentNow,
   pageActions,
@@ -44,6 +41,8 @@ import { pageList, pageReader } from './page-reader.ts'
 import { tellRefused } from './page-errors.ts'
 import { hearLeaving, hearMoved, outgoing } from './outgoing.ts'
 import { endTold, told } from './relay-told.ts'
+import type { MachineWindow } from './window-server.ts'
+import { SERVED_ELSEWHERE, windowServer } from './window-server.ts'
 import { pickFiles } from '@localix-code/ui/pick-files'
 
 /** The SDK's transport, as the relay's and the loopback port's both are. */
@@ -182,9 +181,9 @@ export interface MachineHostDeps {
    * that chat's tabs, terminals on the machine; none where the host serves none.
    */
   readonly window?: MachineWindow
-  /** Tools of the host's own in its place, for the sessions this client makes and no other of the
-   *  machine's (the window over another app, whose tool is that app). */
-  readonly tools?: (chat: string) => Toolbox
+  /** The chats this client makes have the tools of the window that serves every chat of the machine, and it
+   *  serves none itself (the window over other apps). */
+  readonly served?: 'elsewhere'
   /** The window's own pages (the Mac's in-app browser) and the documents that hold their tabs,
    *  read for a page chip as a message goes and listed for `@ › Pages`; none where a link opens
    *  outside. */
@@ -197,48 +196,12 @@ export interface MachineHostDeps {
   readonly view?: (at: string) => Promise<string | null>
 }
 
-export interface MachineWindow {
-  readonly docs: WindowDocs
-  /** The folder a chat works in (`DaemonWindowParts.folder`), whichever project the window shows. */
-  readonly folder: DaemonWindowParts['folder']
-  /** Settings › Agents › Agent access, read at each call. */
-  readonly allowed: () => boolean
-  /** A terminal's picture as the page draws it, for a screenshot (`DaemonWindowParts.picture`). */
-  readonly picture?: DaemonWindowParts['picture']
-  /** The window's own pages a chat's agent drives (`DaemonWindowParts.hands`), where it has them. */
-  readonly hands?: DaemonWindowParts['hands']
-  /** The person's settings that offer their own Chrome to the agents (`chromeBrowser`), read at
-   *  each call; absent where the window offers no Chrome (its machine is not this computer). */
-  readonly chrome?: ChromeParts['access']
-}
-
 /** A request passed on as it came, to the client made below. */
 type Forward = (method: string, params: unknown) => Promise<unknown>
-
-/** The server each chat declares its window under; the core makes the id the chat's own. On the
- *  machine it is of, the window serves every chat there, one started on a phone too. */
-const OWN_SERVER = { name: 'window', serverId: 'window' }
-const WINDOW_SERVER = { ...OWN_SERVER, _meta: { 'ai.localix/everyChat': true } }
 
 interface MachineWorkspace {
   readonly folder: string
   readonly ask: (ask: WorkspaceAsk) => void
-}
-
-/** The window served to each chat's agent as a server of this client's own over ACP. */
-function windowServer(served: MachineWindow, request: PageClient['request']) {
-  return {
-    server: WINDOW_SERVER,
-    tools: daemonWindow({
-      request,
-      docs: served.docs,
-      folder: served.folder,
-      allowed: served.allowed,
-      ...(served.picture ? { picture: served.picture } : {}),
-      ...(served.hands ? { hands: served.hands } : {}),
-      ...(served.chrome ? { chrome: chromeBrowser({ request, access: served.chrome }) } : {}),
-    }),
-  }
 }
 
 function machineReaders(deps: MachineHostDeps, request: PageClient['request']) {
@@ -360,8 +323,8 @@ export function machineHost(deps: MachineHostDeps): MachineClient {
     readers: (parts) => machineReaders(deps, parts.request),
     daemonActions: pageActions(deps.actions),
     log,
-    ...(deps.tools
-      ? { mcp: { server: OWN_SERVER, tools: deps.tools } }
+    ...(deps.served === 'elsewhere'
+      ? { mcp: SERVED_ELSEWHERE }
       : served === undefined
         ? {}
         : { mcp: windowServer(served, forwarded) }),

@@ -37,6 +37,8 @@ interface Window {
 export class SpotTurns {
   /** Asked, and its agent has not begun yet: with how much the talk held as it was asked. */
   private readonly starting = new Map<SessionId, number>()
+  /** Chats whose agent asks something of an app just now: at work, though the page may not have them yet. */
+  private readonly calling = new Map<SessionId, number>()
   /** The window as something was last asked in it: it may be left before the message goes. */
   sent: SpotState | null = null
 
@@ -48,8 +50,21 @@ export class SpotTurns {
   ) {}
 
   /** Its agent is at work, or about to be. */
-  readonly isBusy = (id: SessionId): boolean =>
-    BUSY[this.store.snapshot().view.open[id]?.turn.state ?? 'idle'] || this.isStarting(id)
+  readonly isBusy = (id: SessionId): boolean => {
+    const chat = this.store.snapshot().view.open[id]
+    if (chat?.open !== 'live' && this.calling.has(id)) return true
+    return BUSY[chat?.turn.state ?? 'idle'] || this.isStarting(id)
+  }
+
+  /** Its agent asks something of an app, until the returned call. */
+  calls(id: SessionId): () => void {
+    this.calling.set(id, (this.calling.get(id) ?? 0) + 1)
+    return () => {
+      const left = (this.calling.get(id) ?? 1) - 1
+      if (left > 0) this.calling.set(id, left)
+      else this.calling.delete(id)
+    }
+  }
 
   readonly isStarting = (id: SessionId): boolean => this.starting.has(id)
 

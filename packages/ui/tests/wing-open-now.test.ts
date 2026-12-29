@@ -95,7 +95,6 @@ afterEach(() => {
   gone()
   gone = () => {}
   setPreference('wing', false)
-  setPreference('wingModel', null)
 })
 
 const CHAT = { route: { kind: 'session', session: S1 } } as const
@@ -105,8 +104,13 @@ const STARTS = [
   { option: 'model', value: 'codex/large' },
   { option: 'effort', value: 'high' },
 ]
-const SHOP = { project: '/w/shop', harness: null, options: [] }
-const LIVE = { project: '/w/shop/.worktrees/cart', harness: 'codex', options: STARTS }
+const SHOP = { session: null, project: '/w/shop', harness: null, options: [] }
+const LIVE = {
+  session: String(S1),
+  project: '/w/shop/.worktrees/cart',
+  harness: 'codex',
+  options: STARTS,
+}
 
 test('the open chat’s own folder, agent, model and thought level, once they stand', async () => {
   setPreference('wing', true)
@@ -137,7 +141,7 @@ test('the open chat’s own folder, agent, model and thought level, once they st
   expect(at.listeners.size).toBe(0)
 })
 
-test('a new chat is told by its draft, and a model of the person’s own goes before either', async () => {
+test('a new chat is told by its draft', async () => {
   setPreference('wing', true)
   gone = setWing(fakeWing().port)
   await turns()
@@ -147,20 +151,7 @@ test('a new chat is told by its draft, and a model of the person’s own goes be
   const told: WingNow[] = []
   const stop = followOpenNow(at.store, true, (now) => told.push(now), { later: at.later })
   at.pass()
-  expect(told).toEqual([{ project: '/w/shop', harness: 'codex', options: STARTS }])
-  setPreference('wingModel', {
-    harness: 'claude',
-    option: 'model',
-    value: 'claude/fast',
-    name: 'Fast',
-    level: null,
-  })
-  at.pass()
-  expect(told.at(-1)).toEqual({
-    project: '/w/shop',
-    harness: 'claude',
-    options: [{ option: 'model', value: 'claude/fast' }],
-  })
+  expect(told).toEqual([{ session: null, project: '/w/shop', harness: 'codex', options: STARTS }])
   stop()
 })
 
@@ -179,6 +170,24 @@ test('told again as the window comes in front', async () => {
   stop()
 })
 
+test('told at once as the window is left, for the app the person goes to', async () => {
+  setPreference('wing', true)
+  gone = setWing(fakeWing().port)
+  await turns()
+  const at = page(viewOf('live'))
+  const told: WingNow[] = []
+  const front = new EventTarget()
+  const stop = followOpenNow(at.store, true, (now) => told.push(now), { later: at.later, front })
+  at.show(CHAT)
+  expect(told).toEqual([])
+  front.dispatchEvent(new Event('blur'))
+  expect(told).toEqual([LIVE])
+  // Its second over, it is not told twice.
+  at.pass()
+  expect(told).toHaveLength(1)
+  stop()
+})
+
 test('a project of another computer is none here', async () => {
   setPreference('wing', true)
   gone = setWing(fakeWing().port)
@@ -188,12 +197,12 @@ test('a project of another computer is none here', async () => {
   const told: WingNow[] = []
   const stop = followOpenNow(at.store, false, (now) => told.push(now), { later: at.later })
   at.pass()
-  expect(told).toEqual([{ project: null, harness: null, options: [] }])
+  expect(told).toEqual([{ session: null, project: null, harness: null, options: [] }])
   stop()
 })
 
 test('nothing is told while it is off, and all of it as it goes on', async () => {
-  gone = setWing(fakeWing({ runs: false }).port)
+  gone = setWing(fakeWing().port)
   await turns()
   const at = page(viewOf('live'))
   const told: WingNow[] = []

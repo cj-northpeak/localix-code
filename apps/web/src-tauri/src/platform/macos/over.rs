@@ -4,18 +4,35 @@
 use localix_macos::card::{self, Frame, Keys, Told};
 use tauri::WebviewWindow;
 
+use super::wing;
 use crate::anywhere::{Heard, Manner, Over, Rect, System};
 
 /// What the Mac gives to write in any app.
 pub(super) const SYSTEM: System = System {
     desk: localix_desk::desk,
     over: &Panel,
-    chat: super::wing::send,
-    prefer: super::wing::prefer,
-    voices: super::wing::voices,
+    front: localix_macos::apps::is_front,
+    home: wing::home,
+    folds: wing::folds,
+    voices: wing::voices,
 };
 
 struct Panel;
+
+const fn frame(at: Rect) -> Frame {
+    let Rect {
+        x,
+        y,
+        width,
+        height,
+    } = at;
+    Frame {
+        x,
+        y,
+        width,
+        height,
+    }
+}
 
 impl Over for Panel {
     fn stand(&self, window: &WebviewWindow, heard: Box<dyn Fn(Heard) + Send + Sync>) -> bool {
@@ -37,6 +54,7 @@ impl Over for Panel {
                     width,
                     height,
                 }),
+                Told::Landed => Heard::Landed,
             });
         };
         window
@@ -44,19 +62,7 @@ impl Over for Panel {
             .is_ok_and(|window| card::stand(window.addr(), Box::new(told)))
     }
 
-    fn show(&self, at: Rect, manner: Manner) {
-        let Rect {
-            x,
-            y,
-            width,
-            height,
-        } = at;
-        let frame = Frame {
-            x,
-            y,
-            width,
-            height,
-        };
+    fn show(&self, at: Rect, manner: Manner, from: Option<Rect>) {
         let has = match manner {
             Manner::Takes => Keys::Taken,
             Manner::Stays => Keys::Left,
@@ -64,7 +70,11 @@ impl Over for Panel {
             Manner::Corner => Keys::Never,
             Manner::Quiet => Keys::Quiet,
         };
-        card::show(frame, has);
+        card::show(frame(at), has, from.map(frame));
+    }
+
+    fn lands(&self, at: Option<Rect>) {
+        card::lands(at.map(frame));
     }
 
     fn goes(&self, is: bool) {

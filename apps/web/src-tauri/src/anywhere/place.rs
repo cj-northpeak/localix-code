@@ -4,8 +4,8 @@
 
 use serde::{Deserialize, Serialize};
 
-/// A place on the screens.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+/// A place on the screens, or in a page that tells one.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
 pub(crate) struct Rect {
     pub(crate) x: f64,
     pub(crate) y: f64,

@@ -237,15 +237,6 @@ jobs:
               { echo "$app has no hardened runtime" >&2; exit 1; }
             said=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
             [ "$said" = "$VERSION" ] || { echo "$app says $said, not $VERSION" >&2; exit 1; }
-            # Localix Wing lies inside as an app of its own (apps/web/scripts/wing.sh), held to the same.
-            wing="$app/Contents/Helpers/Localix Wing.app"
-            signed=$(codesign -dv "$wing" 2>&1)
-            grep -q 'flags=.*runtime' <<< "$signed" ||
-              { echo "$wing has no hardened runtime" >&2; exit 1; }
-            grep -qx "TeamIdentifier=$APPLE_TEAM_ID" <<< "$signed" ||
-              { echo "$wing is not signed by team $APPLE_TEAM_ID" >&2; exit 1; }
-            said=$(plutil -extract CFBundleShortVersionString raw "$wing/Contents/Info.plist")
-            [ "$said" = "$VERSION" ] || { echo "$wing says $said, not $VERSION" >&2; exit 1; }
           done
           for target in "$dmg" "$mount/Localix Code.app" "$unzipped/Localix Code.app"; do
             codesign -dv "$target" 2>&1 | grep -qx "TeamIdentifier=$APPLE_TEAM_ID" ||

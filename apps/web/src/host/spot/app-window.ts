@@ -1,14 +1,14 @@
 /**
- * The `window` tool of the small window's sessions: the apps the session is and has been in as its tabs
- * (`app-tabs.ts`), and what the system shows over every app as the tab `system` (`system-page.ts`),
- * driven by the hands every page of the lab's is (`packages/hands`). An app is opened by its name, and the
- * session goes on there. It serves those sessions alone.
+ * The tool `app`: the apps a chat is and has been in as its tabs (`app-tabs.ts`), and what the system
+ * shows over every app as the tab `system` (`system-page.ts`), driven by the hands every page of the
+ * lab's is (`packages/hands`). An app is opened by its name, and the chat goes on there. Every chat of
+ * this computer has it (`app-line.ts`), and the page of the window over other apps does its work.
  */
 import { fields, number, string } from '@localix-code/contracts'
 import type { HandAction, KeyedTab } from '@localix-code/hands'
 import { answered, browserFields, description, HandActs, Reads } from '@localix-code/hands'
-import type { Toolbox, WindowAct } from '@localix-code/runtime'
-import { windowTool, withWindow } from '@localix-code/runtime'
+import type { ToolInfo, WindowAct, WindowTool } from '@localix-code/runtime'
+import { windowTool } from '@localix-code/runtime'
 import { askHands } from '@localix-code/ui'
 
 import type { SpotShell } from '../platform/tauri-spot.ts'
@@ -20,10 +20,21 @@ import { SYSTEM, systemPage } from './system-page.ts'
 
 const ACTIONS: readonly HandAction[] = ['open', 'interact', 'screenshot', 'steps', 'guide']
 
-const NO_OTHERS: Toolbox = {
-  instructions: 'The app the person has in front of them.',
-  list: () => [],
-  call: (name) => Promise.resolve({ text: `no tool ${name}`, isError: true }),
+/** The tool's name, and all of it but what it does. */
+const APP = {
+  name: 'app',
+  kinds: ['app'],
+  description: description('app'),
+  fields: browserFields('app'),
+  state: () => [],
+}
+
+const none: WindowAct = () => Promise.reject(new Error('nothing is done here'))
+
+/** The tool as an agent is told of it, the same in every chat. */
+export const appToolInfo = (): ToolInfo => {
+  const acts = Object.fromEntries(ACTIONS.map((action) => [action, none]))
+  return windowTool({ ...APP, tabs: () => [], acts }).info
 }
 
 /** Why there is no picture, told to the agent. */
@@ -82,8 +93,8 @@ function listed(all: readonly AppUnder[], tabs: AppTabs) {
   ]
 }
 
-/** The tools of the session `chat`, over its apps as they are at each call. */
-export function appWindow(shell: SpotShell, chat: string, places: Places): Toolbox {
+/** The tool in the chat `chat`, over its apps as they are at each call. */
+export function appWindow(shell: SpotShell, chat: string, places: Places): WindowTool {
   const reads = new Reads()
   const tabs = new AppTabs(places.under, reads)
   const asks = (words: string, yes: string) => askHands(chat, words, yes)
@@ -95,10 +106,10 @@ export function appWindow(shell: SpotShell, chat: string, places: Places): Toolb
           return tabs.names
         },
         get: tabs.get,
-        forOpen: async (_key, _beside, name = '') => {
-          tabs.now()
-          return { tab: tabs.goes(await places.go(name)), made: null }
-        },
+        forOpen: async (_key, _beside, name = '') => ({
+          tab: tabs.goes(await places.go(name)),
+          made: null,
+        }),
         close: never('the app is the person’s to close'),
       },
       page: (tab) =>
@@ -116,7 +127,13 @@ export function appWindow(shell: SpotShell, chat: string, places: Places): Toolb
         // Its places are the desk's to find: it knows where the window stood as it was taken.
         return { picture: { mimeType, data }, ...size, lies: { x: 0, y: 0, scale: 1 } }
       },
-      begins: () => () => void tabs.now(),
+      begins: () => {
+        const was = places.under().length
+        // Taken back by the person meanwhile, it is worked in no more.
+        return () => {
+          if (was > 0) tabs.now()
+        }
+      },
     },
     reads,
   )
@@ -142,13 +159,9 @@ export function appWindow(shell: SpotShell, chat: string, places: Places): Toolb
         await follows()
       }
     }
-  const tool = windowTool({
-    kinds: ['app'],
-    description: description('app'),
-    fields: browserFields('app'),
-    state: () => [],
+  return windowTool({
+    ...APP,
     tabs: () => listed(places.under(), tabs),
     acts: Object.fromEntries(ACTIONS.map((action) => [action, act(action)])),
   })
-  return withWindow(tool, NO_OTHERS)
 }

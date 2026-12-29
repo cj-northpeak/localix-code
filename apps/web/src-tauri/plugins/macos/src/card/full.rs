@@ -6,9 +6,10 @@ use std::ptr::NonNull;
 
 use block2::RcBlock;
 use localix_steady::steady;
+use objc2::MainThreadMarker;
 use objc2::rc::Retained;
 use objc2::runtime::{NSObjectProtocol, ProtocolObject};
-use objc2_app_kit::{NSPanel, NSWorkspace, NSWorkspaceActiveSpaceDidChangeNotification};
+use objc2_app_kit::{NSPanel, NSScreen, NSWorkspace, NSWorkspaceActiveSpaceDidChangeNotification};
 use objc2_core_foundation::{CFDictionary, CFNumber, CFString, CFType, CGPoint, CGRect};
 use objc2_core_graphics::{
     CGRectMakeWithDictionaryRepresentation, CGWindowListCopyWindowInfo, CGWindowListOption,
@@ -62,6 +63,12 @@ fn read(one: &CFDictionary<CFString, CFType>) -> Option<Shown> {
 /// The layer of the menu bar, which a full screen has none of.
 const MENU_BAR: i64 = 24;
 
+/// The apps with a window on the screen, by their processes, from the front to the back.
+pub(crate) fn in_order() -> Vec<i64> {
+    let apps = shown().into_iter().filter(|one| one.layer == 0);
+    apps.map(|one| one.app).collect()
+}
+
 /// Whether an app has the whole of `screen`: there is no menu bar over it, and a window of the app in front is as wide and
 /// reaches its foot. Where the screen has a camera in its edge the window begins under that. The system tells nobody
 /// but the app itself.
@@ -79,18 +86,31 @@ fn has_whole(screen: CGRect, front: i64, all: &[Shown]) -> bool {
         })
 }
 
-fn is_full(panel: &NSPanel) -> bool {
-    panel.screen().is_some_and(|screen| {
-        let NSRect { origin, size } = screen.frame();
-        let top = super::top() - origin.y - size.height;
-        let at = CGRect::new(CGPoint::new(origin.x, top), size);
-        has_whole(at, i64::from(super::under::in_front()), &shown())
+/// Whether the app in front has the whole of this screen, by the windows that are `shown`.
+fn is_whole(screen: &NSScreen, shown: &[Shown]) -> bool {
+    let NSRect { origin, size } = screen.frame();
+    let top = super::place::top() - origin.y - size.height;
+    let at = CGRect::new(CGPoint::new(origin.x, top), size);
+    has_whole(at, i64::from(super::under::in_front()), shown)
+}
+
+/// Whether the app in front has the whole of a screen, whichever. On the main thread.
+#[must_use]
+pub fn is_full() -> bool {
+    let shown = shown();
+    MainThreadMarker::new().is_some_and(|main| {
+        let mut screens = NSScreen::screens(main).into_iter();
+        screens.any(|screen| is_whole(&screen, &shown))
     })
 }
 
-/// Has the card seen, or not, by what is in front.
+/// Has the card seen, or not, by what is in front. On a long way it comes and goes by that.
 pub(super) fn minds(panel: &NSPanel) {
-    let unseen = HAS.get() == Keys::Quiet && is_full(panel);
+    if super::glides::is_on() {
+        return;
+    }
+    let unseen = HAS.get() == Keys::Quiet
+        && (panel.screen()).is_some_and(|screen| is_whole(&screen, &shown()));
     // Clear, it lets every press through, as its margins always do; told to, it would keep those of the margins after.
     panel.setAlphaValue(if unseen { 0.0 } else { 1.0 });
 }

@@ -1,12 +1,12 @@
 /**
- * The sessions of the window over other apps and the way from one to another. In front stands the app under
- * the window, with how its session stands, and behind it, peeking out, the apps the sessions before were
- * in last; then, where there is something to say of it, what the session is about, and an arrow down: a
- * press lists them all, the last one first, each by its app's picture, what was asked in it last and
- * when. One that is picked goes on there and then. With one alone there is nothing to press.
+ * The chats, as the window over other apps has them, and the way from one to another. In front stands the
+ * app under the window, with how its chat stands, and behind it, peeking out, the apps others are in now;
+ * then, where there is something to say of it, what the chat is called, and an arrow down: a press lists
+ * Localix Code's chats, the last one first, each by its title, its project and when something was said in
+ * it. One that is picked goes on there and then. With one alone there is nothing to press.
  */
-import type { ViewState } from '@localix-code/contracts'
-import type { CSSProperties } from 'react'
+import type { TurnState, ViewState } from '@localix-code/contracts'
+import type { CSSProperties, ReactNode } from 'react'
 import { useMemo } from 'react'
 
 import type { MenuAsk } from '../controls/menu.tsx'
@@ -28,55 +28,60 @@ import type { Spot } from './spot.ts'
 /** The keys that list them, as they search the sessions of Localix Code. */
 export const SESSIONS_KEYS = 'cmd+shift+a'
 
-/** One of them, by the app it was in last. */
+/** One of them. */
 export interface Session {
   readonly id: string
-  readonly app: Spot['app']
-  /** The hold on that app's window; null, there is none now. */
-  readonly desk: number | null
-  /** What was asked in it last; empty, nothing yet. */
-  readonly asked: string
+  /** The app it is in, where it is in one now. */
+  readonly at: { readonly app: Spot['app']; readonly desk: number } | null
+  /** What it is called; empty, nothing was said yet. */
+  readonly title: string
   /** Its project, where it is another one than the window's; null, the same. */
   readonly project: string | null
-  /** When it was left; null, it is the window's own. */
-  readonly left: number | null
+  /** When something was last said in it; null, it is the window's own. */
+  readonly last: number | null
   readonly mark: Mark | null
 }
 
-/** All there are, the window's own first. */
+/** So many are told apart in a menu; the rest are found in Localix Code. */
+const LISTED_MOST = 40
+
+const MARKS: { readonly [S in TurnState]: Mark | null } = {
+  idle: null,
+  running: 'spinner',
+  waiting: 'warn',
+}
+
+/** All there are, the window's own first, then as Localix Code lists them. */
 export function useSessions(state: SpotState, talk: SpotTalk, view: ViewState): readonly Session[] {
   return useMemo(() => {
     const { session: own, look, desk, now, works } = state
     if (look === null || desk === null) return []
-    const askedOf = (id: string): string =>
-      titleOf(Object.values(view.open).find((each) => each.id === id))
-    const markOf = (id: string): Mark | null => {
-      const work = works.find(({ session }) => session === id)
-      if (work === undefined || (work.ended && work.seen)) return null
-      return work.ended ? 'check' : 'spinner'
-    }
-    const { app } = look.spot
+    const doneIn = (id: string): boolean =>
+      works.some(({ session, ended, seen }) => session === id && ended && !seen)
+    const mine = Object.values(view.open).find(({ id }) => id === own)
+    const named = view.sessions.find(({ id }) => id === own)?.title ?? ''
     const first: Session = {
       id: own ?? '',
-      app,
-      desk,
-      asked: askedOf(own ?? ''),
+      at: { app: look.spot.app, desk },
+      title: named || titleOf(mine),
       project: null,
-      left: null,
+      last: null,
       mark: null,
     }
-    const before = talk.history.all().flatMap((kept): Session[] => {
-      const { session, title, of, left } = kept
-      const asked = askedOf(session) || title
-      if (session === own || asked === '') return []
-      const at = talk.places.under(session).at(-1) ?? { app: kept.app, desk: null }
-      const project = of.folder === now?.folder ? null : basename(of.folder)
-      return [
-        { id: session, app: at.app, desk: at.desk, asked, project, left, mark: markOf(session) },
-      ]
-    })
-    return [first, ...before]
-  }, [state, talk, view.open])
+    const others = view.sessions
+      .filter(({ id, title }) => id !== own && title !== '')
+      .toSorted((a, b) => b.orderAt - a.orderAt)
+      .slice(0, LISTED_MOST)
+      .map(({ id, title, cwd, updatedAt, turn }): Session => ({
+        id,
+        at: talk.places.under(id).at(-1) ?? null,
+        title,
+        project: cwd === now?.folder ? null : basename(cwd),
+        last: updatedAt,
+        mark: doneIn(id) ? 'check' : MARKS[turn],
+      }))
+    return [first, ...others]
+  }, [state, talk, view.open, view.sessions])
 }
 
 /** More than two behind say no more than two do. */
@@ -89,21 +94,32 @@ interface StackProps {
 }
 
 function SessionStack({ all, port, mark = null }: StackProps) {
-  const [front, ...before] = all
-  const behind = before.slice(0, BEHIND_MOST)
-  if (front === undefined) return null
+  const [front, ...others] = all
+  const behind = others.flatMap(({ id, at }) => (at === null ? [] : [{ id, ...at }]))
+  const seen = behind.slice(0, BEHIND_MOST)
+  if (front === undefined || front.at === null) return null
   return (
-    <span className="lx-app-stack" data-behind={behind.length || undefined}>
+    <span className="lx-app-stack" data-behind={seen.length || undefined}>
       {/* Drawn from the back, the front one last. */}
-      {behind.toReversed().map(({ id, app, desk }, at) => (
-        <span key={id} style={{ '--lx-at': behind.length - at } as CSSProperties}>
+      {seen.toReversed().map(({ id, app, desk }, at) => (
+        <span key={id} style={{ '--lx-at': seen.length - at } as CSSProperties}>
           <AppIcon app={app} desk={desk} port={port} />
         </span>
       ))}
-      <AppIcon app={front.app} desk={front.desk} port={port} mark={mark} />
+      <AppIcon {...front.at} port={port} mark={mark} />
     </span>
   )
 }
+
+/** How one stands in the list: by its app's picture, or as Localix Code's list has a chat. */
+const leadOf = ({ at, mark }: Session, port: SpotPort): ReactNode =>
+  at === null ? (
+    <span className="lx-app-icon" aria-hidden="true">
+      {mark === 'spinner' ? <span className="lx-spinner" /> : <Icon name={mark ?? 'chat'} />}
+    </span>
+  ) : (
+    <AppIcon {...at} port={port} mark={mark} />
+  )
 
 interface SwitchProps extends StackProps {
   readonly pick: (session: string) => void
@@ -114,8 +130,8 @@ interface SwitchProps extends StackProps {
 }
 
 /** Where one was, and when. */
-const detailOf = ({ project, left }: Session, now: number): string =>
-  [project, left === null ? null : timeLabel(left, now)].filter((each) => each !== null).join(' · ')
+const detailOf = ({ project, last }: Session, now: number): string =>
+  [project, last === null ? null : timeLabel(last, now)].filter((each) => each !== null).join(' · ')
 
 export function SpotSessions(props: SwitchProps) {
   const { all, port, pick, mark = null, title, ask = null } = props
@@ -133,14 +149,13 @@ export function SpotSessions(props: SwitchProps) {
   return (
     <Menu
       label="Sessions"
-      className="lx-spot-sessions"
       filter="Find a session"
       restore={() => host.signal({ type: 'focus' })}
       openAsk={ask}
       entries={all.map((session, at) => ({
         id: session.id,
-        label: session.asked === '' ? 'New Session' : session.asked,
-        lead: <AppIcon app={session.app} desk={session.desk} port={port} mark={session.mark} />,
+        label: session.title === '' ? 'New Session' : session.title,
+        lead: leadOf(session, port),
         checked: at === 0,
         detail: detailOf(session, now),
       }))}

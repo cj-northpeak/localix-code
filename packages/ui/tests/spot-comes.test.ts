@@ -113,3 +113,17 @@ test('its agent opens an app, and the window is there with it', async () => {
   await talk.places.go('s1', 'Notes')
   expect(called.at(-1)).toBe('go Notes quiet')
 })
+
+test('opened by the person while the app still starts, it goes over there with the one chat it has', async () => {
+  const { tell, talk, asks, called } = begun(undefined, () => ({ desk: 9, look: inApp('Notes') }))
+  await asks(LOOK, 1, 's1', false)
+  talk.places.sees('s1', true)
+  const comes = talk.places.go('s1', 'Notes')
+  tell(opened(LOOK, 2, 1))
+  await comes
+  expect(called.at(-1)).toBe('bring 9')
+  expect(talk.state().works).toEqual([])
+  tell(opened(inApp('Notes'), 9, 9))
+  const { session, desk, works } = talk.state()
+  expect([String(session), desk, works.length]).toEqual(['s1', 9, 0])
+})

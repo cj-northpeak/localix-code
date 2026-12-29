@@ -75,15 +75,25 @@ final class Front {
     func look(quiet: Bool, _ told: @escaping @MainActor (Result<Data, Words>) -> Void) {
         forget()
         guard Access.reads else { return told(.failure(Words("reads"))) }
-        guard let app = NSWorkspace.shared.frontmostApplication else { return told(.failure(Words("silent"))) }
-        if Field.secret(app) { return told(.failure(Words("closed"))) }
-        takes(copies: quiet ? .nothing : .all) { (app, nil) } told: { told(quiet && !app.isActive ? .failure(.closed) : $0) }
+        takes(copies: quiet ? .nothing : .all) { () async throws(Words) in (try await Self.inFront(), nil) } told: { [weak self] in
+            told(quiet && self?.seen?.app.isActive != true ? .failure(.closed) : $0)
+        }
+    }
+
+    /// The app the person is in. This very one has nothing to be looked at from its own card: the chat is in it. But the system goes on
+    /// naming it for a moment after it was left for an app on another space, as one in full screen is.
+    private static func inFront() async throws(Words) -> NSRunningApplication {
+        let front = { NSWorkspace.shared.frontmostApplication }
+        _ = await Paste.until { front()?.processIdentifier != getpid() }
+        guard let app = front() else { throw Words("silent") }
+        if Field.secret(app) || app.processIdentifier == getpid() { throw Words("closed") }
+        return app
     }
 
     /// Opens the app that is asked for, and looks there as at one the person is in.
     func go(_ ask: GoAsk, _ told: @escaping @MainActor (Result<Data, Words>) -> Void) {
         forget()
-        guard Access.reads else { return told(.failure(Words("the system does not let Localix Wing read other apps yet: the person allows it"))) }
+        guard Access.reads else { return told(.failure(Words("the system does not let Localix Code read other apps yet: the person allows it"))) }
         takes(copies: .nothing) { () async throws(Words) in try await self.opened(ask) } told: { told($0) }
     }
 
@@ -232,7 +242,8 @@ final class Front {
     }
 
     /// The app is in front: the person may be in another by now. It has the `keys` too, but for what the pointer alone does.
-    func toFront(_ app: NSRunningApplication, field: Bool, keys: Bool = true) async throws(Untaken) {
+    /// `works`: something is typed or pressed there next, and not only looked at.
+    func toFront(_ app: NSRunningApplication, field: Bool, keys: Bool = true, works: Bool = true) async throws(Untaken) {
         if keys, await !Paste.until({ !Self.cardHasKeys }) { throw .untaken }
         if app.isActive {
             guard keys else { return }
@@ -248,7 +259,7 @@ final class Front {
         guard await Paste.until({ app.isActive }) else { throw .away }
         // The app in front, its field has the caret a moment later. One that tells of no field is given that moment.
         if field, await !Paste.until({ (try? await Field(of: app)) != nil }) { throw .away }
-        try? await Task.sleep(for: .milliseconds(150))
+        if works { try? await Task.sleep(for: .milliseconds(150)) }
     }
 
     /// The card is a panel that has the keys without its app being in front: what is pressed would go to it.

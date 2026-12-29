@@ -43,8 +43,7 @@ function desks(comes: string | null = null) {
       return Promise.resolve()
     },
   })
-  const call = async (input: Readonly<Record<string, unknown>>) =>
-    (await tools.call('window', input)).text
+  const call = async (input: Readonly<Record<string, unknown>>) => (await tools.call(input)).text
   return { call, did, moved }
 }
 

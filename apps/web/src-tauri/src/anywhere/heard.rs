@@ -7,7 +7,8 @@ use std::time::Duration;
 use serde_json::json;
 use tauri::{AppHandle, Manager as _};
 
-use super::{Anywhere, Heard, tell};
+use super::on::On;
+use super::{Anywhere, Heard, later, tell};
 
 /// So long after the last click or key in the app under the window it is looked at again.
 const SETTLED: Duration = Duration::from_millis(150);
@@ -26,14 +27,15 @@ pub(super) fn hears(app: &AppHandle, keys: &Arc<AtomicBool>) -> Box<dyn Fn(Heard
         Heard::Moved(at) => {
             app.state::<Anywhere>().with(|on| on.moved(at));
         }
+        // The system may say so while the window is worked on.
+        Heard::Landed => later(&app, None, On::landed),
         Heard::Touched => {
-            let (app, last) = (app.clone(), Arc::clone(&last));
+            let last = Arc::clone(&last);
             let this = last.fetch_add(1, Ordering::Relaxed) + 1;
-            tauri::async_runtime::spawn(async move {
-                tokio::time::sleep(SETTLED).await;
+            later(&app, Some(SETTLED), move |on| {
                 // The last of several is the one it has come to.
                 if last.load(Ordering::Relaxed) == this {
-                    app.state::<Anywhere>().with(|on| on.touched());
+                    on.touched();
                 }
             });
         }

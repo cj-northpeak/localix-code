@@ -9,7 +9,7 @@
  */
 import type { Intent, WindowRoute } from '@localix-code/contracts'
 import { NO_PLACE } from '@localix-code/contracts'
-import type { PageActions, Product, Toolbox } from '@localix-code/runtime'
+import type { PageActions, Product } from '@localix-code/runtime'
 import { consoleLog, workspaceOf } from '@localix-code/runtime'
 import type {
   Carry,
@@ -19,6 +19,7 @@ import type {
   RoutePort,
   PageStore,
   WebPages,
+  WingPort,
   WorkspaceAsks,
 } from '@localix-code/ui'
 import {
@@ -117,10 +118,12 @@ export interface MachineWindowDeps extends MachineWay {
    *  person works): it follows neither the page's title nor its address and keeps no place, until
    *  the pool turns the page to it (`WarmWindowPool.acquire`). */
   readonly quiet?: true
-  /** What this window serves its agents, and the screens its chips may point at, where the window is
-   *  not the workspace's (the one over another app, `spot/spot-window.ts`). */
+  /** Localix Wing beside the window of this computer: its chats' agents reach the person's apps. */
+  readonly wing?: WingPort | null
+  /** The window is not the workspace's but the one over another app (`spot/spot-window.ts`): its chats
+   *  are served by the workspace's, and its chips point at screens of its own. */
   readonly instead?: {
-    readonly tools: (chat: string) => Toolbox
+    readonly served: 'elsewhere'
     readonly view: (at: string) => Promise<string | null>
   }
 }
@@ -297,12 +300,12 @@ export function machineWindow(deps: MachineWindowDeps): MachineWindow {
     const window = agentWindow(
       { store, docs: live.docs, files: () => readers.files, act: (intent) => intents.act(intent) },
       pages && deps.probes && deps.hands ? { pages, probes: deps.probes } : null,
+      deps.wing ?? null,
     )
     releases.push(window.release)
     return window
   }
-  const postTarget =
-    lens?.post ?? ((message: Parameters<PageStore['receive']>[0]) => store.receive(message))
+  const postTarget = lens?.post ?? store.receive
   const host = openMachineClient(deps, {
     post: postTarget,
     asks,

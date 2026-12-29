@@ -1,30 +1,39 @@
-//! The apps of this Mac as the system knows them: which one this program is, whether another runs and when it ends, and the
-//! one the person was in, which has the front again after a press on this app's icon in the Dock.
+//! The apps of this Mac as the system knows them: whether one runs and when it ends, whether this one is in front, and the one
+//! the person was in before it, which has the front again as the card is to open over it.
 
 use std::cell::{Cell, RefCell};
 use std::ptr::NonNull;
+use std::time::{Duration, Instant};
 
 use block2::RcBlock;
 use localix_steady::steady;
 use objc2::rc::Retained;
 use objc2_app_kit::{
-    NSApplicationActivationOptions, NSRunningApplication, NSWorkspace, NSWorkspaceApplicationKey,
-    NSWorkspaceDidActivateApplicationNotification, NSWorkspaceDidTerminateApplicationNotification,
+    NSApplicationActivationOptions, NSApplicationActivationPolicy, NSRunningApplication,
+    NSWorkspace, NSWorkspaceApplicationKey, NSWorkspaceDidActivateApplicationNotification,
+    NSWorkspaceDidTerminateApplicationNotification,
 };
-use objc2_foundation::{NSBundle, NSNotification, NSNotificationName, NSString};
+use objc2_foundation::{NSNotification, NSNotificationName, NSString};
+
+/// What is done once an app is in front, and since when it waits.
+type Then = (Instant, Box<dyn FnOnce()>);
 
 thread_local! {
     /// The last app in front that is not this one.
     static LAST: RefCell<Option<Retained<NSRunningApplication>>> = const { RefCell::new(None) };
     /// What waits for it to be in front again.
-    static THEN: Cell<Option<Box<dyn FnOnce()>>> = const { Cell::new(None) };
+    static THEN: Cell<Option<Then>> = const { Cell::new(None) };
 }
 
-/// The id of the bundle this program is of; none, it is of none.
+/// So long an app may take to come in front. One that comes later comes by the person, who has gone on.
+const COMES: Duration = Duration::from_secs(2);
+
+/// Whether this app is the one in front. A card of its that has the keys makes it none.
 #[must_use]
-pub fn own_id() -> Option<String> {
-    let id = NSBundle::mainBundle().bundleIdentifier()?;
-    Some(id.to_string())
+pub fn is_front() -> bool {
+    let front = NSWorkspace::sharedWorkspace().frontmostApplication();
+    let own = NSRunningApplication::currentApplication().processIdentifier();
+    front.is_some_and(|front| front.processIdentifier() == own)
 }
 
 /// Whether the app of this id runs.
@@ -59,17 +68,25 @@ pub fn follow_ended(id: &'static str, heard: Box<dyn Fn() + Send + Sync>) {
     });
 }
 
-/// Keeps in mind the app the person is in, for [`give_back`]. Called once, on the main thread.
-pub fn follow_front() {
+/// Keeps in mind the app the person is in, for [`give_back`], and tells `heard` each time one comes in front: whether it is
+/// this one. Called once, on the main thread.
+pub fn follow_front(heard: Box<dyn Fn(bool)>) {
     let own = NSRunningApplication::currentApplication().processIdentifier();
     let keep = move |app: Retained<NSRunningApplication>| {
-        if app.processIdentifier() == own || only_asks(&app) {
+        if only_asks(&app) {
             return;
         }
-        LAST.set(Some(app));
-        if let Some(then) = THEN.take() {
-            then();
+        let is_own = app.processIdentifier() == own;
+        if !is_own {
+            LAST.set(Some(app));
+            // First: what was asked for is there as the rest hears of the app.
+            if let Some((since, then)) = THEN.take()
+                && since.elapsed() < COMES
+            {
+                then();
+            }
         }
+        heard(is_own);
     };
     if let Some(front) = NSWorkspace::sharedWorkspace().frontmostApplication() {
         keep(front);
@@ -81,25 +98,38 @@ pub fn follow_front() {
     );
 }
 
-/// The app the person was in comes in front again, and `then` is called once it is there; at once, where there is none to
-/// come. On the main thread.
+/// The app the person was in comes in front again, and `then` is called once it is there; at once, where this one is not in
+/// front. Not at all, where that one does not come: nothing opens over this app. On the main thread.
 pub fn give_back(then: Box<dyn FnOnce()>) {
-    let own = NSRunningApplication::currentApplication();
-    let front = NSWorkspace::sharedWorkspace().frontmostApplication();
+    if !is_front() {
+        return then();
+    }
+    let own = NSRunningApplication::currentApplication().processIdentifier();
     let last = LAST.with_borrow(Clone::clone);
-    let Some(last) = last.filter(|last| !last.isTerminated()) else {
-        return then();
+    let last = last.filter(|last| !last.isTerminated());
+    let Some(last) = last.or_else(|| behind(own)) else {
+        return;
     };
-    // Already in front: the system tells of no app that comes there.
-    if front.is_some_and(|front| front.processIdentifier() != own.processIdentifier()) {
-        return then();
+    THEN.set(Some((Instant::now(), then)));
+    if !last.activateWithOptions(NSApplicationActivationOptions::empty()) {
+        THEN.set(None);
     }
-    THEN.set(Some(then));
-    if !last.activateWithOptions(NSApplicationActivationOptions::empty())
-        && let Some(then) = THEN.take()
-    {
-        then();
-    }
+}
+
+/// The app whose window is the first behind those of `own`, for a person whose last app has ended; where there is none, the
+/// Finder, which always runs.
+fn behind(own: i32) -> Option<Retained<NSRunningApplication>> {
+    let is_app = |app: &Retained<NSRunningApplication>| {
+        app.processIdentifier() != own
+            && app.activationPolicy() == NSApplicationActivationPolicy::Regular
+    };
+    let shown = crate::card::in_order().into_iter();
+    let shown = shown.filter_map(|id| i32::try_from(id).ok());
+    let mut shown = shown.filter_map(NSRunningApplication::runningApplicationWithProcessIdentifier);
+    shown.find(is_app).or_else(|| {
+        let finder = NSString::from_str("com.apple.finder");
+        NSRunningApplication::runningApplicationsWithBundleIdentifier(&finder).firstObject()
+    })
 }
 
 /// Tells `heard` the app each notice of `name` is of, on the main thread, where the system posts them.

@@ -1,6 +1,7 @@
 //! The card takes the page out of the app's window, and that window must still have a content view: whoever asks a
 //! window for its own (every one is asked as the fingers come down on the trackpad) ends the app where there is none.
-//! And the open card says when the pointer comes and goes, though it has not the keys. No window is shown for it.
+//! And the open card says when the pointer comes and goes, though it has not the keys, and says once that it has come home.
+//! No window is shown for it.
 
 #[cfg(target_os = "macos")]
 fn main() -> Result<(), &'static str> {
@@ -42,6 +43,20 @@ fn main() -> Result<(), &'static str> {
         [card::Told::Pointed(true), card::Told::Pointed(false)],
         "each is told once"
     );
+    told.borrow_mut().clear();
+    lands();
+    assert_eq!(*told.borrow(), [card::Told::Landed], "it is home, once");
+    let class = objc2::runtime::AnyClass::get(c"LocalixCard").ok_or("the card is a panel")?;
+    let panel = (NSApplication::sharedApplication(main).windows().iter())
+        .find(|window| objc2::runtime::NSObjectProtocol::isKindOfClass(&**window, class))
+        .ok_or("it stands")?;
+    let at = panel.frame();
+    assert!(panel.alphaValue() < 0.01, "and is not seen any more");
+    assert_eq!(
+        at.origin.x + at.size.width / 2.0,
+        550.0,
+        "in the middle of the chat"
+    );
     let left = window
         .contentView()
         .ok_or("the window the page was taken from still has a content view")?;
@@ -56,6 +71,24 @@ fn main() -> Result<(), &'static str> {
     );
     println!("the window behind the card keeps a content view: ok");
     Ok(())
+}
+
+/// The card goes home, is called to another place in the chat on its way, and time goes by until it is there.
+#[cfg(target_os = "macos")]
+fn lands() {
+    use localix_macos::card::{Frame, lands};
+    use objc2_foundation::{NSDate, NSRunLoop};
+
+    for x in [300.0, 200.0] {
+        lands(Some(Frame {
+            x,
+            y: 100.0,
+            width: 700.0,
+            height: 500.0,
+        }));
+    }
+    let until = NSDate::dateWithTimeIntervalSinceNow(1.0);
+    NSRunLoop::currentRunLoop().runUntilDate(&until);
 }
 
 /// The pointer comes to the card and leaves it, as the system says it to the view it watches: whichever app is in front, and

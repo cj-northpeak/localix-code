@@ -1,21 +1,18 @@
 /**
- * The sessions of the window over other apps: its own ones, in no list (`OwnStart`), made in the
- * folder and with the agent and model of what is open. One is always made ahead, so the window
- * opens on a session that can be asked at once. Each that was talked in is kept
- * (`spot-history.ts`), one whose agent failed too: the next message goes on with it, and it is opened again
- * after the window or localixd was started anew. Only past a great many does the one left longest ago go.
+ * The chats of the window over other apps: the very ones of Localix Code, in the same list. It stands with
+ * one that is there, or with a new one, made in the folder and with the agent and model of what is open. A new
+ * one is always made ahead, so the window opens on a chat that can be asked at once; localixd lists it
+ * from its first message, so one that nothing was asked in is nobody's.
  */
-import type { OwnStart, SessionId } from '@localix-code/contracts'
-import { harnessId } from '@localix-code/contracts'
+import type { ChatStart, SessionId } from '@localix-code/contracts'
+import { harnessId, sessionId } from '@localix-code/contracts'
 
-import { BUSY } from '../lib/session-facts.ts'
 import type { PageStore } from '../page/store.ts'
+import { isWritten } from './spot-fresh.ts'
 import type { SpotNow } from './spot-port.ts'
 
 /** How long a session may take to be made before it is asked for again. */
 const MADE_MS = 15_000
-/** How many talks are kept: past it the one left longest ago goes. */
-const KEPT_MOST = 24
 
 export type Later = (run: () => void, ms: number) => () => void
 
@@ -26,15 +23,19 @@ export const later: Later = (run, ms) => {
 
 const connected = (store: PageStore): boolean => store.snapshot().view.connection.phase === 'ready'
 
-/** Asks for a session of what is open; it comes as the page's route. */
-function askFor(store: PageStore, now: SpotNow): void {
-  const own: OwnStart = { options: now.options }
-  const harness = now.harness === null ? null : harnessId(now.harness)
-  const start = { harness, cwd: now.folder, prompt: null, model: null, own }
-  store.host.post({ type: 'session.new', ...start })
+/** Asks for a chat of what is open; it comes as the page's route. */
+function askFor(store: PageStore, { options, harness, folder: cwd }: SpotNow): void {
+  const start: ChatStart = { options }
+  const at = { harness: harness === null ? null : harnessId(harness), cwd }
+  store.host.post({ type: 'session.new', ...at, prompt: null, model: null, start })
 }
 
+/** What a new chat is made of: which one is open says nothing of it. */
+const madeOf = ({ folder, harness, options }: SpotNow): string =>
+  JSON.stringify([folder, harness, options])
+
 export class SpotSessions {
+  /** The chats that were here: none of them is one just made. */
   private readonly known = new Set<SessionId>()
   private wanted: SpotNow | null = null
   /** The one made ahead, and of what. */
@@ -42,14 +43,9 @@ export class SpotSessions {
   private made = ''
   /** When the next one was asked for; null, none is on its way. */
   private asked: number | null = null
-  /** The one that is talked in now. */
+  /** The one that is talked in now, and that it was seen here. */
   private talk: SessionId | null = null
-  /** All that were, the one left last at the end. */
-  private readonly talks = new Set<SessionId>()
-  /** Asked to be opened again, and here since: one that is here no more then is gone. */
-  private readonly opened = new Map<SessionId, boolean>()
-  /** One made ahead before the window was started again: nobody needs it. */
-  private stale: SessionId | null = null
+  private wasOpen = false
   private readonly unfollow: () => void
 
   constructor(
@@ -59,27 +55,57 @@ export class SpotSessions {
     this.unfollow = store.subscribe(() => this.heard())
   }
 
-  /** The session of the window now; null while it is still being made. */
+  /** The chat of the window now; null while it is still being made. */
   current(): SessionId | null {
     return this.talk ?? this.spare
   }
 
-  /** Whether it was talked in and is there still. */
-  readonly has = (id: SessionId): boolean => this.talks.has(id)
-
-  /** Those of before the window was started again, the last one first. */
-  restore(talks: readonly SessionId[], spare: SessionId | null): void {
-    for (const id of talks.toReversed()) {
-      this.known.add(id)
-      this.talks.add(id)
-    }
-    this.stale = spare
-    this.make()
+  /** The one that is talked in; null, a new one is there, or none. */
+  talked(): SessionId | null {
+    return this.talk
   }
 
-  /** The one nothing was asked in yet. */
-  ahead(): SessionId | null {
-    return this.spare ?? this.stale
+  /** Nothing was asked in it yet. */
+  readonly isNew = (id: SessionId): boolean => id === this.spare
+
+  /** Whether it is there still, as far as anybody said. */
+  readonly has = (id: SessionId): boolean => {
+    const { open, sessions, listing } = this.store.snapshot().view
+    if (listing !== 'complete' || !connected(this.store)) return true
+    return id === this.spare || open[id] !== undefined || sessions.some((row) => row.id === id)
+  }
+
+  /** Its folder, where that is known. */
+  private folderOf(id: string): string | null {
+    const { open, sessions } = this.store.snapshot().view
+    const at = sessionId(id)
+    const known = sessions.find((row) => row.id === id) ?? (at === null ? undefined : open[at])
+    return known === undefined || known.cwd === '' ? null : known.cwd
+  }
+
+  /** A chat with the project it is in. */
+  placed(session: string): Partial<SpotNow> & { readonly session: string } {
+    const folder = this.folderOf(session)
+    return { session, ...(folder === null ? {} : { project: folder, folder }) }
+  }
+
+  /** How the window with that chat goes to Localix Code: a new one is none yet, but may have words in it. */
+  leaves(open: SessionId | null): { readonly talk: SessionId | null; readonly written: boolean } {
+    if (open === null) return { talk: null, written: false }
+    return this.isNew(open)
+      ? { talk: null, written: isWritten(this.store.host, open) }
+      : { talk: open, written: false }
+  }
+
+  /** The folder Localix Code shows it in; a new one is of what is open here. */
+  homeOf(session: string | null, now: SpotNow | null): string {
+    return (session === null ? now?.folder : this.folderOf(session)) ?? ''
+  }
+
+  /** The chat they wrote in last, but for the window's own; null, there is no other. */
+  before(): SessionId | null {
+    const rows = this.store.snapshot().view.sessions.filter(({ id }) => id !== this.current())
+    return rows.toSorted((a, b) => b.orderAt - a.orderAt)[0]?.id ?? null
   }
 
   /** What is open changed. */
@@ -88,46 +114,36 @@ export class SpotSessions {
     this.make()
   }
 
-  /** What is wanted has changed in the very session that stands: a model was picked there. */
-  agrees(now: SpotNow): void {
+  /** The window opens with the chat `on`, or, null, with a new one. */
+  open(now: SpotNow, on: SessionId | null): void {
     this.wanted = now
-    if (this.spare !== null) this.made = JSON.stringify(now)
-  }
-
-  /** The window opens, to go on with the talk `on`, whose folder is `cwd`. True: it does. */
-  open(now: SpotNow, on: SessionId | null, cwd = now.folder): boolean {
-    this.wanted = now
-    this.talk = on !== null && this.talks.has(on) ? on : null
-    if (this.talk !== null) {
-      this.last(this.talk)
-      this.again(this.talk, cwd)
-    }
+    this.talk = on === this.spare ? null : on
+    if (this.talk !== null) this.reach(this.talk, now.folder)
     this.make()
     this.changed()
-    return this.talk !== null
   }
 
-  /** Something is asked in it: it is a talk from now, and the next session is another. */
+  /** Has the chat here, with all that was said in it. */
+  reach(id: SessionId, cwd: string): void {
+    this.known.add(id)
+    this.wasOpen = this.store.snapshot().view.open[id] !== undefined
+    this.store.host.post({ type: 'session.open', id, cwd })
+    this.store.host.post({ type: 'route', route: { kind: 'session', session: id } })
+  }
+
+  /** Something is asked in it: it is a chat from now, and the next one is another. */
   used(): void {
     if (this.talk !== null || this.spare === null) return
     this.talk = this.spare
+    this.wasOpen = true
     this.spare = null
-    this.last(this.talk)
   }
 
   leave(): void {
-    const left = this.talk
     this.talk = null
-    if (left !== null) this.keep(left)
     // The next one is made while nobody waits for it.
     this.make()
     this.changed()
-  }
-
-  forget(id: SessionId): void {
-    if (!this.talks.delete(id)) return
-    if (this.talk === id) this.talk = null
-    this.store.host.post({ type: 'session.delete', id })
   }
 
   stop(): void {
@@ -135,40 +151,15 @@ export class SpotSessions {
     this.drop()
   }
 
-  /** One that is not here is opened again, with all that was said in it. */
-  private again(id: SessionId, cwd: string): void {
-    if (this.store.snapshot().view.open[id] !== undefined || this.opened.has(id)) return
-    this.opened.set(id, false)
-    this.store.host.post({ type: 'session.open', id, own: { cwd } })
-  }
-
-  /** One that could not be opened again is no more. */
+  /** One that was here and is no more was deleted, here or in Localix Code. */
   private follow(): void {
-    const { open } = this.store.snapshot().view
-    for (const [id, was] of this.opened) {
-      const is = open[id] !== undefined
-      if (is && !was) this.opened.set(id, true)
-      if (is || !was) continue
-      this.opened.delete(id)
-      this.talks.delete(id)
-      if (this.talk === id) this.talk = null
-      this.changed()
-    }
-  }
-
-  private last(id: SessionId): void {
-    this.talks.delete(id)
-    this.talks.add(id)
-  }
-
-  private isBusy(id: SessionId): boolean {
-    return BUSY[this.store.snapshot().view.open[id]?.turn.state ?? 'idle']
-  }
-
-  private keep(id: SessionId): void {
-    this.last(id)
-    const idle = [...this.talks].filter((each) => !this.isBusy(each))
-    for (const old of idle.slice(0, Math.max(0, this.talks.size - KEPT_MOST))) this.forget(old)
+    if (this.talk === null) return
+    const is = this.store.snapshot().view.open[this.talk] !== undefined
+    const isGone = this.wasOpen && !is && !this.has(this.talk)
+    this.wasOpen ||= is
+    if (!isGone) return
+    this.talk = null
+    this.changed()
   }
 
   /** The one made ahead is of what is open no more. */
@@ -178,14 +169,10 @@ export class SpotSessions {
   }
 
   private make(): void {
-    if (this.stale !== null && connected(this.store)) {
-      this.store.host.post({ type: 'session.delete', id: this.stale })
-      this.stale = null
-    }
     // While one is talked in the next can wait: the agent is at work.
     if (this.wanted === null || this.talk !== null || !connected(this.store)) return
     if (this.asked !== null && Date.now() - this.asked < MADE_MS) return
-    const of = JSON.stringify(this.wanted)
+    const of = madeOf(this.wanted)
     if (this.spare !== null && this.made === of) return
     this.drop()
     this.made = of

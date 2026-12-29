@@ -13,10 +13,6 @@ export type Mark = 'spinner' | 'warn' | 'check'
 
 const known = new Map<string, string>()
 
-export const pictureOf = (app: string): string | null => known.get(app) ?? null
-/** One that was written down: its app may not run now. */
-export const knowPicture = (app: string, picture: string): void => void known.set(app, picture)
-
 function usePicture(app: Spot['app'], desk: number | null, port: SpotPort): string | null {
   const [picture, setPicture] = useState(known.get(app.id) ?? null)
   useEffect(() => {

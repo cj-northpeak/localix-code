@@ -3,18 +3,28 @@
 //! begun, so the panel is the app's own and the page is moved into it, glass under it; the window it came from is never
 //! shown. The page never changes its size: it is drawn a moment after it is told of one, and a corner drawn by it would come
 //! and go. The card is cut out of it here, with its round corners and its line, and glides from one height to the next
-//! (`card/moves.rs`). All of it on the main thread.
+//! (`card/moves.rs`), out of the chat it belongs to and home to it (`card/glides.rs`). The app is one with windows of its own
+//! (TERM-203), and none of them comes in front, is hidden or hears a key by what is done in the card. All of it on the main
+//! thread.
 
+mod drawn;
 mod full;
+mod glides;
 mod ground;
+mod keys;
 mod moves;
+mod place;
 mod pointer;
 mod under;
 
+pub(crate) use full::in_order;
+pub use full::is_full;
+pub use place::Frame;
 pub use pointer::drag;
 pub use under::goes;
 
 use ground::{ground, lined, rounded};
+use place::{Inset as _, MARGIN, PAGE, placed};
 use std::cell::{Cell, RefCell};
 use std::ptr::NonNull;
 
@@ -26,35 +36,12 @@ use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_se
 use objc2_app_kit::{
     NSAppearance, NSAppearanceCustomization as _, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
     NSApplication, NSAutoresizingMaskOptions, NSBackingStoreType, NSColor, NSEvent, NSEventMask,
-    NSPanel, NSScreen, NSView, NSWindow, NSWindowCollectionBehavior, NSWindowDelegate,
-    NSWindowStyleMask,
+    NSPanel, NSView, NSWindow, NSWindowCollectionBehavior, NSWindowDelegate, NSWindowStyleMask,
 };
 use objc2_foundation::{NSNotification, NSPoint, NSRect, NSSize};
 
 /// Over the menus of other apps, as the system's own search is.
 const LEVEL: isize = 101;
-/// The page's size: no smaller than the card ever is (`spot.css`).
-const PAGE: NSSize = NSSize {
-    width: 480.0,
-    height: 640.0,
-};
-/// The window is larger than the card by this on each side, and clear there: the system draws a line round the square of a
-/// window that has the keys, and the shadow needs the room.
-const MARGIN: f64 = 36.0;
-
-/// Where it stands: from the top left of the first screen, in points.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Frame {
-    /// From the left.
-    pub x: f64,
-    /// From the top.
-    pub y: f64,
-    /// How wide it is.
-    pub width: f64,
-    /// How tall.
-    pub height: f64,
-}
-
 /// Whether the card has the keys of the keyboard.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Keys {
@@ -93,6 +80,8 @@ pub enum Told {
     Pointed(bool),
     /// They dragged the card here.
     Moved(Frame),
+    /// It has come home ([`lands`]).
+    Landed,
 }
 
 type Hears = Box<dyn Fn(Told)>;
@@ -134,6 +123,14 @@ define_class!(
         #[unsafe(method(canBecomeKeyWindow))]
         fn can_become_key(&self) -> bool {
             !HAS.get().folded()
+        }
+
+        /// A chord pressed in it, before the menu bar hears of any.
+        #[unsafe(method(performKeyEquivalent:))]
+        fn key_equivalent(&self, event: &NSEvent) -> bool {
+            // SAFETY: the method it stands in for, with what that was called with.
+            let taken: bool = unsafe { msg_send![super(self), performKeyEquivalent: event] };
+            taken || steady(|| keys::ends(event)).unwrap_or(true)
         }
     }
 
@@ -190,6 +187,8 @@ pub fn stand(address: usize, hears: Hears) -> bool {
     panel.setOpaque(false);
     panel.setBackgroundColor(Some(&NSColor::clearColor()));
     panel.setHidesOnDeactivate(false);
+    // It is of the app in front: Localix Code hidden, or with its last window put away, takes it along nowhere.
+    panel.setCanHide(false);
     // SAFETY: it is held here until the app ends.
     unsafe { panel.setReleasedWhenClosed(false) };
     look(&panel);
@@ -230,8 +229,17 @@ pub fn stand(address: usize, hears: Hears) -> bool {
     true
 }
 
-/// Shows it at `frame`, or moves it there: the foot of the page is what stays.
-pub fn show(frame: Frame, keys: Keys) {
+/// Whether the keys of the keyboard are the card's now.
+#[must_use]
+pub fn has_keys() -> bool {
+    let mut has = false;
+    with(|held| has = held.panel.isKeyWindow());
+    has
+}
+
+/// Shows it at `frame`, or moves it there: the foot of the page is what stays. `from`: it comes out of a chat that stands
+/// there.
+pub fn show(frame: Frame, keys: Keys, from: Option<Frame>) {
     with(|held| {
         let seen = held.panel.isVisible();
         if (keys.folded() || keys == Keys::Lent) && held.panel.isKeyWindow() {
@@ -243,15 +251,19 @@ pub fn show(frame: Frame, keys: Keys) {
         if under::anew(last, keys, seen) {
             under::stands();
         }
+        // Called back on its way home, it comes out again from where it is.
+        let far = from.is_some() || glides::is_home();
+        if let Some(from) = from {
+            glides::stands(&held.panel, placed(glides::within(from, PAGE)));
+        }
         let room = held.cut.bounds().size.width;
         (held.page).setFrameOrigin(NSPoint::new(room - PAGE.width, 0.0));
         lined(held);
         let to = pointer::held(&held.panel, placed(moves::within(frame, PAGE)));
-        moves::bring(
-            &held.panel,
-            to,
-            seen && moves::grows(held.panel.frame(), to),
-        );
+        if !far && !glides::follows(&held.panel, to) {
+            let grows = seen && moves::grows(held.panel.frame(), to);
+            moves::bring(&held.panel, to, grows);
+        }
         if keys == Keys::Taken {
             held.panel.makeKeyAndOrderFront(None);
             held.panel
@@ -259,24 +271,25 @@ pub fn show(frame: Frame, keys: Keys) {
         } else {
             held.panel.orderFrontRegardless();
         }
+        if from.is_some() {
+            glides::comes(&held.panel, &held.page, to);
+        } else if far {
+            glides::out(&held.panel, to);
+        }
         full::minds(&held.panel);
         listen(matches!(keys, Keys::Taken | Keys::Left));
     });
 }
 
-trait Inset {
-    /// Smaller by `by` on each side.
-    fn inset(self, by: f64) -> Self;
-}
-
-impl Inset for NSRect {
-    fn inset(self, by: f64) -> Self {
-        let NSRect { origin, size } = self;
-        Self::new(
-            NSPoint::new(origin.x + by, origin.y + by),
-            NSSize::new(size.width - 2.0 * by, size.height - 2.0 * by),
-        )
-    }
+/// It goes home to the chat at `at`, or, none, stays where it is, and fades; what hears is told once it is gone, and hides it.
+pub fn lands(at: Option<Frame>) {
+    listen(false);
+    with(|held| {
+        let to = at.map(|at| placed(glides::within(at, PAGE)));
+        glides::home(&held.panel, to, || {
+            with(|held| (held.panel.ivars())(Told::Landed));
+        });
+    });
 }
 
 /// Hears, or no more, the person type and click in the app under the card: as each is let go, since what they choose by it
@@ -325,7 +338,10 @@ fn look(panel: &Panel) {
 /// Out of sight; the keys go back to the app in front.
 pub fn hide() {
     listen(false);
-    with(out);
+    with(|held| {
+        out(held);
+        glides::ends(&held.panel);
+    });
     // Out of sight it has nothing under the pointer, and is told of it anew.
     pointer::lost();
 }
@@ -356,34 +372,6 @@ fn first(page: &NSView) -> Option<Retained<NSView>> {
     }
     let all = page.subviews();
     (0..all.count()).find_map(|at| first(&all.objectAtIndex(at)))
-}
-
-/// How high the first screen is.
-fn top() -> f64 {
-    MainThreadMarker::new()
-        .and_then(|main| NSScreen::screens(main).firstObject())
-        .map_or(0.0, |screen| screen.frame().size.height)
-}
-
-/// Where the card is in a panel at `at`.
-fn standing(at: NSRect) -> Frame {
-    let NSRect { origin, size } = at.inset(MARGIN);
-    Frame {
-        x: origin.x,
-        y: top() - origin.y - size.height,
-        width: size.width,
-        height: size.height,
-    }
-}
-
-/// The system counts from the bottom of the first screen.
-fn placed(frame: Frame) -> NSRect {
-    let top = top();
-    NSRect::new(
-        NSPoint::new(frame.x, top - frame.y - frame.height),
-        NSSize::new(frame.width, frame.height),
-    )
-    .inset(-MARGIN)
 }
 
 fn with(work: impl FnOnce(&Held)) {

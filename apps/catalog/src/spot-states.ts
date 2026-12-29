@@ -51,7 +51,13 @@ export interface SpotFrame {
   readonly fell?: 'silent' | 'microphone-refused'
 }
 
-const NOW = { project: '/home/ana/shop', folder: '/home/ana/shop', harness: null, options: [] }
+const NOW = {
+  session: null,
+  project: '/home/ana/shop',
+  folder: '/home/ana/shop',
+  harness: null,
+  options: [],
+}
 export const opened = (at: Look, desk = 1): SpotTold => ({
   kind: 'opened',
   desk,

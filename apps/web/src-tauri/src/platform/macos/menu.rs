@@ -192,7 +192,7 @@ fn app_menu(app: &AppHandle, group: Option<&Group>) -> tauri::Result<Submenu<Wry
 }
 
 /// Edit: the system's editing, then the Edit group's shortcuts.
-pub(super) fn edit_menu(app: &AppHandle, group: Option<&Group>) -> tauri::Result<Submenu<Wry>> {
+fn edit_menu(app: &AppHandle, group: Option<&Group>) -> tauri::Result<Submenu<Wry>> {
     let menu = Submenu::new(app, EDIT, true)?;
     menu.append(&PredefinedMenuItem::undo(app, None)?)?;
     menu.append(&PredefinedMenuItem::redo(app, None)?)?;
@@ -294,8 +294,13 @@ pub(crate) fn menu(app: AppHandle, groups: Vec<Group>) -> Result<(), String> {
     set_bar(&app, &groups).map_err(|why| why.to_string())
 }
 
-/// An item picked is told to the page of the window in front.
+/// An item picked is told to the page of the window in front. With the keys in the small window over
+/// other apps the bar is another app's, and a chord of this one's is none of the person's here: it
+/// neither quits the app nor shuts a chat behind their back.
 pub(super) fn fired(app: &AppHandle, id: &str) {
+    if localix_macos::card::has_keys() {
+        return;
+    }
     if presence::fired(app, id) {
         return;
     }
