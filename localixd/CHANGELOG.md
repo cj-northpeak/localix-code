@@ -14,6 +14,8 @@ Every change a person who runs localixd would notice. The format is
   downloaded then and checked, and can be removed. No sound and no word leaves the machine, is written to
   a file or to the log. Who may write to an agent may speak to one; adding and removing packs needs what
   updating localixd needs. On a Mac the system asks once whether localixd may use the microphone.
+- One short word, such as "yes" or "да", is heard as you fall silent, whichever of your languages it is in;
+  the `phrases` a client starts a voice with help it to be told right.
 - `@localix-ai/localixd-sdk` has the types of all of it, and of the first notification a client sends the
   daemon.
 

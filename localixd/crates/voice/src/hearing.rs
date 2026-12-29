@@ -1,6 +1,6 @@
 //! One voice from its first sound to its final words. The recogniser hears in one language, so the
-//! start is held until enough speech tells which; it is asked once more a little later, and a start
-//! heard in the wrong one is heard again from its beginning.
+//! start is held until enough speech tells which, or until a pause ends a short one; it is asked once
+//! more a little later, and a start heard in the wrong one is heard again from its beginning.
 
 use std::sync::mpsc::Receiver;
 use std::sync::{Arc, OnceLock};
@@ -19,6 +19,10 @@ const SECOND: usize = 16_000;
 /// Speech enough to name the language at first, and to be sure of it.
 const FIRST: usize = SECOND;
 const SURE: usize = 3 * SECOND;
+/// Silence that ends a start too short for that: an answer is often one word.
+const PAUSE: usize = 2 * SECOND / 5;
+/// Silence a short start begins with.
+const BEFORE: usize = SECOND / 2;
 /// Sound held at most while nobody speaks: what is older than this is no start of a sentence.
 const HELD: usize = 30 * SECOND;
 /// Another language has to be this likely to take the first one's place.
@@ -78,6 +82,8 @@ impl Voice<'_> {
             sound: Vec::new(),
             sure: self.asked.languages.len() < 2,
             finishing: false,
+            speech: (0, 0),
+            begins: 0,
             zeros: (self.asked.source == VoiceSource::Machine).then_some(0),
         };
         let mut end = self.language(&mut start)?;
@@ -114,9 +120,15 @@ impl Voice<'_> {
                 }
             }
             let speech = listener.speech(&start.sound).unwrap_or_default();
-            if start.finishing || speech.len() >= FIRST {
-                let spoken = self.likeliest(&speech)?.map(|(spoken, _)| spoken);
-                return Ok(End::Speaks(spoken.unwrap_or(first).clone()));
+            let paused = start.paused(speech.len());
+            if start.finishing || speech.len() >= FIRST || paused {
+                let likeliest = self.likeliest(&speech)?.map(|(spoken, _)| spoken);
+                let spoken = likeliest.unwrap_or(first);
+                if speech.len() >= FIRST {
+                    return Ok(End::Speaks(spoken.clone()));
+                }
+                start.short();
+                return Ok(End::Speaks(self.answers(&start.sound, spoken)?.clone()));
             }
         }
         Ok(End::Over)
@@ -124,13 +136,7 @@ impl Voice<'_> {
 
     /// Hears the start and all that follows in `spoken`.
     fn words(&self, start: &mut Start, spoken: &Spoken) -> Result<End, Fell> {
-        let recognizer = self.models.recognizer(spoken)?;
-        let options = tinyasr::Options::default();
-        let mut session =
-            Session::new(recognizer, spoken.code.as_str(), options).map_err(Fell::broken)?;
-        let phrases = self.asked.phrases.iter().map(VoicePhrase::as_str);
-        let phrases: Vec<&str> = phrases.collect();
-        session.set_context_phrases(&phrases, tinyasr::DEFAULT_CONTEXT_SCORE);
+        let mut session = self.session(spoken)?;
         let mut words = Words::default();
         words.take(session.push(&start.sound));
         self.heard(&words, Some(spoken), level(&start.sound));
@@ -147,8 +153,7 @@ impl Voice<'_> {
             words.take(session.push(&sound));
             self.heard(&words, Some(spoken), level(&sound));
         }
-        words.take(session.finish());
-        let text = words.whole();
+        let text = words.end(session.finish());
         let language = (!text.is_empty()).then(|| spoken.code.clone());
         (self.say)(Said::Finished {
             voice: self.asked.voice,
@@ -156,6 +161,18 @@ impl Voice<'_> {
             language,
         });
         Ok(End::Over)
+    }
+
+    /// A recogniser of `spoken`, told what is likely to be said.
+    pub(crate) fn session(&self, spoken: &Spoken) -> Result<Session<'_>, Fell> {
+        let recognizer = self.models.recognizer(spoken)?;
+        let options = tinyasr::Options::default();
+        let mut session =
+            Session::new(recognizer, spoken.code.as_str(), options).map_err(Fell::broken)?;
+        let phrases = self.asked.phrases.iter().map(VoicePhrase::as_str);
+        let phrases: Vec<&str> = phrases.collect();
+        session.set_context_phrases(&phrases, tinyasr::DEFAULT_CONTEXT_SCORE);
+        Ok(session)
     }
 
     /// Asked once more with three seconds of speech: the language, where it is clearly another.
@@ -214,6 +231,10 @@ struct Start {
     sound: Vec<f32>,
     sure: bool,
     finishing: bool,
+    /// How much speech was in it when there was last more, and how much sound had come by then.
+    speech: (usize, usize),
+    /// Where the speech began.
+    begins: usize,
     /// The exact zeros this machine's microphone began with; none once it gave a sound, or for a
     /// voice its client records.
     zeros: Option<usize>,
@@ -226,6 +247,26 @@ impl Start {
         let old = self.sound.len().saturating_sub(HELD);
         self.sound.drain(..old);
         Ok(())
+    }
+
+    /// Whether somebody has spoken, `speech` of it all, and is silent now.
+    const fn paused(&mut self, speech: usize) -> bool {
+        if self.speech.0 == 0 {
+            self.begins = self.sound.len().saturating_sub(speech);
+        }
+        if speech > self.speech.0 {
+            self.speech = (speech, self.sound.len());
+        }
+        self.speech.0 > 0 && self.sound.len() >= self.speech.1 + PAUSE
+    }
+
+    /// Leaves of the silence before a short start as much as the recogniser needs to hear one word:
+    /// with less it mostly hears nothing, and what is missing is added.
+    fn short(&mut self) {
+        let old = self.begins.saturating_sub(BEFORE);
+        self.sound.drain(..old);
+        let missing = BEFORE.saturating_sub(self.begins);
+        self.sound.splice(..0, std::iter::repeat_n(0.0, missing));
     }
 
     /// Fails where the system lets the microphone be opened and gives nothing of it.
@@ -262,6 +303,8 @@ mod tests {
             sound: Vec::new(),
             sure: false,
             finishing: false,
+            speech: (0, 0),
+            begins: 0,
             zeros,
         };
         let (silence, sound) = (vec![0.0; SECOND / 2], [0.0, 1e-5]);
@@ -277,6 +320,29 @@ mod tests {
             assert_eq!(quiet.refused(&silence), Ok(()));
             assert_eq!(client.refused(&silence), Ok(()));
         }
+    }
+
+    #[test]
+    fn a_short_start_is_over_once_the_silence_after_it_is_a_pause() {
+        let mut start = Start {
+            sound: Vec::new(),
+            sure: false,
+            finishing: false,
+            speech: (0, 0),
+            begins: 0,
+            zeros: None,
+        };
+        let mut paused = |sound, speech| {
+            start.hold(&vec![0.1; sound]).unwrap();
+            start.paused(speech)
+        };
+        assert!(!paused(5 * SECOND, 0), "nobody has spoken");
+        assert!(!paused(SECOND / 4, SECOND / 4));
+        assert!(!paused(PAUSE - 1, SECOND / 4));
+        assert!(!paused(SECOND / 4, SECOND / 2), "they go on");
+        assert!(paused(PAUSE, SECOND / 2));
+        start.short();
+        assert_eq!(start.sound.len(), BEFORE + SECOND / 2 + 2 * PAUSE - 1);
     }
 
     #[test]

@@ -54,6 +54,16 @@ fn asked(voice: u32, codes: &[&str], file: &str) -> Order {
     })
 }
 
+/// One that is likely to say one of `phrases`, as to a question.
+fn expecting(voice: u32, codes: &[&str], phrases: &[&str]) -> Order {
+    let Order::Start(mut start) = asked(voice, codes, PACK) else {
+        panic!("a voice begins")
+    };
+    let phrases = phrases.iter().map(|said| (*said).to_owned().try_into());
+    start.phrases = phrases.collect::<Result<_, _>>().unwrap();
+    Order::Start(start)
+}
+
 const fn of(said: &Said) -> u32 {
     match said {
         Said::Heard { voice, .. } | Said::Finished { voice, .. } | Said::Ended { voice, .. } => {
@@ -189,6 +199,63 @@ fn two_people_speak_at_once_each_in_their_own_language() {
     assert_eq!(spoken.as_deref(), Some("en"));
     assert!(english.contains("refactor the session store"), "{english}");
     assert!(!english.ends_with("..."), "{english}");
+}
+
+/// An answer is one short word: it is heard as the person falls silent, though it is too little speech to
+/// wait for a second of, and nobody has said yet that the voice is over.
+#[test]
+fn one_short_word_is_heard_once_it_is_followed_by_silence() {
+    let Some(files) = files() else { return };
+    let mut rig = Rig::over(&files);
+    for (voice, name, language, word) in [
+        (1, "da", "ru", "да"),
+        (2, "nenado", "ru", "не надо"),
+        (3, "vtoroy", "ru", "второй"),
+        (4, "yes", "en", "yes"),
+        (5, "no", "en", "no"),
+        (6, "second", "en", "second"),
+    ] {
+        rig.order(expecting(
+            voice,
+            &["en", "ru"],
+            &["yes", "no", "да", "не надо"],
+        ));
+        rig.sound(voice, &[sentence(&files, name), vec![0; 48_000]].concat());
+        rig.order(Order::Finish(voice));
+        let (last, before) = rig.last(voice);
+        let heard = before.iter().any(|said| match said {
+            Said::Heard { settled, open, .. } => {
+                format!("{settled} {open}").to_lowercase().contains(word)
+            }
+            Said::Finished { .. } | Said::Ended { .. } => false,
+        });
+        assert!(heard, "{name}: nothing before the end, then {last:?}");
+        let Said::Finished {
+            text,
+            language: spoken,
+            ..
+        } = last
+        else {
+            panic!("{last:?}")
+        };
+        assert!(text.to_lowercase().contains(word), "{name}: {text}");
+        assert_eq!(spoken.unwrap().as_str(), language, "{name}: {text}");
+    }
+}
+
+/// The recogniser gives a lone "да" and takes it back as the voice ends, where no answer is expected.
+#[test]
+fn a_word_that_was_seen_is_the_text() {
+    let Some(files) = files() else { return };
+    let mut rig = Rig::over(&files);
+    rig.order(asked(1, &["en", "ru"], PACK));
+    let sound = [vec![0; 12_800], sentence(&files, "da"), vec![0; 24_000]];
+    rig.sound(1, &sound.concat());
+    rig.order(Order::Finish(1));
+    let Said::Finished { text, .. } = rig.last(1).0 else {
+        panic!("it is finished")
+    };
+    assert_eq!(text, "Да");
 }
 
 #[test]

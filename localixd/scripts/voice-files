@@ -1,7 +1,8 @@
 #!/bin/sh
 # What the tests of hearing hear with (crates/voice/tests/heard.rs, crates/localixd/tests/heard.rs):
 # the models at the revision of the list (crates/localixd/src/voice/manifest.json), each held to its
-# SHA-256, and two sentences said by this Mac's own voices, written to target/voice-files. Without
+# SHA-256, and two sentences and a few short answers said by this Mac's own voices, written to
+# target/voice-files. Without
 # them those tests say that they were left out. Needs a Mac for the sentences, and the network once.
 set -eu
 cd "$(dirname "$0")/.."
@@ -33,4 +34,10 @@ bring silero_vad.onnx
 bring tinylid.bin
 say_it ru Milena "Привет! Добавь, пожалуйста, голосовой ввод в композер. И проверь, что сборка TypeScript проходит, а потом сделай коммит в ветку next."
 say_it en Samantha "Please refactor the session store and add a test for the reconnect case. Then run the build."
+say_it da Milena "Да"
+say_it nenado Milena "Не надо"
+say_it vtoroy Milena "Второй"
+say_it yes Samantha "Yes"
+say_it no Samantha "No"
+say_it second Samantha "The second one"
 echo "voice-files: in $into"
