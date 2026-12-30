@@ -266,19 +266,20 @@ export function onDraftOption(tx: Tx, intent: Extract<CoreIntent, { type: 'draft
 }
 
 /**
- * The draft's values as `session/new`'s initial ones, so the chat starts as chosen: the model first,
- * since what else there is hangs on it. The options shown are of the harness's own first model, so
- * one picked last that only the chosen model offers is said in the place of what is shown.
+ * What a chat starts with, as `session/new`'s initial values: the model first, since what else
+ * there is hangs on it, then what the person picked, in this visit or last. What nobody picked is
+ * the agent's to begin with and is not said: said, localixd would keep it as the person's choice.
  */
 export function initialOptions(tx: Tx, harness: HarnessId | null): InitialSessionConfigOption[] {
   const { options } = tx.state.view.draft
   const model = modelOf(options)
-  const ordered = [...(model ? [model] : []), ...options.filter((option) => option !== model)]
-  const shown = ordered.flatMap((option) => {
-    const last = hasExplicit(tx, option) ? undefined : pickedLast(tx, harness, option)
-    const typed =
-      (last === undefined ? null : typedOf(option, last)) ?? typedOf(option, option.value)
+  const rest = options.filter((option) => option !== model)
+  const own = model ? typedOf(model, model.value) : null
+  const picked = rest.flatMap((option) => {
+    const value = hasExplicit(tx, option) ? option.value : pickedLast(tx, harness, option)
+    const typed = value === undefined ? null : typedOf(option, value)
     return typed ? [{ configId: option.id, ...typed }] : []
   })
-  return besides(shown, lastOptions(tx, harness))
+  const first = model && own ? [{ configId: model.id, ...own }] : []
+  return besides([...first, ...picked], lastOptions(tx, harness))
 }

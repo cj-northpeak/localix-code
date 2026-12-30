@@ -71,11 +71,15 @@ function useReveal(
     const parts = reveal.path.split('/')
     for (let at = 1; at < parts.length; at += 1) opener.current(parts.slice(0, at).join('/'))
   }, [reveal])
+  const shown = useRef<FileTreeProps['reveal']>(null)
   useEffect(() => {
-    if (!reveal) return
+    // Shown once: a folder opened later leaves the tree where the person has scrolled it.
+    if (!reveal || shown.current === reveal) return
     const rows = box.current?.querySelectorAll<HTMLElement>('[data-tree-path]') ?? []
     const row = Array.from(rows).find((one) => one.dataset['treePath'] === reveal.path)
-    row?.scrollIntoView({ block: 'nearest' })
+    if (row === undefined) return
+    shown.current = reveal
+    row.scrollIntoView({ block: 'nearest' })
   }, [reveal, drawn])
   return box
 }

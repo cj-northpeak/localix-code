@@ -23,6 +23,8 @@
   between questions, a letter starts an answer of your own, and Escape says no. In Wing, ⌥Space gives the keys to the question that has come up.
 - The effort you pick stays. A new session starts with the effort, mode and other settings you chose last for that agent, on any device, and a session you
   come back to keeps its own, after a restart and after a change of model too.
+- A session begun before levels were kept no longer comes back at Default: it takes the effort you chose last for its agent.
+- Opening a folder in the Files tree no longer scrolls it away to the file shown last.
 - A session you begin on your phone can use your Mac's window and apps even when no session is open there.
 - Wing shows the whole session, and you scroll it as you do in Localix Code. An answer still opens at its beginning.
 - Wing's button in the corner of the screen can be turned off in Settings › Localix Wing. An agent at work still shows there.

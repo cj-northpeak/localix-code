@@ -125,7 +125,7 @@ describe('the new chat’s options', () => {
     expect(values(driver)).toEqual({ model: 'claude-acp/smart' })
   })
 
-  test('a new session starts in the draft’s harness with its values', () => {
+  test('a new session starts in the draft’s harness with what was picked, and says nothing of the rest', () => {
     const driver = drafted()
     driver.answer('session/options', optionsFor('claude-acp', 'claude-acp/fast', [MODE, FAST]))
     driver.intent({ type: 'draft.option', option: 'mode', value: 'code' })
@@ -136,7 +136,6 @@ describe('the new chat’s options', () => {
       configOptions: [
         { configId: 'model', type: 'id', value: 'claude-acp/fast' },
         { configId: 'mode', type: 'id', value: 'code' },
-        { configId: 'fast', type: 'boolean', value: false },
       ],
       _meta: { 'ai.localix/harness': { id: 'claude-acp' } },
     })
