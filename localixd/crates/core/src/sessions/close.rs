@@ -29,7 +29,8 @@ impl Sessions {
         let Some(live) = self.live.get(id) else {
             return;
         };
-        if !live.peers.is_empty() || live.busy() || live.opening || !live.asks.is_empty() {
+        let waits = live.opening || live.again.is_some();
+        if !live.peers.is_empty() || live.busy() || waits || !live.asks.is_empty() {
             let may_cancel = (world.peers().get(from.conn))
                 .is_some_and(|peer| peer.may(Capability::SessionsCancel));
             if live.peers.is_empty() && live.running && may_cancel {

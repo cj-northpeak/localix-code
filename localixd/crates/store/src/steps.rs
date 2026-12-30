@@ -273,6 +273,24 @@ pub(crate) const STEPS: &[Step] = &[
   alter table sessions add column product text;
 ",
     },
+    Step {
+        version: 18,
+        kind: Kind::Plain,
+        sql: "
+  -- What the person chose among the session's options, by harness, as JSON
+  -- (`{\"<harness>\": {\"<option>\": {\"type\": \"id\", \"value\": \"...\"}}}`); null, nothing.
+  alter table sessions add column choices text;
+  -- The program of this machine the session is at work in, as a client last said: both or neither.
+  alter table sessions add column app_id text;
+  alter table sessions add column app_name text;
+  -- The pictures of such programs, a PNG each, the one given last at the highest place.
+  create table app_icons (
+    id text primary key not null,
+    png blob not null,
+    place integer not null
+  );
+",
+    },
 ];
 
 /// The version the last step produces: the format this daemon writes.

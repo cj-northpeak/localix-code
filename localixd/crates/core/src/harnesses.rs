@@ -49,6 +49,16 @@ pub const INITIALIZE_MS: u64 = 30_000;
 pub const ASK_MS: u64 = 60_000;
 /// How long an interactive `auth/login` may wait for a person before timing out (S6).
 pub const AUTH_ASK_MS: u64 = 10 * 60_000;
+/// What a request the harness did not answer within [`ASK_MS`] fails with.
+pub(crate) fn late() -> localixd_contracts::acp::Error {
+    localixd_contracts::acp::Error::internal_error().data("the harness did not answer in time")
+}
+
+/// Whether a request failed so: the harness said nothing of it.
+pub(crate) fn is_late(error: &localixd_contracts::acp::Error) -> bool {
+    *error == late()
+}
+
 /// How many ends within [`CRASH_WINDOW_MS`] stop a harness being started for a while.
 pub const CRASHES: usize = 3;
 /// The window ends are counted in.

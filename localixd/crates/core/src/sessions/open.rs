@@ -23,9 +23,11 @@ use localixd_contracts::stream::{
 };
 use serde_json::{Map, Value, json};
 
+use super::asked::{How, Opened, Work};
 use super::book::Bounds;
+use super::choices::Chosen;
 use super::feed::JoinFrom;
-use super::live::{How, Live, Opened, Work};
+use super::live::Live;
 use super::stream::Stream;
 use super::{Sessions, Wait, Waiting};
 use crate::effect::StoreCall;
@@ -154,10 +156,11 @@ impl Sessions {
                 return self.fail_work(world, &id, &work, error);
             };
             let mut live = Live::new(record.harness, record.harness_session, record.cwd);
-            self.recall_said(&id, &mut live);
             live.kept = record.kept;
             live.switchable = !record.kept;
             live.person_title = record.title;
+            live.chosen = Chosen::kept(record.choices);
+            self.recall_said(&id, &mut live);
             self.live.add(id.clone(), live);
         }
         self.attach(world, id, work);
@@ -168,6 +171,7 @@ impl Sessions {
         while let Some(live) = self.live.get_mut(id)
             && !live.opening
             && !live.moving
+            && live.again.is_none()
             && let Some(work) = live.queue.pop_front()
         {
             self.bring(world, id, work);

@@ -7,9 +7,10 @@ use localixd_contracts::ids::SessionId;
 use localixd_contracts::stream::TailBounds;
 
 use super::Sessions;
+use super::asked::{How, Opened};
 use super::book::Bounds;
 use super::feed::JoinFrom;
-use super::live::{How, Opened, Replay};
+use super::live::Replay;
 use super::stream::{Sent, Stream};
 use crate::machine::Caller;
 use crate::{ConnId, World};

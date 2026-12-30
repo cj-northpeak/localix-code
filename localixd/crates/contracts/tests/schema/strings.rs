@@ -10,6 +10,8 @@ const SAFE: &[u8] = b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ012345
 const HEX: &[u8] = b"0123456789abcdef";
 /// Bytes a base64 sample is made of: each bit set and clear somewhere.
 const BYTES: [u8; 6] = [0, 0xff, 0x0f, 0xf0, 0x55, 0xaa];
+/// Base64 of a PNG: its eight first bytes, then any.
+const PNG: &str = "^iVBORw0KGg(?:o=|[o-r][A-Za-z0-9+/](?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/][AQgw]==|[A-Za-z0-9+/]{2}[AEIMQUYcgkosw048]=)?)$";
 /// Base64 as an encoder writes it, padded, the unused bits of a last group zero.
 const BASE64: &str =
     "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/][AQgw]==|[A-Za-z0-9+/]{2}[AEIMQUYcgkosw048]=)?$";
@@ -68,6 +70,15 @@ pub(crate) fn patterned(rng: &mut Rng, pattern: &str, node: &Value) -> String {
             let bytes: Vec<u8> = (0..length).map(|_| rng.pick(&BYTES).to_owned()).collect();
             localixd_contracts::wire::base64::encode(&bytes)
         }
+        PNG => {
+            let length = rng.between(0, 12);
+            let mut bytes = b"\x89PNG\r\n\x1a\n".to_vec();
+            bytes.extend((0..length).map(|_| rng.pick(&BYTES).to_owned()));
+            localixd_contracts::wire::base64::encode(&bytes)
+        }
+        // A program's bundle id, and its name on one line.
+        "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$" => id(rng, b"abcXY09._-"),
+        "^[^\\u0000-\\u001f\\u007f]*$" => plain(rng, node),
         "^[a-z0-9][a-z0-9_-]{0,63}$" => id(rng, b"abc0_-"),
         // A worker's name on the board, or one that may be empty (it releases the task).
         "^[A-Za-z0-9._:-]+$" => id(rng, b"abcXY09._:-"),

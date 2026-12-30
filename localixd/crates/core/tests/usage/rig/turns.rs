@@ -3,12 +3,17 @@
 //! harness does in the daemon.
 
 use localixd_contracts::frame::{AskId, Inbound};
-use localixd_core::{ConnId, Input};
+use localixd_core::{AskFailure, ConnId, Input, ReadAnswer};
 use serde_json::{Value, json};
 
 use super::Rig;
 
 impl Rig {
+    /// The program's answer to the core's `ask`.
+    pub(crate) fn answer_ask(&mut self, ask: AskId, answer: Result<Value, AskFailure>) {
+        self.feed(Input::Read(ask, ReadAnswer::Asked(answer)));
+    }
+
     fn take(&mut self, method: &str) -> AskId {
         let at = self.asked.iter().position(|(_, of)| *of == method).unwrap();
         self.asked.remove(at).0

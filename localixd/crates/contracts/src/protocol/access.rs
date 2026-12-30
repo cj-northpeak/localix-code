@@ -108,6 +108,14 @@ const OWN: &[(&str, MethodAccess)] = &[
         needs(SessionsPrompt, Target::Session),
     ),
     (
+        "_ai.localix/session/app",
+        needs(SessionsPrompt, Target::Session),
+    ),
+    (
+        "_ai.localix/apps/icon",
+        needs(SessionsRead, Target::Nothing),
+    ),
+    (
         "_ai.localix/session/history",
         needs(SessionsRead, Target::Session),
     ),
@@ -311,6 +319,12 @@ const OWN: &[(&str, MethodAccess)] = &[
     ("_ai.localix/screens/mend", SCREENS),
     // An address of this machine's loopback: the core refuses a device that came another way.
     ("_ai.localix/screens/open", SCREENS),
+    // Whose window serves every chat's tools is a place, not a grant: a client on this machine. A
+    // chat is then served only while the device may start one where the chat is (`bridge/calls.rs`).
+    (
+        "_ai.localix/mcp/serve",
+        MethodAccess::Free("only a client on this machine, decided by the bridge (`not-here`)"),
+    ),
     // Who serves the person's own browser, and who drives it, is a device's identity, not a
     // grant: a profile given to a phone must never reach the browser on the desk.
     (

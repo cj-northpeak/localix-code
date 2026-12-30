@@ -140,6 +140,16 @@ pub struct DaemonMeta {
         skip_serializing_if = "Option::is_none"
     )]
     pub browser: Option<True>,
+    /// A client on this machine may serve its MCP server to every chat with none open
+    /// (`_ai.localix/mcp/serve`), and say what program a session is at work in
+    /// (`_ai.localix/session/app`); absent from a daemon before both.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[serde(rename = "mcpServe")]
+    pub mcp_serve: Option<True>,
     /// This machine's device id (`ext::machines::MachineId`, of its device key): with a project's
     /// or a task's id, what names it across the person's machines, the same to a client on the
     /// machine and one through the relay. Absent while the machine has no device key.

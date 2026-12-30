@@ -9,13 +9,13 @@ use rusqlite::{
     Connection, ErrorCode, OptionalExtension, Transaction, TransactionBehavior, params,
 };
 
-use crate::sessions_listed::listed_at;
+use crate::sessions_listed::{chosen_at, listed_at};
 use crate::sql::exec;
 use crate::{Error, SqliteStore, id};
 
 const BY_PAIR: &str = "select id from sessions where harness = ?1 and harness_session = ?2";
 const BY_ID: &str = "select harness, harness_session, cwd, title, kept, origin, auto_title, \
-     created_at, prompted_at, message_at, product from sessions where id = ?1";
+     created_at, prompted_at, message_at, product, app_id, app_name, choices from sessions where id = ?1";
 const INSERT: &str = "insert into sessions (id, harness, harness_session, cwd, kept, origin) \
      values (?1, ?2, ?3, ?4, 0, 'made')";
 const RANDOM: &str = "select randomblob(16)";
@@ -70,6 +70,7 @@ impl SqliteStore {
                             title: row.get(3)?,
                             kept: row.get(4)?,
                             origin: origin_of(row.get::<_, Option<String>>(5)?.as_deref()),
+                            choices: chosen_at(row, 13)?,
                             listed: listed_at(row, 6)?,
                         }))
                     })

@@ -1,4 +1,13 @@
--- user_version 17
+-- user_version 18
+
+-- table app_icons on app_icons
+CREATE TABLE app_icons (
+    id text primary key not null,
+    png blob not null,
+    place integer not null
+  )
+
+-- index sqlite_autoindex_app_icons_1 on app_icons, made by SQLite
 
 -- table favorites on favorites
 CREATE TABLE favorites (
@@ -79,7 +88,7 @@ CREATE TABLE sessions (
     -- A title the person gave it; a harness's own never overwrites it.
     title text,
     -- 1 once its harness keeps it (a turn, or the harness listed it), else 0.
-    kept integer not null, origin text check (origin in ('made', 'found')), auto_title text, created_at integer, prompted_at integer, message_at integer, system integer not null default 0 check (system in (0, 1)), aside integer not null default 0 check (aside in (0, 1)), product text,
+    kept integer not null, origin text check (origin in ('made', 'found')), auto_title text, created_at integer, prompted_at integer, message_at integer, system integer not null default 0 check (system in (0, 1)), aside integer not null default 0 check (aside in (0, 1)), product text, choices text, app_id text, app_name text,
     unique (harness, harness_session)
   )
 

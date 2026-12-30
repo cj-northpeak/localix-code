@@ -106,12 +106,20 @@ picker offers every harness however often it is opened; each client is shown the
 may use (`picker::shown_to`, `note_for`). Tests: `tests/moves/restart.rs`, `remade_props.rs`,
 `values.rs`; the conformance case `session_reopened_by_a_new_daemon` runs it over five daemons.
 
+What a person chose among a session's options outlives the harness's process, which keeps none:
+`sessions/choices.rs` is the pure model (what is remembered, followed, forgotten, and set next),
+`sessions/again.rs` sets it again, one option at a time, as the harness opens the session and after a
+model changed the others. While `Live::again` is there the session's queue waits and nobody is told of
+options. Tests: `tests/choices.rs` and `tests/choices/props.rs` (random runs: no prompt goes under an
+option the person did not choose).
+
 The MCP bridge is a module of its own below b, which owns it and says where a chat is (`bridge.rs` its state, `bridge/rpc.rs` the JSON-RPC it reads
 and answers, `bridge/calls.rs` the calls): a client's `acp` MCP servers are given to the harness
 as the bridge's `http` server where the session's params are made, `Input::Mcp` is a message the
 harness posted there, relayed to the client that last declared the server as `mcp/message`
 (`Waiting::Bridge`, its deadline `Due::Bridge`), and `Effect::Mcp` the reply the shell's listener
-(`crates/localixd/src/mcp.rs`) writes back. Tests: `tests/mcp.rs`, the model in
+(`crates/localixd/src/mcp.rs`) writes back. `bridge/serve.rs` is `_ai.localix/mcp/serve`, a server
+served to every chat before any is open. Tests: `tests/mcp.rs`, `tests/mcp_serve.rs`, the model in
 `bridge/tests.rs`, and `crates/localixd/tests/mcp.rs` through a real harness.
 
 ### The queues
@@ -130,7 +138,7 @@ person may count on).
 ### c: the index
 
 Owns `src/index.rs` and `src/index/`. Serves `session/list`, `_ai.localix/sessions/since` and
-`_ai.localix/session/rename` as `Call`; hears the sessions' own events (`sessions::Event`) through
+`_ai.localix/session/rename`, `_ai.localix/session/app` and `_ai.localix/apps/icon` as `Call`; hears the sessions' own events (`sessions::Event`) through
 `event`; sends `_ai.localix/sessions/changed` to every peer that may list the session
 (`World::tell`). It holds only the sessions the daemon made, seeded from the store
 (`Boot::listed`); no harness's own list is read (LXD-051). The cursor's epoch is `World::random`.
@@ -139,7 +147,7 @@ What is there: `src/index.rs` the machine; `index/rows.rs` the rows in list orde
 order, pages of 200 and the opaque cursor, `changes.rs` the numbered changes (the log itself is
 `src/numbered.rs`, 1,000 kept, which the work's `work/log.rs` is made of too), `own.rs` the
 sessions' own events (`Created` answered by `Event::Listed`, `Turned`, `Titled`, `Deleted`),
-`rename.rs` a person's title, `serve.rs` the two reads, `tell.rs` who hears. Tests:
+`rename.rs` a person's title, `apps.rs` the program a session is at work in, `serve.rs` the two reads, `tell.rs` who hears. Tests:
 `index/tests.rs` (pages, cursors, `Listed`, the store's list) and `index/tests/` (the first turn,
 the order, what `since` gives).
 

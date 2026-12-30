@@ -12,10 +12,14 @@
 //! session is ended, the session stays where it was with its options, and no watcher hears a thing
 //! (a refused set leaves everything unchanged, ACP v2 session config options). What asks of the session meanwhile waits in its queue; nothing waits on a period (E5).
 
+use std::collections::BTreeSet;
+
 use localixd_contracts::acp::Error;
 use localixd_contracts::ids::{HarnessId, SessionId};
 use serde_json::{Value, json};
 
+use super::again::{Again, Then};
+use super::choices::{Taken, choice_of};
 use super::wait::{MoveSetWait, MovedWait};
 use super::{Event, Sessions, Wait, Waiting, picker};
 use crate::World;
@@ -54,7 +58,7 @@ impl Sessions {
         let (harness, model) = picker::split(value);
         let own = harness == live.harness.as_str();
         let asked = Value::from(value);
-        if !(presented.first()).is_some_and(|it| super::remade::offered(it, &asked)) {
+        if !(presented.first()).is_some_and(|it| super::choices::offered(it, &asked)) {
             return Pick::Refused(if own { NOT_OFFERED } else { ELSEWHERE });
         }
         if !own {
@@ -142,7 +146,8 @@ impl Sessions {
             .filter(|(option, model)| option["currentValue"] != *model)
             .map(|(option, model)| (option["configId"].clone(), model.to_owned()));
         let Some((config, model)) = set else {
-            return self.commit(world, (from, &id), (&harness, &theirs), &made);
+            let chose = model.is_some();
+            return self.commit(world, (from, &id), (&harness, &theirs), (&made, chose));
         };
         let params =
             json!({ "sessionId": theirs, "configId": config, "type": "id", "value": model });
@@ -182,7 +187,7 @@ impl Sessions {
                 if let Some(options) = set.get("configOptions") {
                     made["configOptions"] = options.clone();
                 }
-                self.commit(world, (from, &id), (&harness, &theirs), &made);
+                self.commit(world, (from, &id), (&harness, &theirs), (&made, true));
             }
             Err(error) => {
                 close_in(world, &harness, &theirs);
@@ -203,13 +208,13 @@ impl Sessions {
 
     /// The session moves to the new harness's session under the same id: the one it left is
     /// ended, the store's id map and the list are told, every watcher hears the new options and
-    /// the asker gets them.
+    /// the asker gets them; `chose` that its model is one the person chose.
     fn commit(
         &mut self,
         world: &mut World,
         (from, id): (Caller, &SessionId),
         (harness, theirs): (&HarnessId, &str),
-        made: &Value,
+        (made, chose): (&Value, bool),
     ) {
         let Some(mut live) = self.live.remove(id) else {
             // Closed or deleted while it moved: the new harness's session is not kept either.
@@ -228,6 +233,27 @@ impl Sessions {
             .as_array()
             .cloned()
             .unwrap_or_default();
+        let model = picker::model_option(&live.options)
+            .filter(|_| chose)
+            .and_then(|model| {
+                Some((
+                    model["configId"].as_str()?,
+                    choice_of(&model["currentValue"])?,
+                ))
+            });
+        let mut settled = BTreeSet::new();
+        if let Some((config, choice)) = model {
+            settled.insert(config.to_owned());
+            let taken = Taken {
+                config,
+                choice,
+                before: &[],
+                after: &live.options,
+            };
+            live.chosen.took(harness, taken);
+        }
+        live.keep_choices(world, id);
+        let options = live.options.clone();
         live.commands = made.get("availableCommands").cloned();
         live.spoke_at = Some(world.now());
         let cwd = live.cwd.clone();
@@ -238,8 +264,9 @@ impl Sessions {
         self.learn(world, harness, made.get("configOptions"));
         self.learn_commands(world, (harness, &cwd), made.get("availableCommands"));
         rebound(world, id, (harness, theirs), cwd);
-        self.answer_options(world, id, from);
-        self.pump(world, id);
+        // It may have been there before: what the person chose there then is set again.
+        let again = Again { options, settled };
+        self.set_again(world, id, again, Then::Answered(from));
     }
 }
 

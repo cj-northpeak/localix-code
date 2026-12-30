@@ -11,11 +11,13 @@ pub(crate) fn answer(call: StoreCall) -> StoreAnswer {
             harness_session, ..
         } => StoreAnswer::Id(id_of(&harness_session)),
         StoreCall::Get(_) => StoreAnswer::Record(None),
+        StoreCall::AppIcon(_) => StoreAnswer::Icon(None),
         StoreCall::Rebind { .. }
         | StoreCall::Remove(_)
         | StoreCall::Rename { .. }
         | StoreCall::Keep(_)
         | StoreCall::Mark { .. }
+        | StoreCall::SaveAppIcon { .. }
         | StoreCall::SaveFacts { .. }
         | StoreCall::SetFavorites(_)
         | StoreCall::SetPref { .. }

@@ -18,6 +18,7 @@ use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::store::SessionRecord;
 use serde_json::{Map, Value, json};
 
+use super::choices::Chosen;
 use super::{Sessions, Wait, Waiting, picker};
 use crate::World;
 use crate::effect::StoreCall;
@@ -54,7 +55,12 @@ impl Sessions {
         // A process learning started stays for the chat this client is about to start.
         self.learn_claimed(&harness);
         if !world.pool().advertised(&harness, &["session", "options"]) {
-            let answer = self.offered(world, from.conn, (&harness, cwd), true);
+            let answer = self.offered(
+                world,
+                from.conn,
+                (&harness, cwd),
+                (true, &Chosen::default()),
+            );
             world.answer(from.conn, from.req, Ok(answer));
             // The `session/new` this composer leads to finds the harness started (`warm.rs`)
             // and, where spares are kept, a session made ahead in this folder (`spare.rs`).
@@ -87,7 +93,7 @@ impl Sessions {
     ) {
         self.learn(world, harness, answer.get("configOptions"));
         self.learn_commands(world, (harness, cwd), answer.get("availableCommands"));
-        let answer = self.offered(world, from.conn, (harness, cwd), true);
+        let answer = self.offered(world, from.conn, (harness, cwd), (true, &Chosen::default()));
         world.answer(from.conn, from.req, Ok(answer));
         // The spare made of older models was let go as this was learned: another is made.
         if !self.spares.holds(harness) {
@@ -109,21 +115,23 @@ impl Sessions {
             return world.answer(from.conn, from.req, Err(error));
         };
         let place = (&record.harness, record.cwd.as_str());
-        let answer = self.offered(world, from.conn, place, !record.kept);
+        let chosen = Chosen::kept(record.choices);
+        let answer = self.offered(world, from.conn, place, (!record.kept, &chosen));
         world.answer(from.conn, from.req, Ok(answer));
     }
 
     /// The answer: the picker and the harness's other options as `conn`'s device may use them in
-    /// `cwd`, and the commands it last offered there (else anywhere), once it offered any.
+    /// `cwd`, what was `chosen` in the session in place, and the commands it last offered there (else anywhere), once it offered any.
     fn offered(
         &self,
         world: &World,
         conn: crate::ConnId,
         (harness, cwd): (&HarnessId, &str),
-        switchable: bool,
+        (switchable, chosen): (bool, &Chosen),
     ) -> Value {
         let known = self.learned.get(harness).map_or(&[][..], Vec::as_slice);
-        let mut options = Value::Array(self.presented(world, (harness, known), switchable));
+        let known = chosen.over(harness, known);
+        let mut options = Value::Array(self.presented(world, (harness, &known), switchable));
         picker::shown_to(world, conn, cwd, &mut options);
         let mut answer = Map::new();
         answer.insert("configOptions".to_owned(), options);

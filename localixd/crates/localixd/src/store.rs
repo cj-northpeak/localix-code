@@ -165,7 +165,9 @@ fn answer(store: &mut SqliteStore, call: StoreCall) -> StoreAnswer {
         } => store
             .id_for(&harness, &harness_session, &cwd)
             .map(StoreAnswer::Id),
-        StoreCall::Get(id) => store.get(&id).map(StoreAnswer::Record),
+        StoreCall::Get(id) => store
+            .get(&id)
+            .map(|kept| StoreAnswer::Record(kept.map(Box::new))),
         StoreCall::Rebind {
             id,
             harness,
@@ -179,6 +181,10 @@ fn answer(store: &mut SqliteStore, call: StoreCall) -> StoreAnswer {
             .save_facts(&harness, &change)
             .map(|()| StoreAnswer::Done),
         StoreCall::Keep(id) => store.keep(&id).map(|()| StoreAnswer::Done),
+        StoreCall::AppIcon(app) => store.app_icon(&app).map(StoreAnswer::Icon),
+        StoreCall::SaveAppIcon { app, icon } => {
+            store.save_app_icon(&app, &icon).map(|()| StoreAnswer::Done)
+        }
         StoreCall::Mark { id, mark } => store.mark(&id, &mark).map(|()| StoreAnswer::Done),
         StoreCall::SetFavorites(favorites) => {
             store.set_favorites(&favorites).map(|()| StoreAnswer::Done)

@@ -8,6 +8,7 @@
  * of the wrong shape, does not compile.
  */
 import {
+  decodeAppMeta,
   decodeApprovalsMeta,
   decodeProviderMeta,
   decodeAt,
@@ -60,13 +61,14 @@ const userUpdate = { ...update, 'ai.localix/prompt': decodePromptMeta }
 const harness = { 'ai.localix/harness': decodeHarnessMeta }
 /** A session made or opened: also what it is for, when it is no chat. */
 const session = { ...harness, 'ai.localix/kind': decodeKindMeta }
-/** A session of the list, read or told of: also its turn, whose it is and when it moved. */
+/** A session of the list, read or told of: also its turn, whose it is, when it moved and the program it is in. */
 const listed = {
   ...harness,
   'ai.localix/turn': decodeTurnMeta,
   'ai.localix/origin': decodeOriginMeta,
   'ai.localix/times': decodeTimesMeta,
   'ai.localix/product': decodeProductKey,
+  'ai.localix/app': decodeAppMeta,
 }
 
 const carriers: CarrierDecoders = {

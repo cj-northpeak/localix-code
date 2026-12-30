@@ -7,8 +7,9 @@ use localixd_contracts::acp::{Error, ErrorCode};
 use localixd_contracts::ids::SessionId;
 use serde_json::{Value, json};
 
+use super::again::{Again, Then};
+use super::asked::{How, Opened, Work};
 use super::feed::JoinFrom;
-use super::live::{How, Opened, Work};
 use super::{Sessions, Wait, Waiting};
 use crate::World;
 use crate::machine;
@@ -61,7 +62,8 @@ impl Sessions {
         }
     }
 
-    /// The harness answered the resume: the session is open and the work it was for goes on. A
+    /// The harness answered the resume: the session is open, with its own defaults maybe, so what
+    /// the person chose is set again before anybody sees them (`again.rs`), and the work it was for goes on. A
     /// refusal of a session its harness never kept makes it anew there (`remade.rs`); of one it
     /// keeps, it is the answer, a session not found said with the daemon's id.
     pub(super) fn resumed(
@@ -73,7 +75,21 @@ impl Sessions {
     ) {
         self.disarm_open(world, id);
         match result {
-            Ok(answer) => self.opened_with(world, id, replay, &answer),
+            Ok(answer) => {
+                // What it said of its options as it opened the session holds where its answer says
+                // none.
+                let live = self.live.get_mut(id);
+                let said = live.and_then(|live| live.again.take());
+                let said = said.map(|again| again.options);
+                let Some(options) = answer["configOptions"].as_array().cloned().or(said) else {
+                    return self.opened_with(world, id, replay, &answer);
+                };
+                let again = Again {
+                    options,
+                    ..Again::default()
+                };
+                self.set_again(world, id, again, Then::Opened { replay, answer });
+            }
             Err(_) if self.live.get(id).is_some_and(|live| !live.kept) => {
                 self.remake(world, id, replay);
             }
@@ -98,6 +114,7 @@ impl Sessions {
             return;
         };
         live.opening = false;
+        live.again = None;
         live.page = None;
         let work = live.queue.pop_front();
         if replay {

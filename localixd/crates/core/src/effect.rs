@@ -9,6 +9,7 @@
 
 use std::collections::BTreeMap;
 
+use localixd_contracts::ext::apps::{AppIcon, AppId};
 use localixd_contracts::ext::models::ModelValue;
 use localixd_contracts::ext::prefs::PrefKey;
 use localixd_contracts::frame::{AskId, ToClient, ToHarness};
@@ -133,6 +134,15 @@ pub enum StoreCall {
         id: SessionId,
         /// What was learned of it.
         mark: localixd_contracts::store::Mark,
+    },
+    /// The picture kept of a program.
+    AppIcon(AppId),
+    /// Keeps a program's picture.
+    SaveAppIcon {
+        /// The program.
+        app: AppId,
+        /// Its picture.
+        icon: AppIcon,
     },
     /// Keeps the models the person starred, the whole list in its order.
     SetFavorites(Vec<ModelValue>),

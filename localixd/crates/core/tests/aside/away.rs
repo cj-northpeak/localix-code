@@ -70,6 +70,7 @@ fn every_call_that_names_a_session_is_told_there_is_none() {
         ("tool_call/cancel", of(json!({ "toolCallId": "t" }))),
         ("terminal/cancel", of(json!({ "terminalId": "t" }))),
         ("_ai.localix/session/rename", of(json!({ "title": "Mine" }))),
+        ("_ai.localix/session/app", of(json!({ "app": null }))),
         (
             "_ai.localix/session/history",
             of(json!({ "before": "Kq3vX9mT2bLw.1.0", "turns": 5 })),

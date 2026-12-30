@@ -4,7 +4,6 @@
 //! `_meta` goes to usage, after the frame itself is routed; what its `initialize` answer says there
 //! of reading sessions, to the pool.
 
-use localixd_contracts::acp::Error;
 use localixd_contracts::frame::AskId;
 use localixd_contracts::ids::HarnessId;
 use localixd_contracts::wire::Meta;
@@ -106,7 +105,7 @@ impl Core {
                 .log(Log::new(Level::Warn, "harness.ask_timed_out").with("harness", harness));
             self.world.withdraw_harness(conn, ask);
         }
-        let error = Error::internal_error().data("the harness did not answer in time");
+        let error = harnesses::late();
         self.route_reply(asked.waiting, Reply::Rpc(Err(error)));
     }
 

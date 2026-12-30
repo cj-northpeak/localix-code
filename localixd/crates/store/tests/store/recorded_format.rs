@@ -1,7 +1,7 @@
 //! A `daemon.db` in the store's current format (`tests/fixtures/recorded-format.db`:
-//! `STORE_VERSION` 17, the tables `sessions`, `harness_facts`, `favorites`, `prefs`, `projects`,
-//! `project_ids`, `work`, `work_receipts`, `work_resources`, `work_steps`, `queue` and
-//! `queue_spent`, WAL) opens here with
+//! `STORE_VERSION` 18, the tables `sessions`, `harness_facts`, `favorites`, `prefs`, `projects`,
+//! `project_ids`, `work`, `work_receipts`, `work_resources`, `work_steps`, `queue`,
+//! `queue_spent` and `app_icons`, WAL) opens here with
 //! every id, record and fact as `tests/fixtures/recorded-format.json` says it reads back: a
 //! machine's file keeps every session id a client holds across a new build, and the facts'
 //! validity rule agrees with the typed reading here, damaged rows included (a row that is not
@@ -9,6 +9,8 @@
 //!
 //! The file holds a system session left by an ended daemon (step 15), an application's own dialog
 //! (step 16), a session a product named and one whose product's key was damaged by hand (step 17),
+//! what the person chose in one session, the program it is in and that program's picture, each with
+//! one damaged by hand (step 18),
 //! three sessions (one titled, one rebound to another harness's session and so not kept by it, two
 //! kept), one removed, facts for two harnesses (options learned at a version, sign-in methods, saved in two
 //! steps), the models starred (one taken away again, one row damaged by hand), the settings kept
@@ -37,6 +39,7 @@
 use std::fs;
 use std::path::Path;
 
+use localixd_contracts::ext::apps::AppId;
 use localixd_contracts::ids::SessionId;
 use localixd_contracts::meta::ProductKey;
 use localixd_contracts::store::{Listed, Store};
@@ -85,6 +88,8 @@ pub(super) fn sessions_read_as_recorded(store: &mut SqliteStore, expected: &Valu
         let origin = recorded["origin"].as_str().unwrap_or("unknown");
         assert_eq!(serde_json::to_value(record.origin).unwrap(), origin);
         shown_as_recorded(&record.listed, recorded);
+        let chosen = serde_json::to_value(&record.choices).unwrap();
+        assert_eq!(&chosen, recorded.get("choices").unwrap_or(&json!({})));
         // The id stays the harness session's: seen again, it is not made anew.
         let again = store
             .id_for(&record.harness, &record.harness_session, "/elsewhere")
@@ -107,11 +112,12 @@ pub(super) fn sessions_read_as_recorded(store: &mut SqliteStore, expected: &Valu
     want.sort();
     assert_eq!(listed, want);
     leftover_read_as_recorded(store, expected);
+    icons_read_as_recorded(store, expected);
     let removed = SessionId::new(text(expected, "removed").to_owned());
     assert_eq!(store.get(&removed).unwrap(), None);
 }
 
-/// What the list shows of a session (step 13) and whose it is (step 17): as recorded, nothing known
+/// What the list shows of a session (step 13) and whose it is (step 17), with the program it is in (step 18): as recorded, nothing known
 /// before those steps, and nobody's where the key kept is none.
 fn shown_as_recorded(listed: &Listed, recorded: &Value) {
     let moment = |key: &str| recorded[key].as_u64();
@@ -121,6 +127,17 @@ fn shown_as_recorded(listed: &Listed, recorded: &Value) {
     assert_eq!(listed.message_at, moment("messageAt"));
     let product = listed.product.as_ref().map(ProductKey::as_str);
     assert_eq!(product, recorded["product"].as_str());
+    let app = serde_json::to_value(&listed.app).unwrap();
+    assert_eq!(&app, recorded.get("app").unwrap_or(&Value::Null));
+}
+
+/// The pictures of programs (step 18), a damaged one as none; a recording before them has none.
+fn icons_read_as_recorded(store: &SqliteStore, expected: &Value) {
+    for (id, recorded) in expected["appIcons"].as_object().into_iter().flatten() {
+        let id = AppId::try_from(id.clone()).unwrap();
+        let kept = serde_json::to_value(store.app_icon(&id).unwrap()).unwrap();
+        assert_eq!(&kept, recorded, "{id}");
+    }
 }
 
 /// The system sessions (step 15) and the applications' dialogs (step 16) are told of apart; a

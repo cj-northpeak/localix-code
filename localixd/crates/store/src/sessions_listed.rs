@@ -5,9 +5,10 @@
 //! listed. Nor is an application's own (LXD-062): a question (`system`, step 15), which a daemon that
 //! ended before it was forgotten leaves to be deleted in its harness, or a dialog (`aside`, step 16).
 
+use localixd_contracts::ext::apps::{AppId, AppMeta, AppName};
 use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::meta::{ProductKey, SessionOrigin};
-use localixd_contracts::store::{AUTO_TITLE_CHARS, Listed, Mark, SessionRecord};
+use localixd_contracts::store::{AUTO_TITLE_CHARS, Listed, Mark, SessionChoices, SessionRecord};
 use rusqlite::{Row, params};
 
 use crate::sql::{exec, rows, stored, whole};
@@ -22,7 +23,7 @@ const LISTED_MOST: i64 = 20_000;
 // whose first prompt waits in its queue (step 14) is kept by no harness yet, and is listed: the
 // prompt goes by the person's word, which they give in the chat.
 const LISTED: &str = "select id, harness, harness_session, cwd, title, auto_title, created_at, \
-     prompted_at, message_at, product, kept from sessions where origin = 'made' and system = 0 and aside = 0 \
+     prompted_at, message_at, product, app_id, app_name, choices, kept from sessions where origin = 'made' and system = 0 and aside = 0 \
      and ((kept = 1 and (prompted_at is not null or auto_title is not null or title is not null)) \
      or id in (select session from queue)) \
      order by coalesce(prompted_at, created_at) desc limit ?1";
@@ -31,6 +32,8 @@ const TITLED: &str = "update sessions set auto_title = ?1 where id = ?2";
 const PROMPTED: &str = "update sessions set prompted_at = max(coalesce(prompted_at, 0), ?1), \
      message_at = max(coalesce(message_at, 0), ?1) where id = ?2";
 const OF: &str = "update sessions set product = ?1 where id = ?2 and product is null";
+const CHOSE: &str = "update sessions set choices = ?1 where id = ?2";
+const AT: &str = "update sessions set app_id = ?1, app_name = ?2 where id = ?3";
 const SYSTEM: &str = "update sessions set system = 1 where id = ?1";
 const ASIDE: &str = "update sessions set aside = 1 where id = ?1";
 const ASIDES: &str = "select id from sessions where aside = 1 limit ?1";
@@ -56,8 +59,9 @@ impl SqliteStore {
                 harness_session: row.get(2)?,
                 cwd: row.get(3)?,
                 title: row.get(4)?,
-                kept: row.get(10)?,
+                kept: row.get(13)?,
                 origin: SessionOrigin::Made,
+                choices: chosen_at(row, 12)?,
                 listed: listed_at(row, 5)?,
             }))
         })
@@ -81,6 +85,7 @@ impl SqliteStore {
                 title: None,
                 kept: row.get(4)?,
                 origin: SessionOrigin::Made,
+                choices: SessionChoices::default(),
                 listed: Listed::default(),
             }))
         })
@@ -119,6 +124,16 @@ impl SqliteStore {
                 "keep whose a session is",
                 product.as_str().to_owned().into(),
             ),
+            Mark::Chose(choices) => (CHOSE, "keep what was chosen", choices_text(choices).into()),
+            Mark::At(app) => {
+                let app = app.as_ref();
+                let its = params![
+                    app.map(|app| app.id.as_str()),
+                    app.map(|app| app.name.as_str()),
+                    id
+                ];
+                return exec(&self.conn, AT, its, "keep the program a session is in");
+            }
             Mark::System => return exec(&self.conn, SYSTEM, [id], "keep a system session apart"),
             Mark::Aside => return exec(&self.conn, ASIDE, [id], "keep a dialog apart"),
         };
@@ -126,8 +141,20 @@ impl SqliteStore {
     }
 }
 
-/// The five list fields from `start` on; a moment that is not one (negative) or a product's key that
-/// is none, damaged by hand, reads as unknown (S4).
+/// What was chosen, as the column holds it: null for nothing.
+fn choices_text(choices: &SessionChoices) -> Option<String> {
+    let text = || serde_json::to_string(choices).ok();
+    (!choices.is_empty()).then(text).flatten()
+}
+
+/// What was chosen, from the column `at`; a text that is none, damaged by hand, reads as nothing (S4).
+pub(crate) fn chosen_at(row: &Row<'_>, at: usize) -> rusqlite::Result<SessionChoices> {
+    let text = row.get::<_, Option<String>>(at)?;
+    Ok(text.map_or_default(|text| serde_json::from_str(&text).unwrap_or_default()))
+}
+
+/// The seven list fields from `start` on; a moment that is not one (negative), a product's key or a
+/// program that is none, damaged by hand, reads as unknown (S4).
 pub(crate) fn listed_at(row: &Row<'_>, start: usize) -> rusqlite::Result<Listed> {
     let moment = |at: usize| -> rusqlite::Result<Option<u64>> {
         Ok(row.get::<_, Option<i64>>(at)?.and_then(whole))
@@ -139,6 +166,15 @@ pub(crate) fn listed_at(row: &Row<'_>, start: usize) -> rusqlite::Result<Listed>
         message_at: moment(start + 3)?,
         product: (row.get::<_, Option<String>>(start + 4)?)
             .and_then(|key| ProductKey::try_from(key).ok()),
+        app: app_of(row.get(start + 5)?, row.get(start + 6)?),
+    })
+}
+
+/// The program two columns name.
+fn app_of(id: Option<String>, name: Option<String>) -> Option<AppMeta> {
+    Some(AppMeta {
+        id: AppId::try_from(id?).ok()?,
+        name: AppName::try_from(name?).ok()?,
     })
 }
 

@@ -671,6 +671,18 @@ export interface AgentRequests {
    */
   "_ai.localix/daemon/logs/follow": { params: T.DaemonLogsFollowParams; result: T.DaemonLogsFollowResult };
   /**
+   * This connection serves the MCP server `name` to every chat of the machine from now until it closes, exactly as an `acp` server declared `ai.localix/everyChat` in a session does, with no session open: a chat that names a server of the name, one started from another device too, is served by it, asked as `mcp/message` under `<name>/<chat>`. Said twice is no error; at most 32 names a connection. Only a client on this machine may call it; any other is refused with -32003, `not-here`.
+   */
+  "_ai.localix/mcp/serve": { params: T.McpServeParams; result: T.McpServeResult };
+  /**
+   * Says which program of this machine the session is at work in now, or, with null, none. It is kept with the session, over a restart too, and told in session/list and `_ai.localix/sessions/changed` as `ai.localix/app`. What stands already changes nothing and is told to nobody. An unknown session is refused with -32002.
+   */
+  "_ai.localix/session/app": { params: T.SessionAppParams; result: T.SessionAppResult };
+  /**
+   * The picture kept of a program, by its id: the last a client gave with `_ai.localix/session/app`. The daemon keeps 128 of them, those of programs no session is in going first.
+   */
+  "_ai.localix/apps/icon": { params: T.AppsIconParams; result: T.AppsIconResult };
+  /**
    * This connection serves the machine's browser: its MCP server, under `serverId`, which every `mcp/message` relayed to it names. The last connection to say so serves it, until it closes. Only the device `browser` (an extension the browser started the daemon for) may call it; any other is refused with -32003.
    */
   "_ai.localix/browser/serve": { params: T.BrowserServeParams; result: T.BrowserServeResult };
@@ -1248,6 +1260,10 @@ export interface MetaKeys {
    * On capabilities._meta of the initialize params (v1: clientCapabilities._meta): the product the client is, whose the sessions it makes are; each session/list entry and the session of _ai.localix/sessions/changed: the product that made the session; absent when none was said.
    */
   "ai.localix/product": T.ProductMeta | T.ProductKey;
+  /**
+   * On each session/list entry and the session of _ai.localix/sessions/changed: the program of this machine the session is at work in, as a client last said; absent when none.
+   */
+  "ai.localix/app": T.AppMeta;
 }
 
 /** The types whose own `_meta` carries keys of the protocol: each with those keys. */
@@ -1257,8 +1273,8 @@ export interface MetaCarriers {
   "ClientCapabilities": { "ai.localix/protocol"?: T.ProtocolMeta; "ai.localix/terminals"?: T.TerminalsMeta; "ai.localix/state"?: T.StateMeta; "ai.localix/product"?: T.ProductMeta };
   "NewSessionResponse": { "ai.localix/harness"?: T.HarnessMeta; "ai.localix/kind"?: T.KindMeta };
   "ResumeSessionResponse": { "ai.localix/harness"?: T.HarnessMeta; "ai.localix/page"?: T.PageMeta; "ai.localix/queue"?: T.Queue; "ai.localix/kind"?: T.KindMeta };
-  "SessionInfo": { "ai.localix/harness"?: T.HarnessMeta; "ai.localix/turn"?: T.TurnMeta; "ai.localix/origin"?: T.OriginMeta; "ai.localix/times"?: T.TimesMeta; "ai.localix/product"?: T.ProductKey };
-  "SessionEntry": { "ai.localix/harness"?: T.HarnessMeta; "ai.localix/turn"?: T.TurnMeta; "ai.localix/origin"?: T.OriginMeta; "ai.localix/times"?: T.TimesMeta; "ai.localix/product"?: T.ProductKey };
+  "SessionInfo": { "ai.localix/harness"?: T.HarnessMeta; "ai.localix/turn"?: T.TurnMeta; "ai.localix/origin"?: T.OriginMeta; "ai.localix/times"?: T.TimesMeta; "ai.localix/product"?: T.ProductKey; "ai.localix/app"?: T.AppMeta };
+  "SessionEntry": { "ai.localix/harness"?: T.HarnessMeta; "ai.localix/turn"?: T.TurnMeta; "ai.localix/origin"?: T.OriginMeta; "ai.localix/times"?: T.TimesMeta; "ai.localix/product"?: T.ProductKey; "ai.localix/app"?: T.AppMeta };
   "SessionConfigSelectGroup": { "ai.localix/harness"?: T.HarnessMeta };
   "NewSessionRequest": { "ai.localix/harness"?: T.HarnessPick; "ai.localix/kind"?: T.SessionKind };
   "SessionOptionsRequest": { "ai.localix/harness"?: T.HarnessPick };

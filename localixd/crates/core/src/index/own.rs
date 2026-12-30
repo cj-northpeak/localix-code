@@ -175,6 +175,7 @@ impl Index {
                 .as_ref()
                 .map_or_else(|| Some(now.clone()), |before| before.created_at.clone()),
             origin,
+            app: before.as_ref().and_then(|before| before.app.clone()),
             // Whose it is is said once, as the store keeps it.
             product: (before.and_then(|before| before.product)).or_else(|| product.cloned()),
         };

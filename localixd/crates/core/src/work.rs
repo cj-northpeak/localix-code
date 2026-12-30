@@ -345,7 +345,7 @@ impl Machine for Work {
                 self.rooted(world, from, *then, read);
             }
             (Waiting::Chat { from, then }, Reply::Store(StoreAnswer::Record(record))) => {
-                self.chat_found(world, from, *then, record);
+                self.chat_found(world, from, *then, record.map(|kept| *kept));
             }
             (Waiting::Kept(kept), reply) => {
                 let done = matches!(reply, Reply::Store(StoreAnswer::Done));

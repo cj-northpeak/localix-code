@@ -11,6 +11,7 @@ use localixd_contracts::ids::SessionId;
 use localixd_contracts::wire::Meta;
 use serde_json::{Value, json};
 
+use super::again::{Heard, Then};
 use super::call::{HarnessNote, Update};
 use super::kinds::Kind;
 use super::live::Replay;
@@ -67,6 +68,15 @@ impl Sessions {
         if let Some(live) = self.live.get_mut(&id) {
             live.spoke_at = Some(world.now());
             self.settle_later(world, &id);
+        }
+        if kind == Kind::Options
+            && let Some(live) = self.live.get_mut(&id)
+        {
+            match live.hears_options(world, &id, &update.update) {
+                Heard::Told => {}
+                Heard::Held => return,
+                Heard::Again(again) => return self.set_again(world, &id, again, Then::Told),
+            }
         }
         let retitled = kind == Kind::Info && self.titled(world, &id, &update.update);
         let subagent = self

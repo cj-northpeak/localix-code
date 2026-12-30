@@ -4,8 +4,9 @@
 
 use localixd_contracts::acp::{Error, ErrorCode};
 
+use super::initial::Initial;
 use super::moves::close_in;
-use super::wait::{InitialWait, MadeWait, SparedWait};
+use super::wait::{MadeWait, SparedWait};
 use super::{Sessions, Wait};
 use crate::World;
 use crate::effect::{Level, Log};
@@ -22,8 +23,8 @@ fn caller(wait: &Wait) -> Option<Caller> {
         Wait::Moved(moved) => Some(moved.from),
         Wait::MoveSet(move_set) => Some(move_set.from),
         Wait::Deleted(deleted) => Some(deleted.from),
-        Wait::Configured { from, .. }
-        | Wait::Deleting { from, .. }
+        Wait::Configured(configured) => Some(configured.from),
+        Wait::Deleting { from, .. }
         | Wait::Passed { from }
         | Wait::Optioned { from, .. }
         | Wait::OptionsOf { from, .. }
@@ -34,7 +35,7 @@ fn caller(wait: &Wait) -> Option<Caller> {
         Wait::Resumed { .. }
         | Wait::Read { .. }
         | Wait::Remade { .. }
-        | Wait::Reset(_)
+        | Wait::Again(_)
         | Wait::Written
         | Wait::Cleared(_)
         | Wait::Learned { .. }
@@ -81,7 +82,7 @@ impl Sessions {
                 self.stored(world, *stored, &id);
             }
             (Wait::Found { id, work }, Reply::Store(StoreAnswer::Record(record))) => {
-                self.found(world, id, *work, record);
+                self.found(world, id, *work, record.map(|kept| *kept));
             }
             (Wait::Resumed { id, replay }, Reply::Rpc(result)) => {
                 self.resumed(world, &id, replay, result);
@@ -95,7 +96,7 @@ impl Sessions {
                 },
                 Reply::Rpc(result),
             ) => self.remade(world, (&id, &harness, replay), result),
-            (Wait::Reset(reset), Reply::Rpc(result)) => self.reset(world, *reset, result),
+            (Wait::Again(again), Reply::Rpc(result)) => self.was_again(world, *again, result),
             (wait @ Wait::Prompted(_), Reply::Rpc(result)) => {
                 self.prompted(world, wait, result);
             }
@@ -107,13 +108,13 @@ impl Sessions {
                     world.answer(from.conn, from.req, Ok(serde_json::json!({})));
                 }
             }
-            (Wait::Configured { from, id }, Reply::Rpc(result)) => {
-                self.configured(world, from, &id, result);
+            (Wait::Configured(configured), Reply::Rpc(result)) => {
+                self.configured(world, *configured, result);
             }
             (Wait::Moved(moved), Reply::Rpc(result)) => self.moved(world, *moved, result),
             (Wait::MoveSet(set), Reply::Rpc(result)) => self.move_set(world, *set, result),
             (Wait::Deleting { from, id, aside }, Reply::Store(StoreAnswer::Record(record))) => {
-                self.deleting(world, (from, aside), &id, record);
+                self.deleting(world, (from, aside), &id, record.map(|kept| *kept));
             }
             (Wait::Deleted(deleted), Reply::Rpc(Ok(_))) => self.deleted(world, *deleted),
             // A harness that has no such method keeps what it has; the daemon's session goes all
@@ -188,11 +189,10 @@ impl Sessions {
                     kind,
                 } = *made;
                 let making = (from, harness, cwd, mcp, kind);
-                Self::apply_initial(world, making, answer, initial);
+                Self::apply_initial(world, making, answer, Initial::of(initial));
             }
             (Wait::Initial(initial), Reply::Rpc(result)) => {
-                let InitialWait { making, made, rest } = *initial;
-                Self::initial_set(world, (making, made, rest), result);
+                Self::initial_set(world, *initial, result);
             }
             (Wait::Passed { from }, Reply::Rpc(Ok(answer))) => {
                 world.answer(from.conn, from.req, Ok(answer));
@@ -211,7 +211,7 @@ impl Sessions {
                 self.spared(world, (&harness, cwd, mcp), result);
             }
             (Wait::OptionsOf { from, id }, Reply::Store(StoreAnswer::Record(record))) => {
-                self.options_of_record(world, from, &id, record);
+                self.options_of_record(world, from, &id, record.map(|kept| *kept));
             }
             (wait, reply) => return Some((wait, reply)),
         }

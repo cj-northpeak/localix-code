@@ -10,13 +10,16 @@
 //! (`prompt_keys.rs`); a session nobody watches stays open in its harness within a count
 //! (`held.rs`). Nothing here waits on a period (E5): every wait is one of the moments [`Due`] names.
 
+mod again;
 mod announced;
 #[cfg(test)]
 mod announced_props;
+mod asked;
 mod asks;
 mod book;
 mod call;
 mod cancelled;
+mod choices;
 mod close;
 mod commands;
 mod delete;
@@ -293,6 +296,7 @@ impl Machine for Sessions {
                     raw,
                 );
             }
+            Call::Serve(serve) => self.bridge.serve(world, from, serve),
             Call::BrowserServe(serve) => self.bridge.browser_serve(world, from, serve),
             Call::BrowserCall(call) => self.bridge.browser_call(world, from, *call),
         }

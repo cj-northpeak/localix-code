@@ -28,6 +28,7 @@ fn one_stable_id_per_harness_session(store: &mut impl FullStore) {
         title: None,
         kept: false,
         origin: SessionOrigin::Made,
+        choices: localixd_contracts::store::SessionChoices::default(),
         listed: localixd_contracts::store::Listed::default(),
     };
     assert_eq!(store.get(&id).unwrap(), Some(record));

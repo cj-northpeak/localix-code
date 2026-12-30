@@ -35,7 +35,29 @@
       "autoTitle": "Fix the cart totals",
       "createdAt": 1797000000000,
       "promptedAt": 1797000300000,
-      "messageAt": 1797000420000
+      "messageAt": 1797000420000,
+      "choices": {
+        "claude-code": {
+          "effort": {
+            "type": "id",
+            "value": "max"
+          },
+          "fast": {
+            "type": "boolean",
+            "value": true
+          }
+        },
+        "codex": {
+          "model": {
+            "type": "id",
+            "value": "deep"
+          }
+        }
+      },
+      "app": {
+        "id": "com.example.Sheets",
+        "name": "Sheets"
+      }
     },
     {
       "id": "8a3f1e6b-2c4d-4b7e-8f90-1a2b3c4d5e6f",
@@ -374,5 +396,9 @@
       "sent": false,
       "keptUntil": 1765686402000
     }
-  ]
+  ],
+  "appIcons": {
+    "com.example.Sheets": "iVBORw0KGgoAAQ==",
+    "com.example.Broken": null
+  }
 }

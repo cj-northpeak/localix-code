@@ -1,7 +1,7 @@
 //! The store port: what the daemon keeps on the machine and nowhere else (D5): which harness
 //! session each of its session ids stands for and whether the harness keeps it yet, the titles
 //! people gave, the models they starred, the settings their clients keep, the projects they
-//! opened, their work (each project's identity, each task, a day's receipts of changes), the
+//! opened, what they chose in each session and the program it is at work in, their work (each project's identity, each task, a day's receipts of changes), the
 //! prompts that wait in their sessions' queues, and
 //! each harness's last facts (its options, slash commands, sign-in methods and plan
 //! windows).
@@ -10,15 +10,18 @@
 
 use serde::{Deserialize, Serialize};
 
+mod choices;
 mod queue;
 mod work;
 
+pub use choices::{CHOICE_BYTES, CHOICES_MOST, Choice, Choices, SessionChoices};
 pub use queue::{QueueKept, QueueRow, QueueWrite, SpentKey};
 pub use work::{
     Chat, ProjectIdentity, Receipt, TaskStep, WorkChange, WorkKept, WorkRecord, WorkWrite,
 };
 
 use crate::acp::{AuthMethod, AvailableCommand, SessionConfigOption};
+use crate::ext::apps::{AppIcon, AppId, AppMeta};
 use crate::ext::models::ModelValue;
 use crate::ext::prefs::{PrefKey, Prefs};
 use crate::ext::usage::UsageWindow;
@@ -58,6 +61,8 @@ pub struct SessionRecord {
     /// Where it came from: made through the daemon ([`Store::id_for`]), found in its harness's
     /// list by a daemon that still read one (LXD-051), or kept before the store said (`unknown`).
     pub origin: SessionOrigin,
+    /// What the person chose among its options, by harness.
+    pub choices: SessionChoices,
     /// What the list shows of it (D5, LXD-051): nothing known for a row kept before step 13.
     pub listed: Listed,
 }
@@ -77,6 +82,8 @@ pub struct Listed {
     pub message_at: Option<u64>,
     /// The product that made it (LXD-065), by the key it said; none said none.
     pub product: Option<ProductKey>,
+    /// The program it is at work in, as a client last said.
+    pub app: Option<AppMeta>,
 }
 
 /// The most characters a session's own title keeps.
@@ -99,6 +106,10 @@ pub enum Mark {
     Messaged(u64),
     /// It was made by this product (LXD-065): kept once, never changed.
     Of(ProductKey),
+    /// What the person chose among its options, the whole of it.
+    Chose(SessionChoices),
+    /// The program it is at work in from now, or none.
+    At(Option<AppMeta>),
     /// It is a system session (LXD-062): never in the list, and gone by [`Store::leftover`].
     System,
     /// It is an application's own dialog (LXD-062): never in the list, told by [`Store::asides`].
@@ -268,6 +279,20 @@ pub trait Store: Send {
     /// # Errors
     /// [`StoreError::Backend`] when the database refuses the write.
     fn mark(&mut self, id: &SessionId, mark: &Mark) -> Result<(), StoreError>;
+
+    /// The picture kept of a program, if one is.
+    ///
+    /// # Errors
+    /// [`StoreError::Backend`] when the database refuses the read.
+    fn app_icon(&self, app: &AppId) -> Result<Option<AppIcon>, StoreError>;
+
+    /// Keeps a program's picture over the one it had. Past
+    /// [`APP_ICONS_MOST`](crate::ext::apps::APP_ICONS_MOST) those of programs no session is in go
+    /// first, the one given longest ago before the others.
+    ///
+    /// # Errors
+    /// [`StoreError::Backend`] when the database refuses the write.
+    fn save_app_icon(&mut self, app: &AppId, icon: &AppIcon) -> Result<(), StoreError>;
 
     /// Keeps the title a person gave a session. An unknown id is left alone.
     ///

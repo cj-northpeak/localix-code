@@ -106,6 +106,9 @@ impl Index {
             let product = product.as_str().into();
             meta.insert(MetaKey::Product.as_str().to_owned(), product);
         }
+        if let Some(Ok(app)) = row.app.as_ref().map(serde_json::to_value) {
+            meta.insert(MetaKey::App.as_str().to_owned(), app);
+        }
         let times = TimesMeta {
             created_at: row.created_at.clone(),
             prompted_at: row.order_at.clone(),

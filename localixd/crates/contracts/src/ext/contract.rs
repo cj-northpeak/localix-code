@@ -5,6 +5,7 @@
 
 use crate::access::{ACCESS_REFUSED, AccessRefusal, Decision, DeviceGrant};
 use crate::ext::account::{AuthAttempt, AuthEnded, LocalixAccount};
+use crate::ext::apps::{AppMeta, SessionApp};
 use crate::ext::asked::AccessAsk;
 use crate::ext::browser::{BrowserRefusal, NO_BROWSER};
 use crate::ext::computer::{COMPUTER_REFUSED, ComputerRefusal};
@@ -95,6 +96,7 @@ pub fn visit(visit: &mut impl Visit) {
     visit.shape::<Project>("Project");
     work_shapes(visit);
     visit.shape::<SessionEntry>("SessionEntry");
+    visit.shape::<SessionApp>("SessionApp");
     visit.shape::<QueuedPrompt>("QueuedPrompt");
     visit.shape::<Open<QueuedState>>("QueuedState");
     visit.shape::<QueueHeld>("QueueHeld");
@@ -192,4 +194,5 @@ fn each_meta(visit: &mut impl Visit) {
     visit.meta::<KindMeta>(MetaKey::Kind, "KindMeta");
     visit.meta::<ProductMeta>(MetaKey::Product, "ProductMeta");
     visit.meta::<ProductKey>(MetaKey::Product, "ProductKey");
+    visit.meta::<AppMeta>(MetaKey::App, "AppMeta");
 }

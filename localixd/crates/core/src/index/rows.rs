@@ -5,6 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Bound;
 
+use localixd_contracts::ext::apps::AppMeta;
 use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::meta::{ProductKey, SessionOrigin};
 use localixd_contracts::time::Timestamp;
@@ -37,6 +38,8 @@ pub(crate) struct Row {
     pub(crate) origin: SessionOrigin,
     /// The product that made it (`ai.localix/product`, LXD-065).
     pub(crate) product: Option<ProductKey>,
+    /// The program it is at work in (`ai.localix/app`).
+    pub(crate) app: Option<AppMeta>,
 }
 
 impl Row {
@@ -75,6 +78,7 @@ impl Row {
             created_at,
             origin: record.origin,
             product: listed.product.clone(),
+            app: listed.app.clone(),
         }
     }
 }

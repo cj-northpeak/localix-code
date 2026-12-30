@@ -4,9 +4,9 @@
 use std::collections::BTreeMap;
 
 use localixd_contracts::ext::harnesses::{HarnessSource, HarnessStateKind, HarnessSummary};
-use localixd_contracts::frame::AskId;
+use localixd_contracts::frame::{AskId, Inbound};
 use localixd_contracts::ids::HarnessId;
-use localixd_core::{HarnessConn, HarnessEntry, Launch};
+use localixd_core::{HarnessConn, HarnessEntry, Input, Launch};
 use serde_json::Value;
 
 /// A request the harness was sent and not answered yet.
@@ -45,5 +45,23 @@ pub(crate) fn entry(id: &str, sessions_dir: Option<&str>) -> HarnessEntry {
         }),
         sessions_dir: sessions_dir.map(str::to_owned),
         checked: localixd_core::Checked::default(),
+    }
+}
+
+impl super::Rig {
+    /// The harness refuses a request with `code` and `message`.
+    pub(crate) fn refuse(&mut self, asked: &Asked, code: i32, message: &str) {
+        let error = localixd_contracts::acp::Error::new(code, message.to_owned());
+        self.feed(Input::from_harness(
+            asked.conn,
+            Inbound::Answer {
+                ask: asked.ask,
+                result: Err(error),
+            },
+        ));
+    }
+
+    pub(crate) fn was_asked(&self, method: &str) -> bool {
+        self.asked.iter().any(|asked| asked.method == method)
     }
 }

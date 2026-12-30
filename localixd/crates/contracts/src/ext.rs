@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use crate::wire::{Meta, present};
 
 pub mod account;
+pub mod apps;
 pub mod asked;
 pub mod browser;
 pub mod computer;
@@ -28,6 +29,7 @@ pub mod harnesses;
 pub mod machine;
 pub mod machines;
 pub mod manage;
+pub mod mcp;
 pub mod methods;
 pub mod models;
 pub mod notifications;

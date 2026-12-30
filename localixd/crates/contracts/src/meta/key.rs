@@ -58,6 +58,8 @@ pub enum MetaKey {
     EveryChat,
     /// [`super::LeftMeta`] on a step's update whose heavy parts stay with the daemon.
     Left,
+    /// [`crate::ext::apps::AppMeta`] on each `session/list` entry of a session at work in a program.
+    App,
     /// [`super::TimesMeta`] on each `session/list` entry.
     Times,
     /// [`super::ChatMeta`] on a question a subagent asks in a session of its own.
@@ -70,7 +72,7 @@ pub enum MetaKey {
 
 impl MetaKey {
     /// Every key, in the contract's order (`META`).
-    pub const ALL: [Self; 27] = [
+    pub const ALL: [Self; 28] = [
         Self::Harness,
         Self::Daemon,
         Self::Protocol,
@@ -98,6 +100,7 @@ impl MetaKey {
         Self::Queue,
         Self::Kind,
         Self::Product,
+        Self::App,
     ];
 
     /// The key as `_meta` holds it.
@@ -131,6 +134,7 @@ impl MetaKey {
             Self::Queue => "ai.localix/queue",
             Self::Kind => "ai.localix/kind",
             Self::Product => "ai.localix/product",
+            Self::App => "ai.localix/app",
         }
     }
 }

@@ -7,8 +7,8 @@ use localixd_contracts::ids::SessionId;
 use serde_json::Value;
 
 use super::Event;
+use super::asked::Work;
 use super::event::Prompted;
-use super::live::Work;
 use crate::World;
 use crate::machine::{self, Caller};
 

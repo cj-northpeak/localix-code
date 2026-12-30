@@ -309,9 +309,13 @@ impl Daemon {
             title: None,
             kept: true,
             origin: localixd_contracts::meta::SessionOrigin::Found,
+            choices: localixd_contracts::store::SessionChoices::default(),
             listed: localixd_contracts::store::Listed::default(),
         };
-        self.feed(Input::Store(ask, StoreAnswer::Record(Some(record))));
+        self.feed(Input::Store(
+            ask,
+            StoreAnswer::Record(Some(Box::new(record))),
+        ));
     }
 
     /// Answers the store's read of `id` with `answer` (missing or failed).

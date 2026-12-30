@@ -41,6 +41,7 @@ fn row(id: u16, moment: u8) -> Row {
         created_at: None,
         origin: localixd_contracts::meta::SessionOrigin::Made,
         product: None,
+        app: None,
     }
 }
 
@@ -188,6 +189,7 @@ fn a_list_kept_by_the_store_is_seeded_in_its_order() {
         title: None,
         kept: true,
         origin: localixd_contracts::meta::SessionOrigin::Made,
+        choices: localixd_contracts::store::SessionChoices::default(),
         listed,
     };
     let at = |created: u64, prompted: Option<u64>| Listed {
@@ -196,6 +198,7 @@ fn a_list_kept_by_the_store_is_seeded_in_its_order() {
         prompted_at: prompted,
         message_at: prompted.map(|at| at + 5),
         product: None,
+        app: serde_json::from_value(json!({ "id": "app.editor", "name": "Editor" })).ok(),
     };
     let index = Index::default().seeded(&[
         record("made-late", at(3_000, None)),
@@ -213,6 +216,8 @@ fn a_list_kept_by_the_store_is_seeded_in_its_order() {
         .get(&SessionId::new("written-in".to_owned()))
         .unwrap();
     assert_eq!(row.title.as_deref(), Some("A title"));
+    let app = serde_json::to_value(&row.app).unwrap();
+    assert_eq!(app, json!({ "id": "app.editor", "name": "Editor" }));
     assert_eq!(
         row.updated_at.as_str(),
         "1970-01-01T00:00:05.005Z",

@@ -46,6 +46,8 @@ pub(crate) struct Rig {
     pub(crate) notified: Vec<(&'static str, Value)>,
     pub(crate) got: BTreeMap<ConnId, Vec<Got>>,
     pub(crate) records: BTreeMap<String, SessionRecord>,
+    /// The pictures of programs as the store keeps them.
+    pub(crate) icons: crate::seen::Icons,
     /// The sessions' queues as the store keeps them.
     pub(crate) queues: localixd_contracts::store::QueueKept,
     /// The machine's session files by path, as a print read finds them; the paths read, in order.
@@ -152,6 +154,7 @@ impl Rig {
             notified: Vec::new(),
             got: BTreeMap::new(),
             records: BTreeMap::new(),
+            icons: BTreeMap::new(),
             queues: localixd_contracts::store::QueueKept::default(),
             prints: BTreeMap::new(),
             printed: Vec::new(),
@@ -350,10 +353,6 @@ impl Rig {
                 )
             });
         self.asked.remove(at)
-    }
-
-    pub(crate) fn was_asked(&self, method: &str) -> bool {
-        self.asked.iter().any(|asked| asked.method == method)
     }
 
     /// The harness answers a request.

@@ -233,8 +233,10 @@ params is refused with `-32602`, and the reason names the field.
 daemon, not an advertisement) is what the daemon says of itself and of this connection: its version,
 the protocol number, every harness as a name and an icon to show, the device's whole grant, and
 `browser: true` when it offers the machine's browser ([`_ai.localix/browser/serve` and
-`browser/call`](#_ailocalixbrowserserve-and-browsercall); absent from a daemon before it), and
-`machine`: this machine's device id (32 hex characters, the first 16 bytes of SHA-256 of its
+`browser/call`](#_ailocalixbrowserserve-and-browsercall); absent from a daemon before it),
+`mcpServe: true` when it takes [`_ai.localix/mcp/serve`](#_ailocalixmcpserve) and, from the same
+version on, the program a session is at work in ([`_ai.localix/session/app`](#_ailocalixsessionapp)),
+and `machine`: this machine's device id (32 hex characters, the first 16 bytes of SHA-256 of its
 device key, as `_ai.localix/machines/list` gives other machines), the same to a client on the
 machine and to one through the relay and kept across restarts, absent while the machine has no
 device key. A project is named across the person's machines by `(machine, projectId)` and a task
@@ -274,7 +276,8 @@ by `(machine, projectId, workId)`. A client hides what the grant denies.
     },
     "folders": ["/home/ana/shop"]
   },
-  "browser": true
+  "browser": true,
+  "mcpServe": true
 }
 ```
 
@@ -406,7 +409,8 @@ device started and named one of the same name in too, by `"ai.localix/everyChat"
 server's `_meta`: an application's window on the desk, where a chat begun on a phone finds its
 tools. From then until it closes it is asked for such a chat's calls under the id `<name>/<chat>`,
 before a client elsewhere that declared the server and after one on this machine that declared it
-in that very chat. From any other device the key says nothing. A client that names the server with
+in that very chat. From any other device the key says nothing. An application with no chat open says the same with
+[`_ai.localix/mcp/serve`](#_ailocalixmcpserve). A client that names the server with
 `false` there serves it to nobody, that chat no more if it did before: its chat is given the server, and
 the application's window that serves every chat is asked for it, as for a small window of the same
 application.
@@ -568,6 +572,31 @@ A harness that cannot open the session or refuses the model answers with its own
 session is ended and nothing else changes, as a refused set must. Setting any option needs
 `sessions.configure`. A boolean option is set with `"type": "boolean"`.
 
+#### What a person chose stays
+
+A harness keeps a session's history, not its options: when it opens the session again, after its
+process ended or the daemon was started anew, the session has the harness's own defaults. So the daemon
+remembers each option a client set (`session/set_config_option`, or `configOptions` in `session/new`)
+once the harness took it, and sets it again whenever the harness opens the session. It keeps
+the choices with the session, for each harness it was in, and deletes them with it.
+
+- They are set before anything else is asked of the session, so no prompt runs under an option the
+  person did not choose, and the clients are told the options once, as they are in the end. A session
+  opened from memory shows the choices from the first answer.
+- Another model often puts the other options at its own defaults: those the person chose are set
+  again where the new model offers the value. A value it does not offer stays remembered, and is
+  set once a model that offers it is chosen.
+- When the harness changes an option itself while it has the session open (an agent that leaves its
+  plan mode, say), the choice of that option is what it is now. An option nobody set is never
+  remembered: it is as the harness has it.
+- A value the harness refuses is forgotten, with a line in the log (`session.choice_refused`), and
+  what was asked goes on. One it did not answer in time is tried at the next opening.
+
+This holds for a mode under which the agent acts without asking (`ai.localix/approvals`: `false`)
+as for any other. Once a person set it in a session, it is set again there with no client connected
+(a prompt that waited in the queue goes by itself), until a person or the harness changes it. No
+other session gets it, and the daemon never chooses one itself.
+
 ### A prompt and its turn
 
 `session/prompt` is answered as soon as the harness has taken the prompt, with the `messageId`
@@ -704,7 +733,8 @@ The list is ordered by when the person last wrote in a session, newest first: a 
 the top when a prompt is sent in it, and never on an answer, a turn's end, a title or an opening.
 Each entry's `updatedAt` is when its last message came, the time to show; its `_meta` names its
 harness, its turn's state, `ai.localix/origin` (`made`), the product that made it
-(`ai.localix/product`, where one said its key) and `ai.localix/times`: `promptedAt` (the
+(`ai.localix/product`, where one said its key), the program it is at work in (`ai.localix/app`, where
+a client said one) and `ai.localix/times`: `promptedAt` (the
 list's order) and `createdAt` (none for a session made before the daemon kept it). The answer's
 `_meta` `ai.localix/list` carries the list's cursor:
 
@@ -913,9 +943,9 @@ name = "Phone"
 profile = "reviewer"
 ```
 
-Two methods belong to one device rather than to a capability, whatever `access.toml` grants:
+Three methods belong to one device rather than to a capability, whatever `access.toml` grants:
 `_ai.localix/browser/serve` only to `browser`, the extension the daemon was started for, and
-`_ai.localix/browser/call` only to `local`, the person at this machine. A phone or a page given
+`_ai.localix/browser/call` and `_ai.localix/mcp/serve` only to `local`, the person at this machine. A phone or a page given
 the `owner` profile still never drives the Chrome on the desk. Any other device is refused
 `-32003` with the reason `not-granted` and no capability.
 
@@ -1550,6 +1580,34 @@ session later. `-32002` for a session the daemon does not know. Needs `sessions.
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":37,"method":"_ai.localix/session/rename","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","title":"Fix the checkout page"}}
 {"jsonrpc":"2.0","id":37,"result":{}}
+```
+
+### `_ai.localix/session/app`
+
+The program of this machine a session is at work in: an application whose window the person has the
+agent beside, say. `app` is its `id` (what the system calls it: letters, digits, `.`, `_` and `-`, at
+most 128), its `name` (one line of at most 64 characters) and, where the client has it, its `icon`, a
+PNG in base64 of at most 24 KiB; `null` says the session is at work in none now. The daemon keeps it
+with the session, tells the list (`updated`, the entry's `ai.localix/app`, without the picture)
+and answers `{}`. It neither moves the session in the list nor changes `updatedAt`. Said again as it
+stands, nobody is told. `-32002` for a session the daemon does not know. Needs `sessions.prompt`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":38,"method":"_ai.localix/session/app","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","app":{"id":"org.example.editor","name":"Editor","icon":"iVBORw0KGgo="}}}
+{"jsonrpc":"2.0","id":38,"result":{}}
+{"jsonrpc":"2.0","id":39,"method":"_ai.localix/session/app","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","app":null}}
+{"jsonrpc":"2.0","id":39,"result":{}}
+```
+
+### `_ai.localix/apps/icon`
+
+The picture kept of a program by its id, in base64, or `null` for one with none. The daemon keeps one
+for each program, the last it was given, and 128 at most: past that, those no session is at work in go
+first, the oldest before the newer. Needs `sessions.read`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":40,"method":"_ai.localix/apps/icon","params":{"id":"org.example.editor"}}
+{"jsonrpc":"2.0","id":40,"result":{"icon":"iVBORw0KGgo="}}
 ```
 
 ### `_ai.localix/session/history`
@@ -2364,6 +2422,25 @@ in no such form would be written as it is, so a field that may carry one is name
 {"jsonrpc":"2.0","id":54,"result":{}}
 ```
 
+### `_ai.localix/mcp/serve`
+
+An application's window serves an MCP server to every chat here with none of its own open: what
+`"ai.localix/everyChat": true` says on a server of a chat
+([MCP servers a client serves](#mcp-servers-a-client-serves-acp)), said by the connection itself,
+once after `initialize`, until it closes. So a chat begun on a phone, which names a server of the
+same `name`, finds the window's tools though the window is at its first page.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":47,"method":"_ai.localix/mcp/serve","params":{"name":"window","serverId":"window/app"}}
+{"jsonrpc":"2.0","id":47,"result":{}}
+```
+
+A chat's calls come as `mcp/message` with the id `<name>/<chat>`, as for any chat the connection did
+not declare the server in, never with the `serverId` said here. Said twice it changes nothing. A
+connection serves at most 32 servers so; one more is `-32602`. It is for a client on this machine
+alone: any other is refused `-32003`, `data.reason` `not-here`. `initialize` says `mcpServe: true` in
+`ai.localix/daemon` where the daemon takes it.
+
 ### `_ai.localix/browser/serve` and `browser/call`
 
 The machine's browser: the MCP server a browser's extension serves (its tabs, pages, clicks and
@@ -2892,6 +2969,7 @@ names.
 | `ai.localix/origin`    | each list entry, and the session of `_ai.localix/sessions/changed`: where the session came from                                                              |
 | `ai.localix/kind`      | `session/new` params: what the session is for; the `session/new` and `session/resume` results of one that is no chat                                          |
 | `ai.localix/product`   | `capabilities._meta` of a client's `initialize`: the product it is; each list entry, and the session of `_ai.localix/sessions/changed`: whose it is           |
+| `ai.localix/app`       | each list entry, and the session of `_ai.localix/sessions/changed`: the program it is at work in                                                             |
 | `ai.localix/list`      | the `session/list` result                                                                                                                                    |
 | `ai.localix/cursor`    | the params of every `session/update` the daemon sends a watcher, and of `replay_complete`                                                                    |
 | `ai.localix/at`        | the params of every numbered `session/update`                                                                                                                |
@@ -2978,6 +3056,13 @@ none:
 
 ```json localix ProductKey
 "shop-watch"
+```
+
+`ai.localix/app` is the program of this machine a session is at work in
+([`_ai.localix/session/app`](#_ailocalixsessionapp)), absent for one in none:
+
+```json localix ai.localix/app
+{ "id": "org.example.editor", "name": "Editor" }
 ```
 
 `ai.localix/list` is where the list stood when it was read, and the harnesses still being read:

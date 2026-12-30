@@ -26,7 +26,7 @@
 //! cut as each request goes to it (`harnesses/start.rs`), never when the request is made.
 //!
 //! A server the desktop (the device `local`) declares as every chat's (`ai.localix/everyChat`)
-//! also serves the chats no client on this machine holds one of its name for; one any other device
+//! or as `_ai.localix/mcp/serve` says with no chat open (`bridge/serve.rs`), also serves the chats no client on this machine holds one of its name for; one any other device
 //! declares, the browser's on this machine too, serves the chats it was declared in alone (S1). A
 //! client that names a server and says `false` there serves it to nobody, that chat's no more if it did
 //! before: a small window of the same application, whose chats have the tools of the application's one
@@ -41,6 +41,7 @@ mod browser;
 mod calls;
 mod closed;
 mod rpc;
+mod serve;
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -134,8 +135,8 @@ pub(crate) struct Bridge {
     /// What the client that last declared each server calls itself (`Peer::called`), kept once it
     /// closed: whom the agent is told to open.
     served_by: Lru<Server, String>,
-    /// The servers the machine's own clients serve to every chat (`ai.localix/everyChat`), by
-    /// connection and name, oldest first; never the browser's narrower device (S1). Each serves a
+    /// The servers the machine's own clients serve to every chat (`ai.localix/everyChat`,
+    /// `_ai.localix/mcp/serve`), by connection and name, oldest first; never the browser's narrower device (S1). Each serves a
     /// chat started from another device under the id `<name>/<chat>`.
     everywhere: Vec<(ConnId, String)>,
     /// The `acp` servers each chat was last given, for a read that names none.
@@ -252,9 +253,7 @@ impl Bridge {
                 continue;
             }
             if place == Place::Desktop && every == Some(true) {
-                let host = (conn, acp.name.clone());
-                self.everywhere.retain(|each| *each != host);
-                self.everywhere.push(host);
+                self.serve_everywhere(conn, acp.name.clone());
             }
             let key = (chat.clone(), acp.name);
             let holder = Holder {

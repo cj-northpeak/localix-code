@@ -15,8 +15,8 @@ use localixd_contracts::time::Now;
 use localixd_core::sessions::Rules;
 use localixd_core::usage::{Ask, Limits, Named, Resets, ResetsIn, UsedOf, WindowAt};
 use localixd_core::{
-    AskFailure, Boot, Came, Checked, ClientEvent, ConnId, Core, Effect, FolderRead, HarnessConn,
-    HarnessEntry, Input, Launch, Log, ReadAnswer, ReadCall, StoreAnswer, StoreCall,
+    Boot, Came, Checked, ClientEvent, ConnId, Core, Effect, FolderRead, HarnessConn, HarnessEntry,
+    Input, Launch, Log, ReadAnswer, ReadCall, StoreAnswer, StoreCall,
 };
 use serde_json::{Value, json};
 
@@ -161,11 +161,6 @@ impl Rig {
         }
     }
 
-    /// The program's answer to the core's `ask`.
-    pub(crate) fn answer_ask(&mut self, ask: AskId, answer: Result<Value, AskFailure>) {
-        self.feed(Input::Read(ask, ReadAnswer::Asked(answer)));
-    }
-
     pub(crate) fn feed(&mut self, input: Input) {
         let effects: Vec<Effect> = self.core.on(Now::from_millis(self.now), input).collect();
         let mut then = Vec::new();
@@ -246,10 +241,12 @@ impl Rig {
                 StoreAnswer::Id(SessionId::new(format!("s-{}", self.ids)))
             }
             StoreCall::Get(_) => StoreAnswer::Record(None),
+            StoreCall::AppIcon(_) => StoreAnswer::Icon(None),
             StoreCall::Rebind { .. }
             | StoreCall::Remove(_)
             | StoreCall::Rename { .. }
             | StoreCall::Keep(_)
+            | StoreCall::SaveAppIcon { .. }
             | StoreCall::Mark { .. }
             | StoreCall::SaveFacts { .. }
             | StoreCall::SetFavorites(_)

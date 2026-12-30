@@ -1,7 +1,9 @@
 //! The daemon's own methods, `_ai.localix/*`: how it stands to each, one row per method of the
-//! extension, beside the ACP tables of `methods.rs`; the queues' rows in `queue.rs`, the devices'
+//! extension, beside the ACP tables of `methods.rs`; the rows of what programs here give the daemon in
+//! `programs.rs`, the queues' in `queue.rs`, the devices'
 //! with a screen in `screens.rs`, the terminals' in `terminals.rs` and speaking's in `voice.rs`.
 
+mod programs;
 mod queue;
 mod screens;
 mod terminals;
@@ -10,9 +12,10 @@ mod voice;
 use super::{DONE, Support, done};
 
 /// The daemon's own methods, one row per method of [`crate::ext::methods::Method`], in groups:
-/// the queues', the screens', the terminals', speaking's and the rest.
+/// the programs', the queues', the screens', the terminals', speaking's and the rest.
 pub const EXTENSION_METHODS_V2: &[&[(&str, Support)]] = &[
     OWN,
+    programs::PROGRAMS,
     queue::QUEUE,
     screens::SCREENS,
     terminals::TERMINALS,
@@ -278,14 +281,6 @@ const OWN: &[(&str, Support)] = &[
     (
         "_ai.localix/daemon/logs/follow",
         done("`_ai.localix/daemon/log` as lines are written, until off or closed"),
-    ),
-    (
-        "_ai.localix/browser/serve",
-        done("this connection serves the machine's browser; the last to say so, until it closes"),
-    ),
-    (
-        "_ai.localix/browser/call",
-        done("relayed as `mcp/message` to the browser's connection, 120 s; `-32012` with none"),
     ),
     ("_ai.localix/auth/status", done("the keeper's snapshot")),
     ("_ai.localix/auth/begin", done("loopback PKCE, or device")),

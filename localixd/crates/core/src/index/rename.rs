@@ -47,7 +47,10 @@ impl Index {
                 let error = Error::session_not_found(id.as_str().to_owned());
                 world.answer(from.conn, from.req, Err(error));
             }
-            other @ (StoreAnswer::Id(_) | StoreAnswer::Done | StoreAnswer::Failed(_)) => {
+            other @ (StoreAnswer::Id(_)
+            | StoreAnswer::Done
+            | StoreAnswer::Icon(_)
+            | StoreAnswer::Failed(_)) => {
                 Self::store_failed(world, from, &other);
             }
         }

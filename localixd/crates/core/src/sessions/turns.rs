@@ -10,8 +10,8 @@ use localixd_contracts::ids::SessionId;
 use localixd_contracts::meta::{TurnSource, TurnStop};
 use serde_json::{Value, json};
 
+use super::asked::Work;
 use super::feed::JoinFrom;
-use super::live::Work;
 use super::prompt::{By, Prompt, Untaken};
 use super::prompt_keys::{Once, stamp};
 use super::wait::PromptedWait;
@@ -51,6 +51,7 @@ impl Sessions {
             live.open
                 && !live.opening
                 && !live.moving
+                && live.again.is_none()
                 && live.queue.is_empty()
                 && watching(&live.peers)
         }) && self.to_check(world, id).is_none();

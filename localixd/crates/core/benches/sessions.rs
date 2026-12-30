@@ -230,10 +230,12 @@ fn stored(call: &StoreCall) -> StoreAnswer {
     match call {
         StoreCall::IdFor { .. } => StoreAnswer::Id(SessionId::new("s-1".to_owned())),
         StoreCall::Get(_) => StoreAnswer::Record(None),
+        StoreCall::AppIcon(_) => StoreAnswer::Icon(None),
         StoreCall::Rebind { .. }
         | StoreCall::Remove(_)
         | StoreCall::Rename { .. }
         | StoreCall::Keep(_)
+        | StoreCall::SaveAppIcon { .. }
         | StoreCall::Mark { .. }
         | StoreCall::SaveFacts { .. }
         | StoreCall::SetFavorites(_)

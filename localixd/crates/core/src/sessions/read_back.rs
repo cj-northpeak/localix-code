@@ -5,7 +5,7 @@
 //! the same updates a replay is: from disk in a moment, or no sooner than an opening where it
 //! starts the same program to read (`benches/results/2026-12-22-fast-core.md`). So the client is
 //! answered with what was read, and the session is opened behind it, asked for no history
-//! ([`super::live::Work::Behind`]).
+//! ([`super::asked::Work::Behind`]).
 //!
 //! Whether a harness reads is known once it answered `initialize`; for one not started yet the
 //! opening waits for that alone (`Sessions::starting`). A harness that does not read, refuses to,
@@ -17,7 +17,8 @@ use localixd_contracts::acp::Error;
 use localixd_contracts::ids::{HarnessId, SessionId};
 use serde_json::{Value, json};
 
-use super::live::{Live, Opened, Work};
+use super::asked::{Opened, Work};
+use super::live::Live;
 use super::stream::Stream;
 use super::{Sessions, Wait, Waiting};
 use crate::{World, machine};

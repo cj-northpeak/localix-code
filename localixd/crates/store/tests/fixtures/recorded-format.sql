@@ -147,7 +147,19 @@ begin;
 
   -- The key of the product that made the session (LXD-065), as it said it; null, it said none.
   alter table sessions add column product text;
-  pragma user_version = 17;
+  -- What the person chose among the session's options, by harness, as JSON
+  -- (`{"<harness>": {"<option>": {"type": "id", "value": "..."}}}`); null, nothing.
+  alter table sessions add column choices text;
+  -- The program of this machine the session is at work in, as a client last said: both or neither.
+  alter table sessions add column app_id text;
+  alter table sessions add column app_name text;
+  -- The pictures of such programs, a PNG each, the one given last at the highest place.
+  create table app_icons (
+    id text primary key not null,
+    png blob not null,
+    place integer not null
+  );
+  pragma user_version = 18;
 commit;
 insert into sessions (id, harness, harness_session, cwd, kept) values ('2ebebf9b-244e-4ce8-89d2-3a28a69a3541', 'claude-code', 'sess-one', '/home/p/app', 1);
 insert into sessions (id, harness, harness_session, cwd, kept, origin) values ('af4a1967-ae00-4173-b606-a2e68a8ccfac', 'codex', 'thr_1', '/home/p/other', 1, 'found');
@@ -252,4 +264,11 @@ insert into queue (session, key, place, device, at, prompt, going) values ('5d0c
 insert into queue (session, key, place, device, at, prompt, going) values ('5d0c7a2e-6f1b-4c4e-9a7d-2b9e8f1c3a10', 'q-json', 6, 'local', 1765600003000, '{not json', 0);
 insert into queue (session, key, place, device, at, prompt, going) values ('5d0c7a2e-6f1b-4c4e-9a7d-2b9e8f1c3a10', 'q-shape', 7, 'local', 1765600003000, '{"type":"text"}', 0);
 insert into queue_spent (session, key, sent, kept_until) values ('5d0c7a2e-6f1b-4c4e-9a7d-2b9e8f1c3a10', 'q-spent-neg', 1, -1);
+-- What the person chose in two harnesses of one session, and one text damaged by hand; the program
+-- each of two sessions is in, one of them damaged by hand (an id that is none); two pictures, one of
+-- them damaged by hand (no PNG).
+update sessions set choices = '{"claude-code":{"effort":{"type":"id","value":"max"},"fast":{"type":"boolean","value":true}},"codex":{"model":{"type":"id","value":"deep"}}}', app_id = 'com.example.Sheets', app_name = 'Sheets' where id = '5d0c7a2e-6f1b-4c4e-9a7d-2b9e8f1c3a10';
+update sessions set choices = '{"codex":["max"]}', app_id = 'not an id', app_name = 'Broken' where id = 'b7e40c95-1d38-4f6a-92c7-5a08d3e6f41b';
+insert into app_icons (id, png, place) values ('com.example.Sheets', x'89504e470d0a1a0a0001', 1);
+insert into app_icons (id, png, place) values ('com.example.Broken', x'3c7376673e', 2);
 pragma wal_checkpoint(truncate);

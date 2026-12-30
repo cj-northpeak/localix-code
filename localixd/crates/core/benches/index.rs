@@ -93,12 +93,14 @@ fn listed(count: usize) -> Vec<SessionRecord> {
                 title: None,
                 kept: true,
                 origin: localixd_contracts::meta::SessionOrigin::Made,
+                choices: localixd_contracts::store::SessionChoices::default(),
                 listed: Listed {
                     auto_title: Some(format!("Session {n}")),
                     created_at: Some(at),
                     prompted_at: Some(at + 500),
                     message_at: Some(at + 900),
                     product: None,
+                    app: None,
                 },
             }
         })

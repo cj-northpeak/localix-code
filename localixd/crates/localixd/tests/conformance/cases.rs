@@ -35,6 +35,7 @@ pub(crate) use crate::models::models_starred_told_and_kept;
 pub(crate) use crate::moves::session_moved_by_a_plain_client;
 pub(crate) use crate::page::{session_open_as_page, session_page_after_cursor};
 pub(crate) use crate::prefs::prefs_set_told_and_kept;
+pub(crate) use crate::programs::{mcp_served_to_every_chat, session_app_told_and_pictured};
 pub(crate) use crate::projects::projects_opened_pinned_and_kept;
 pub(crate) use crate::queue::queue_put_edited_and_sent;
 pub(crate) use crate::reopen::session_reopen_without_replay;

@@ -157,6 +157,7 @@ fn initialize_response(
         // Every daemon of this contract relays to the machine's browser; whether one is
         // connected is learned by a call (`-32012`, `bridge/browser.rs`).
         browser: Some(True),
+        mcp_serve: Some(True),
         machine,
         // Roles are told a client that reads rows with no role (protocol 6 on, B9).
         devices: (protocol >= 6).then_some(DaemonDevices { roles: True }),

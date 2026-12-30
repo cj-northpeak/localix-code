@@ -12,6 +12,7 @@ use localixd_contracts::acp::{
     ResumeSessionRequest, SessionOptionsRequest, SetSessionConfigOptionRequest,
 };
 use localixd_contracts::ext::browser::{BrowserCallParams, BrowserServeParams};
+use localixd_contracts::ext::mcp::McpServeParams;
 use localixd_contracts::ext::sessions::{SessionHistoryParams, SessionStepParams};
 use serde::Deserialize;
 use serde_json::Value;
@@ -48,6 +49,8 @@ pub enum Call {
     BrowserServe(BrowserServeParams),
     /// `_ai.localix/browser/call`: one MCP request to the machine's browser.
     BrowserCall(Box<BrowserCallParams>),
+    /// `_ai.localix/mcp/serve`: this connection serves a server to every chat (`bridge/serve.rs`).
+    Serve(McpServeParams),
 }
 
 /// Reads `given` as `T`, keeping it as it came without cloning the JSON tree.
@@ -81,6 +84,7 @@ impl Family for Call {
             "terminal/cancel" => {
                 kept(given).map(|(request, raw)| Self::CancelTerminal(Box::new(request), raw))
             }
+            "_ai.localix/mcp/serve" => params(given).map(Self::Serve),
             "_ai.localix/browser/serve" => params(given).map(Self::BrowserServe),
             "_ai.localix/browser/call" => {
                 params(given).map(|call| Self::BrowserCall(Box::new(call)))
@@ -103,6 +107,7 @@ impl Family for Call {
             Self::Options(_) => "session/options",
             Self::CancelTool(..) => "tool_call/cancel",
             Self::CancelTerminal(..) => "terminal/cancel",
+            Self::Serve(_) => "_ai.localix/mcp/serve",
             Self::BrowserServe(_) => "_ai.localix/browser/serve",
             Self::BrowserCall(_) => "_ai.localix/browser/call",
         }
@@ -228,8 +233,8 @@ impl Touches for Call {
             Self::Options(request) => Touched::options(request),
             Self::CancelTool(request, _) => Touched::session(&request.session_id.0),
             Self::CancelTerminal(request, _) => Touched::session(&request.session_id.0),
-            // Decided by the connection's device alone (the rows are `Only`).
-            Self::BrowserServe(_) | Self::BrowserCall(_) => Touched::NOTHING,
+            // Decided by where the connection is, and by its device alone (the rows are `Only`).
+            Self::Serve(_) | Self::BrowserServe(_) | Self::BrowserCall(_) => Touched::NOTHING,
         }
     }
 
@@ -246,6 +251,7 @@ impl Touches for Call {
             | Self::Step(_)
             | Self::CancelTool(..)
             | Self::CancelTerminal(..)
+            | Self::Serve(_)
             | Self::BrowserServe(_)
             | Self::BrowserCall(_) => return Ok(()),
         };

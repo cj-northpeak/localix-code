@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 /// `initialize` advertising the extension and taking forms and links, then a session in the
 /// work folder; the session's id.
-fn session(daemon: &mut Daemon) -> Result<Value, Failure> {
+pub(crate) fn session(daemon: &mut Daemon) -> Result<Value, Failure> {
     let info = json!({ "name": "localixd-conformance", "version": "0" });
     let capabilities = json!({ "elicitation": { "form": {}, "url": {} }, "_meta": localixd_contracts::meta::advertisement() });
     let init = json!({ "protocolVersion": 2, "capabilities": capabilities, "info": info });
@@ -155,13 +155,14 @@ fn idle(daemon: &mut Daemon) -> Outcome {
     }
 }
 
-/// The cases this file holds.
-const CASES: [&str; 5] = [
+/// The cases of this file, and one of `programs.rs` with the same noise.
+const CASES: [&str; 6] = [
     "session_options_and_initial_values",
     "tool_and_terminal_cancel_passed",
     "elicitation_form_answered",
     "elicitation_link_completed",
     "session_renamed_told",
+    "session_app_told_and_pictured",
 ];
 
 /// What of these cases' traces is noise (moments, the list's cursor, the prompt's key) and what

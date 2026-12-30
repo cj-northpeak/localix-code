@@ -20,15 +20,18 @@ pub(super) fn store(call: &StoreCall) -> StoreAnswer {
         title: None,
         kept: true,
         origin: localixd_contracts::meta::SessionOrigin::Made,
+        choices: localixd_contracts::store::SessionChoices::default(),
         listed: localixd_contracts::store::Listed::default(),
     };
     match call {
         StoreCall::IdFor { .. } => StoreAnswer::Id(SessionId::new("s-1".into())),
-        StoreCall::Get(_) => StoreAnswer::Record(Some(record)),
+        StoreCall::Get(_) => StoreAnswer::Record(Some(Box::new(record))),
+        StoreCall::AppIcon(_) => StoreAnswer::Icon(None),
         StoreCall::Rebind { .. }
         | StoreCall::Remove(_)
         | StoreCall::Rename { .. }
         | StoreCall::Keep(_)
+        | StoreCall::SaveAppIcon { .. }
         | StoreCall::Mark { .. }
         | StoreCall::SaveFacts { .. }
         | StoreCall::SetFavorites(_)

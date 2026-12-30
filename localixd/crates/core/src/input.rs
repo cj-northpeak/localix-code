@@ -5,6 +5,7 @@
 //! own module's `Call` and `Note`, never here.
 
 use localixd_contracts::acp::Error;
+use localixd_contracts::ext::apps::AppIcon;
 use localixd_contracts::frame::{AskId, Inbound, ReqId};
 use localixd_contracts::ids::{SessionId, TerminalId};
 use localixd_contracts::store::SessionRecord;
@@ -226,8 +227,10 @@ pub enum StoreAnswer {
     /// The daemon's id for a harness session (`IdFor`).
     Id(SessionId),
     /// A session's record, if the id is known (`Get`).
-    Record(Option<SessionRecord>),
-    /// The write is done (`Rebind`, `Remove`, `Rename`, `SaveFacts`, `Keep`, `Mark`,
+    Record(Option<Box<SessionRecord>>),
+    /// A program's picture, if one is kept (`AppIcon`).
+    Icon(Option<AppIcon>),
+    /// The write is done (`Rebind`, `Remove`, `Rename`, `SaveFacts`, `Keep`, `Mark`, `SaveAppIcon`,
     /// `SetFavorites`, `SetProjects`, `SaveWork`, `SetPref`).
     Done,
     /// The store refused; what it said, for the log (S7: never what the call carried).

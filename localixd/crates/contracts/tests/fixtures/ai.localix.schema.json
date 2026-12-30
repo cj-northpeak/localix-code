@@ -484,6 +484,21 @@
         "result": "#/$defs/DaemonLogsFollowResult",
         "description": "With `on`, sends this connection `_ai.localix/daemon/log` with each line the daemon writes from now on, until it calls again with `on` false or closes. Only a device with devices.manage (the owner profile) may call it; any other is refused with -32003."
       },
+      "_ai.localix/mcp/serve": {
+        "request": "#/$defs/McpServeParams",
+        "result": "#/$defs/McpServeResult",
+        "description": "This connection serves the MCP server `name` to every chat of the machine from now until it closes, exactly as an `acp` server declared `ai.localix/everyChat` in a session does, with no session open: a chat that names a server of the name, one started from another device too, is served by it, asked as `mcp/message` under `<name>/<chat>`. Said twice is no error; at most 32 names a connection. Only a client on this machine may call it; any other is refused with -32003, `not-here`."
+      },
+      "_ai.localix/session/app": {
+        "request": "#/$defs/SessionAppParams",
+        "result": "#/$defs/SessionAppResult",
+        "description": "Says which program of this machine the session is at work in now, or, with null, none. It is kept with the session, over a restart too, and told in session/list and `_ai.localix/sessions/changed` as `ai.localix/app`. What stands already changes nothing and is told to nobody. An unknown session is refused with -32002."
+      },
+      "_ai.localix/apps/icon": {
+        "request": "#/$defs/AppsIconParams",
+        "result": "#/$defs/AppsIconResult",
+        "description": "The picture kept of a program, by its id: the last a client gave with `_ai.localix/session/app`. The daemon keeps 128 of them, those of programs no session is in going first."
+      },
       "_ai.localix/browser/serve": {
         "request": "#/$defs/BrowserServeParams",
         "result": "#/$defs/BrowserServeResult",
@@ -1184,6 +1199,15 @@
         },
         "in": ["SessionInfo", "SessionEntry"]
       }
+    ],
+    "ai.localix/app": [
+      {
+        "on": "each session/list entry and the session of _ai.localix/sessions/changed: the program of this machine the session is at work in, as a client last said; absent when none",
+        "schema": {
+          "$ref": "#/$defs/AppMeta"
+        },
+        "in": ["SessionInfo", "SessionEntry"]
+      }
     ]
   },
   "x-errors": {
@@ -1611,6 +1635,11 @@
         },
         "browser": {
           "description": "The daemon offers the machine's browser (`_ai.localix/browser/*`); absent from a daemon that offers none.",
+          "type": "boolean",
+          "const": true
+        },
+        "mcpServe": {
+          "description": "A client on this machine may serve its MCP server to every chat with none open (`_ai.localix/mcp/serve`), and say what program a session is at work in (`_ai.localix/session/app`); absent from a daemon before both.",
           "type": "boolean",
           "const": true
         },
@@ -8967,6 +8996,179 @@
       },
       "x-side": "agent",
       "x-method": "_ai.localix/daemon/logs/follow"
+    },
+    "McpServeParams": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "The server's name: a chat that names an `acp` server so is served.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "serverId": {
+          "description": "The connection's own id of its server. A chat's calls come under `<name>/<chat>`, as for a server declared `ai.localix/everyChat`.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["name", "serverId"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/mcp/serve"
+    },
+    "McpServeResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/mcp/serve"
+    },
+    "SessionApp": {
+      "description": "A program of this machine a session is at work in, as a client says it.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The program as its system names it for good: a bundle id.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+        },
+        "name": {
+          "description": "Its name, to show: one line.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[^\\u0000-\\u001f\\u007f]*$"
+        },
+        "icon": {
+          "description": "Its picture: a PNG of at most 24 KiB, base64 with padding. Absent: the one kept for the id stays.",
+          "type": "string",
+          "maxLength": 32768,
+          "pattern": "^iVBORw0KGg(?:o=|[o-r][A-Za-z0-9+/](?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/][AQgw]==|[A-Za-z0-9+/]{2}[AEIMQUYcgkosw048]=)?)$"
+        }
+      },
+      "required": ["id", "name"]
+    },
+    "AppMeta": {
+      "description": "The program a session is at work in; its picture is asked by its id (`_ai.localix/apps/icon`).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[^\\u0000-\\u001f\\u007f]*$"
+        }
+      },
+      "required": ["id", "name"]
+    },
+    "SessionAppParams": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        },
+        "app": {
+          "description": "The program the session is at work in from now; null: none.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SessionApp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["sessionId", "app"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/session/app"
+    },
+    "SessionAppResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/session/app"
+    },
+    "AppsIconParams": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["id"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/apps/icon"
+    },
+    "AppsIconResult": {
+      "type": "object",
+      "properties": {
+        "icon": {
+          "description": "The program's picture, a PNG in base64; null when none is kept.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 32768,
+              "pattern": "^iVBORw0KGg(?:o=|[o-r][A-Za-z0-9+/](?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/][AQgw]==|[A-Za-z0-9+/]{2}[AEIMQUYcgkosw048]=)?)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/apps/icon",
+      "required": ["icon"]
     },
     "BrowserServeParams": {
       "type": "object",

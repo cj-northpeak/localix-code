@@ -5,6 +5,7 @@
 //! numbered and told to each client that may list it (`_ai.localix/sessions/changed`); a client
 //! that comes back asks `_ai.localix/sessions/since`.
 
+mod apps;
 mod changes;
 mod listing;
 mod own;
@@ -27,6 +28,7 @@ mod tests;
 use std::collections::{BTreeMap, BTreeSet};
 
 use localixd_contracts::acp::ListSessionsRequest;
+use localixd_contracts::ext::apps::{AppsIconParams, SessionAppParams};
 use localixd_contracts::ext::sessions::{SessionRenameParams, SessionsSinceParams};
 use localixd_contracts::ids::SessionId;
 use localixd_contracts::time::Timestamp;
@@ -37,7 +39,7 @@ use self::rows::Rows;
 use crate::access::touches::{Touched, Touches};
 use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
 use crate::route::{Family, Parsed, params};
-use crate::{ConnId, HarnessConn, World};
+use crate::{ConnId, HarnessConn, Level, Log, World};
 
 /// A client's request of the list.
 #[derive(Debug, PartialEq)]
@@ -48,6 +50,10 @@ pub enum Call {
     Since(Box<SessionsSinceParams>),
     /// `_ai.localix/session/rename`: the person's title for a session.
     Rename(Box<SessionRenameParams>),
+    /// `_ai.localix/session/app`: the program a session is at work in.
+    App(Box<SessionAppParams>),
+    /// `_ai.localix/apps/icon`: a program's picture.
+    Icon(AppsIconParams),
 }
 
 impl Family for Call {
@@ -60,6 +66,8 @@ impl Family for Call {
             rename::RENAME => {
                 Parsed::Mine(params(given).map(|asked| Self::Rename(Box::new(asked))))
             }
+            apps::APP => Parsed::Mine(params(given).map(|asked| Self::App(Box::new(asked)))),
+            apps::ICON => Parsed::Mine(params(given).map(Self::Icon)),
             _ => Parsed::Other(given),
         }
     }
@@ -69,6 +77,8 @@ impl Family for Call {
             Self::List(_) => "session/list",
             Self::Since(_) => "_ai.localix/sessions/since",
             Self::Rename(_) => rename::RENAME,
+            Self::App(_) => apps::APP,
+            Self::Icon(_) => apps::ICON,
         }
     }
 }
@@ -87,6 +97,15 @@ pub enum Waiting {
         id: SessionId,
         /// Its new title.
         title: String,
+    },
+    /// The record of a session whose program was said.
+    AppFound(Box<apps::Saying>),
+    /// The store kept a session's program, and its picture where one was said.
+    AppKept(Box<apps::Saying>),
+    /// A program's picture.
+    Icon {
+        /// Who asked.
+        from: Caller,
     },
     /// The store kept a session's new title.
     Renamed {
@@ -194,6 +213,8 @@ impl Machine for Index {
             Call::List(asked) => self.list(world, from, &asked),
             Call::Since(asked) => self.since(world, from, &asked),
             Call::Rename(asked) => Self::rename(world, from, &asked),
+            Call::App(asked) => Self::app(world, from, *asked),
+            Call::Icon(asked) => Self::icon(world, from, asked),
         }
     }
 
@@ -212,6 +233,23 @@ impl Machine for Index {
             (Waiting::Renamed { from, id, title }, Reply::Store(answer)) => {
                 self.renamed(world, (from, id, title), &answer);
             }
+            (Waiting::AppFound(saying), Reply::Store(answer)) => {
+                Self::app_found(world, saying, &answer);
+            }
+            (Waiting::AppKept(saying), Reply::Store(answer)) => {
+                self.app_kept(world, *saying, &answer);
+            }
+            (Waiting::Icon { from }, Reply::Store(answer)) => {
+                Self::icon_read(world, from, answer);
+            }
+            (Waiting::Marked, Reply::Store(crate::input::StoreAnswer::Failed(why))) => {
+                world.log(Log::new(Level::Warn, "index.mark_failed").with("error", why));
+            }
+            // The store answers all of these, and with nothing else.
+            (
+                Waiting::AppFound(_) | Waiting::AppKept(_) | Waiting::Icon { .. } | Waiting::Marked,
+                _,
+            ) => {}
             (Waiting::Renaming { from, .. } | Waiting::Renamed { from, .. }, _) => {
                 world.answer(
                     from.conn,
@@ -219,7 +257,6 @@ impl Machine for Index {
                     Err(localixd_contracts::acp::Error::internal_error()),
                 );
             }
-            (Waiting::Marked, _) => {}
         }
     }
 
@@ -248,7 +285,8 @@ impl Machine for Index {
 impl Touches for Call {
     fn touches(&self) -> Touched<'_> {
         match self {
-            Self::List(_) | Self::Since(_) => Touched::NOTHING,
+            Self::List(_) | Self::Since(_) | Self::Icon(_) => Touched::NOTHING,
+            Self::App(asked) => Touched::session(asked.session_id.as_str()),
             Self::Rename(asked) => Touched::session(asked.session_id.as_str()),
         }
     }

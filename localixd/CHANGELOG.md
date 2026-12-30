@@ -22,11 +22,20 @@ Every change a person who runs localixd would notice. The format is
   little of the processor, and a cough before the word does not choose its language.
 - An application with several windows can have one of them serve its tools to the chats the others start: they
   name the server with `"ai.localix/everyChat": false`.
+- A chat can say which application it is at work in (`_ai.localix/session/app`): every device's list shows it
+  (`ai.localix/app`), it is still there after a restart, and the application's picture is read with
+  `_ai.localix/apps/icon`.
+- An application can serve its tools to every chat on this machine with no chat of its own open
+  (`_ai.localix/mcp/serve`), so a chat begun on a phone finds the tools of a window that shows its first page.
+  `initialize` says `mcpServe: true` where the daemon takes it.
 - `@localix-ai/localixd-sdk` has the types of all of it, and of the first notification a client sends the
   daemon.
 
 ### Changed
 
+- The file localixd keeps its list in, `daemon.db`, has format 18. An older one is brought up to it in place
+  the first time this version starts, with a copy left beside it, and an older localixd does not open it
+  after that ([the store's format](docs/running.md#the-stores-format)).
 - Turning remote access on or off, and opening a device's screen by its address, are for a program on this
   machine alone, as the documents said: one that connects over a network with the owner's token is refused
   (`not-here`).
@@ -34,6 +43,15 @@ Every change a person who runs localixd would notice. The format is
   the code that hears a voice. localixd's own code and the client SDKs stay under the MIT License, and
   `cargo build --release -p localixd --no-default-features` builds a daemon that links none of the GPL
   code and hears no voice. `localixd licenses` says so and prints every licence.
+
+### Fixed
+
+- The model, the reasoning level, the mode and every other option you choose in a chat stay as you chose them.
+  They went back to the agent's defaults each time the agent opened the chat again, after its process
+  had ended or localixd had started anew, and the level went whenever you picked another model. localixd
+  now keeps what you chose with the chat and sets it again before the next prompt; a level the new
+  model does not have comes back with a model that does. A mode in which the agent acts without asking stays
+  in its chat in the same way, until you or the agent change it.
 
 ## [0.21.0] - 2026-12-28
 

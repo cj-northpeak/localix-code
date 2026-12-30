@@ -140,7 +140,7 @@ impl Sessions {
                 world,
                 (from, harness.clone(), cwd.to_owned(), mcp, kind),
                 spare,
-                initial,
+                super::initial::Initial::of(initial),
             );
             return self.keep_spare(world, &harness, cwd);
         }
@@ -170,6 +170,7 @@ impl Sessions {
         world: &mut World,
         (from, harness, cwd, mcp, kind): super::initial::Making,
         answer: Value,
+        chosen: super::choices::Chosen,
     ) {
         let (harness_session, answer) = match super::moves::made_in(answer) {
             Ok(made) => made,
@@ -185,6 +186,7 @@ impl Sessions {
             harness,
             harness_session,
             cwd,
+            chosen,
             answer,
             mcp,
             kind,
@@ -202,6 +204,7 @@ impl Sessions {
             harness,
             harness_session,
             cwd,
+            chosen,
             answer,
             mcp,
             kind,
@@ -223,6 +226,7 @@ impl Sessions {
             .as_array()
             .cloned()
             .unwrap_or_default();
+        live.chosen = chosen;
         live.commands = answer.get("availableCommands").cloned();
         live.spoke_at = Some(world.now());
         let making = match kind {
@@ -239,6 +243,9 @@ impl Sessions {
         let product = system::of_product(world, from.conn, id);
         self.learn(world, &harness, answer.get("configOptions"));
         self.learn_commands(world, (&harness, &cwd), answer.get("availableCommands"));
+        if !live.chosen.to_keep().is_empty() {
+            live.keep_choices(world, id);
+        }
         self.live.add(id.clone(), live);
         if kind != SessionKind::System {
             self.held.used(id, &harness);

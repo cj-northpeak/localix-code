@@ -16,6 +16,7 @@
 //! `F_FULLFSYNC`), so a write that returned survives the process's crash and, as far as the disk
 //! keeps its word, a power cut.
 
+mod app_icons;
 mod backup;
 mod error;
 mod facts;

@@ -1,6 +1,7 @@
 //! The port as `contracts` defines it (`localixd_contracts::store::Store`), over the store's own
 //! calls: each call is the inherent one, its error put in the port's terms by the `From` below.
 
+use localixd_contracts::ext::apps::{AppIcon, AppId};
 use localixd_contracts::ext::models::ModelValue;
 use localixd_contracts::ext::prefs::{PrefKey, Prefs};
 use localixd_contracts::ids::{HarnessId, SessionId};
@@ -75,6 +76,14 @@ impl Store for SqliteStore {
 
     fn mark(&mut self, id: &SessionId, mark: &Mark) -> Result<(), StoreError> {
         Self::mark(self, id, mark).map_err(StoreError::from)
+    }
+
+    fn app_icon(&self, app: &AppId) -> Result<Option<AppIcon>, StoreError> {
+        Self::app_icon(self, app).map_err(StoreError::from)
+    }
+
+    fn save_app_icon(&mut self, app: &AppId, icon: &AppIcon) -> Result<(), StoreError> {
+        Self::save_app_icon(self, app, icon).map_err(StoreError::from)
     }
 
     fn rename(&mut self, id: &SessionId, title: &str) -> Result<(), StoreError> {

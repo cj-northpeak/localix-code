@@ -12,7 +12,8 @@ use localixd_contracts::ids::SessionId;
 use serde_json::{Value, json};
 
 use super::Sessions;
-use super::live::{Live, Work};
+use super::asked::Work;
+use super::live::Live;
 use super::stream::Stream;
 use crate::effect::{Level, Log};
 use crate::{ConnId, World};
@@ -100,6 +101,14 @@ impl Sessions {
         if let Some(seen) = self.seen.get(id) {
             live.options.clone_from(&seen.said.options);
             live.commands.clone_from(&seen.said.commands);
+        }
+        // One this run knows nothing of is as its harness was last known, with what was chosen in it,
+        // until the harness says: no client is shown the harness's own default first.
+        if live.options.is_empty()
+            && !live.chosen.to_keep().is_empty()
+            && let Some(known) = self.learned.get(&live.harness)
+        {
+            live.options = live.chosen.over(&live.harness, known);
         }
     }
 }

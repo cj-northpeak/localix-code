@@ -18,7 +18,8 @@ use localixd_contracts::acp::{Error, McpServer, SetSessionConfigOptionRequest};
 use localixd_contracts::ids::{HarnessId, SessionId};
 use serde_json::Value;
 
-use super::live::{Live, Table, Work};
+use super::asked::Work;
+use super::live::{Live, Table};
 use super::prompt::Untaken;
 use super::{Sessions, Wait, Waiting};
 use crate::access::touches::Touched;

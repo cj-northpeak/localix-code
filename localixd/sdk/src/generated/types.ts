@@ -7841,6 +7841,8 @@ export type DaemonMeta = {
   access?: DeviceGrant;
   /** The daemon offers the machine's browser (`_ai.localix/browser/*`); absent from a daemon that offers none. */
   browser?: true;
+  /** A client on this machine may serve its MCP server to every chat with none open (`_ai.localix/mcp/serve`), and say what program a session is at work in (`_ai.localix/session/app`); absent from a daemon before both. */
+  mcpServe?: true;
   /** This machine's device id: the first 16 bytes of SHA-256 of its Ed25519 device key, as 32 lower-case hex characters. With a project's or a task's id it names that project or task across the person's machines, the same to a client on the machine and one through the relay. Absent while the machine has no device key. */
   machine?: string;
   /** What the daemon takes of devices beyond protocol 5, said to a client that speaks 6 or later: `roles`, a device of the account is given a role from a client (`_ai.localix/trust/approve`'s `grant`, `_ai.localix/devices/set`) and listed with none. */
@@ -10473,6 +10475,80 @@ export type DaemonLogsFollowParams = {
 };
 
 export type DaemonLogsFollowResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type McpServeParams = {
+  /** The server's name: a chat that names an `acp` server so is served. */
+  name: string;
+  /** The connection's own id of its server. A chat's calls come under `<name>/<chat>`, as for a server declared `ai.localix/everyChat`. */
+  serverId: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type McpServeResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+/**
+ * A program of this machine a session is at work in, as a client says it.
+ */
+export type SessionApp = {
+  /** The program as its system names it for good: a bundle id. */
+  id: string;
+  /** Its name, to show: one line. */
+  name: string;
+  /** Its picture: a PNG of at most 24 KiB, base64 with padding. Absent: the one kept for the id stays. */
+  icon?: string;
+  [key: string]: unknown;
+};
+
+/**
+ * The program a session is at work in; its picture is asked by its id (`_ai.localix/apps/icon`).
+ */
+export type AppMeta = {
+  id: string;
+  name: string;
+  [key: string]: unknown;
+};
+
+export type SessionAppParams = {
+  sessionId: string;
+  /** The program the session is at work in from now; null: none. */
+  app: SessionApp | null;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type SessionAppResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type AppsIconParams = {
+  id: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type AppsIconResult = {
+  /** The program's picture, a PNG in base64; null when none is kept. */
+  icon: string | null;
   _meta?: {
     [key: string]: unknown;
   };

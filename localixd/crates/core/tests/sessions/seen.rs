@@ -2,13 +2,17 @@
 //! sent.
 
 use localixd_contracts::access::DeviceGrant;
+use localixd_contracts::ext::apps::{AppIcon, AppId};
 use localixd_contracts::frame::{Inbound, ReqId, ToClient};
 use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::store::{Mark, QueueWrite, SessionRecord, SpentKey};
 use localixd_core::{Came, ClientEvent, ConnId, Input, StoreAnswer, StoreCall};
 use serde_json::{Value, json};
 
-use crate::rig::{Asked, CWD, Got, NO_ANSWER, Rig};
+use crate::rig::{CWD, Got, NO_ANSWER, Rig};
+
+/// The pictures of programs as the store keeps them.
+pub(crate) type Icons = std::collections::BTreeMap<AppId, AppIcon>;
 
 impl Rig {
     /// What a client was sent, as a test reads it; an error's `data` and message kept by its
@@ -65,6 +69,7 @@ impl Rig {
             title: None,
             kept: false,
             origin: localixd_contracts::meta::SessionOrigin::Made,
+            choices: localixd_contracts::store::SessionChoices::default(),
             listed: localixd_contracts::store::Listed::default(),
         };
         self.records.insert(id.as_str().to_owned(), record);
@@ -78,11 +83,18 @@ impl Rig {
                 harness_session,
                 cwd,
             } => StoreAnswer::Id(self.id_for(harness, harness_session, cwd)),
-            StoreCall::Get(id) => StoreAnswer::Record(self.records.get(id.as_str()).cloned()),
+            StoreCall::Get(id) => {
+                StoreAnswer::Record(self.records.get(id.as_str()).cloned().map(Box::new))
+            }
             StoreCall::Remove(id) => {
                 self.records.remove(id.as_str());
                 self.queues.rows.retain(|row| row.session != id);
                 self.queues.spent.retain(|key| key.session != id);
+                StoreAnswer::Done
+            }
+            StoreCall::AppIcon(app) => StoreAnswer::Icon(self.icons.get(&app).cloned()),
+            StoreCall::SaveAppIcon { app, icon } => {
+                self.icons.insert(app, icon);
                 StoreAnswer::Done
             }
             StoreCall::Rebind {
@@ -122,9 +134,13 @@ impl Rig {
             | StoreCall::SetProjects(_)
             | StoreCall::SaveWork(_) => StoreAnswer::Done,
             StoreCall::Mark { id, mark } => {
-                if let (Some(record), Mark::Of(product)) = (self.records.get_mut(id.as_str()), mark)
-                {
-                    record.listed.product.get_or_insert(product);
+                match (self.records.get_mut(id.as_str()), mark) {
+                    (Some(record), Mark::Of(product)) => {
+                        record.listed.product.get_or_insert(product);
+                    }
+                    (Some(record), Mark::Chose(choices)) => record.choices = choices,
+                    (Some(record), Mark::At(app)) => record.listed.app = app,
+                    _ => {}
                 }
                 StoreAnswer::Done
             }
@@ -187,22 +203,11 @@ impl Rig {
         again.core = again.core.with_queues(self.queues.clone(), &owner);
         again.queues = self.queues;
         again.records = self.records;
+        again.icons = self.icons;
         again.store_ids = self.store_ids;
         again.harness_caps = self.harness_caps;
         again.harness_meta = self.harness_meta;
         again
-    }
-
-    /// The harness refuses a request with `code` and `message`.
-    pub(crate) fn refuse(&mut self, asked: &Asked, code: i32, message: &str) {
-        let error = localixd_contracts::acp::Error::new(code, message.to_owned());
-        self.feed(Input::from_harness(
-            asked.conn,
-            Inbound::Answer {
-                ask: asked.ask,
-                result: Err(error),
-            },
-        ));
     }
 
     /// The harness sends a `session/update` of its session `theirs`.

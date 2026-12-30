@@ -3,11 +3,13 @@
 
 use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::meta::SessionKind;
+use localixd_contracts::store::Choice;
 use serde_json::Value;
 
 use super::Waiting;
+use super::asked::Work;
+use super::choices::Chosen;
 use super::folder::Then;
-use super::live::Work;
 use crate::ConnId;
 use crate::machine::Caller;
 
@@ -50,7 +52,19 @@ pub(super) struct MadeWait {
 pub(super) struct InitialWait {
     pub(super) making: super::initial::Making,
     pub(super) made: Value,
-    pub(super) rest: Vec<Value>,
+    /// The value being set.
+    pub(super) set: (String, Choice),
+    pub(super) initial: super::initial::Initial,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct ConfiguredWait {
+    pub(super) from: Caller,
+    pub(super) id: SessionId,
+    pub(super) config: String,
+    pub(super) choice: Choice,
+    /// The session waits for it, as other choices may have to be set again after (`again.rs`).
+    pub(super) holds: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -59,6 +73,8 @@ pub(super) struct StoredWait {
     pub(super) harness: HarnessId,
     pub(super) harness_session: String,
     pub(super) cwd: String,
+    /// What the client chose for it (`initial.rs`).
+    pub(super) chosen: Chosen,
     pub(super) answer: Value,
     pub(super) mcp: Value,
     pub(super) kind: SessionKind,
@@ -92,14 +108,6 @@ pub(super) struct MoveSetWait {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub(super) struct ResetWait {
-    pub(super) id: SessionId,
-    pub(super) replay: bool,
-    pub(super) made: Value,
-    pub(super) resets: Vec<super::remade::Reset>,
-}
-
-#[derive(Debug, Clone, PartialEq)]
 pub(super) struct DeletedWait {
     pub(super) from: Caller,
     pub(super) id: SessionId,
@@ -123,7 +131,7 @@ pub(super) enum Wait {
     /// applied once it answers (`initial.rs`).
     Made(Box<MadeWait>),
     /// The harness's answer to one initial value set in a new session (`made` its answer to
-    /// `session/new` so far), `rest` still to apply.
+    /// `session/new` so far).
     Initial(Box<InitialWait>),
     /// The store's id for the harness's new session.
     Stored(Box<StoredWait>),
@@ -147,7 +155,7 @@ pub(super) enum Wait {
         then: super::let_go::LetGo,
     },
     /// The harness's answer to `session/set_config_option`.
-    Configured { from: Caller, id: SessionId },
+    Configured(Box<ConfiguredWait>),
     /// The new harness's answer to `session/new` for a session moving to it (`moves.rs`).
     Moved(Box<MovedWait>),
     /// That harness's answer to `session/set_config_option` of the chosen model in its new session
@@ -160,9 +168,8 @@ pub(super) enum Wait {
         harness: HarnessId,
         replay: bool,
     },
-    /// Its answer to `session/set_config_option` of an option set again there; `made` the new
-    /// session's answer so far, `resets` the options still to set.
-    Reset(Box<ResetWait>),
+    /// The harness's answer to `session/set_config_option` of a choice set again (`again.rs`).
+    Again(Box<super::again::AgainWait>),
     /// The store's record of a session to delete, and whether it is an application's own dialog.
     Deleting {
         from: Caller,
