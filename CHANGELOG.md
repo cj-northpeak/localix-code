@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.23.0
 
 - Localix Wing is Localix Code's own small window now, and no app apart. The chat you have open goes on in it, with the same chats, models and settings in
   both. Press ⌥Space in any app to have it at hand, and again to fold it. Press ⌥⇧Space for Localix Code's window, and again to go back to where

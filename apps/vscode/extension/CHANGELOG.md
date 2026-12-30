@@ -5,6 +5,21 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-30
+
+### Added
+
+- Speak a message instead of typing it. The microphone stands where Send does while the field is empty. The
+  computer's own microphone listens and the computer turns the speech into text, for now on a Mac.
+- Press ↑ in an empty field to bring back what you sent before.
+- Answer the agent's questions from the keyboard: a number or the arrows and Return, and Escape for no.
+
+### Fixed
+
+- The effort, the model and the mode you pick stay, after a restart and in a new session.
+- Every message in the queue can be edited, whatever is attached to it.
+- A command such as /mcp works with a file open beside the chat.
+
 ## [0.22.0] - 2026-12-28
 
 ### Added
