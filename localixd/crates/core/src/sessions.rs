@@ -73,6 +73,7 @@ mod tied;
 mod titles;
 mod turn_state;
 mod turns;
+mod unrecorded;
 mod wait;
 
 #[cfg(test)]

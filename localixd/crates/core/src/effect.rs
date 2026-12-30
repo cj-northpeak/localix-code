@@ -101,6 +101,8 @@ pub enum StoreCall {
     },
     /// The record of one of the daemon's ids.
     Get(SessionId),
+    /// What the person chose last in the sessions of a harness.
+    LastChosen(HarnessId),
     /// Points an id at another harness session.
     Rebind {
         /// The daemon's id.

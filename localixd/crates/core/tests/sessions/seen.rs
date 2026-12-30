@@ -69,7 +69,7 @@ impl Rig {
             title: None,
             kept: false,
             origin: localixd_contracts::meta::SessionOrigin::Made,
-            choices: localixd_contracts::store::SessionChoices::default(),
+            choices: Some(localixd_contracts::store::SessionChoices::default()),
             listed: localixd_contracts::store::Listed::default(),
         };
         self.records.insert(id.as_str().to_owned(), record);
@@ -86,6 +86,7 @@ impl Rig {
             StoreCall::Get(id) => {
                 StoreAnswer::Record(self.records.get(id.as_str()).cloned().map(Box::new))
             }
+            StoreCall::LastChosen(harness) => StoreAnswer::Choices(self.last_chosen(&harness)),
             StoreCall::Remove(id) => {
                 self.records.remove(id.as_str());
                 self.queues.rows.retain(|row| row.session != id);
@@ -133,17 +134,7 @@ impl Rig {
             | StoreCall::SetPref { .. }
             | StoreCall::SetProjects(_)
             | StoreCall::SaveWork(_) => StoreAnswer::Done,
-            StoreCall::Mark { id, mark } => {
-                match (self.records.get_mut(id.as_str()), mark) {
-                    (Some(record), Mark::Of(product)) => {
-                        record.listed.product.get_or_insert(product);
-                    }
-                    (Some(record), Mark::Chose(choices)) => record.choices = choices,
-                    (Some(record), Mark::At(app)) => record.listed.app = app,
-                    _ => {}
-                }
-                StoreAnswer::Done
-            }
+            StoreCall::Mark { id, mark } => self.marked(&id, mark),
             StoreCall::Keep(id) => {
                 if let Some(record) = self.records.get_mut(id.as_str()) {
                     record.kept = true;
@@ -157,6 +148,20 @@ impl Rig {
                 StoreAnswer::Done
             }
         }
+    }
+
+    /// Keeps one thing learned of a session, of those a test reads.
+    fn marked(&mut self, id: &SessionId, mark: Mark) -> StoreAnswer {
+        match (self.records.get_mut(id.as_str()), mark) {
+            (Some(record), Mark::Of(product)) => {
+                record.listed.product.get_or_insert(product);
+            }
+            (Some(record), Mark::Chose(choices)) => record.choices = Some(choices),
+            (Some(record), Mark::Prompted(at)) => record.listed.prompted_at = Some(at),
+            (Some(record), Mark::At(app)) => record.listed.app = app,
+            _ => {}
+        }
+        StoreAnswer::Done
     }
 
     /// Keeps one change of a queue as `localixd-store` does.

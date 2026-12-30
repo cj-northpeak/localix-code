@@ -8,9 +8,10 @@
 use localixd_contracts::ext::apps::{AppId, AppMeta, AppName};
 use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::meta::{ProductKey, SessionOrigin};
-use localixd_contracts::store::{AUTO_TITLE_CHARS, Listed, Mark, SessionChoices, SessionRecord};
+use localixd_contracts::store::{AUTO_TITLE_CHARS, Listed, Mark, SessionRecord};
 use rusqlite::{Row, params};
 
+use crate::choices::chosen_at;
 use crate::sql::{exec, rows, stored, whole};
 use crate::{Error, SqliteStore};
 
@@ -32,7 +33,6 @@ const TITLED: &str = "update sessions set auto_title = ?1 where id = ?2";
 const PROMPTED: &str = "update sessions set prompted_at = max(coalesce(prompted_at, 0), ?1), \
      message_at = max(coalesce(message_at, 0), ?1) where id = ?2";
 const OF: &str = "update sessions set product = ?1 where id = ?2 and product is null";
-const CHOSE: &str = "update sessions set choices = ?1 where id = ?2";
 const AT: &str = "update sessions set app_id = ?1, app_name = ?2 where id = ?3";
 const SYSTEM: &str = "update sessions set system = 1 where id = ?1";
 const ASIDE: &str = "update sessions set aside = 1 where id = ?1";
@@ -85,7 +85,7 @@ impl SqliteStore {
                 title: None,
                 kept: row.get(4)?,
                 origin: SessionOrigin::Made,
-                choices: SessionChoices::default(),
+                choices: None,
                 listed: Listed::default(),
             }))
         })
@@ -124,7 +124,7 @@ impl SqliteStore {
                 "keep whose a session is",
                 product.as_str().to_owned().into(),
             ),
-            Mark::Chose(choices) => (CHOSE, "keep what was chosen", choices_text(choices).into()),
+            Mark::Chose(choices) => return self.choose(id, choices),
             Mark::At(app) => {
                 let app = app.as_ref();
                 let its = params![
@@ -139,18 +139,6 @@ impl SqliteStore {
         };
         exec(&self.conn, sql, params![value, id], op)
     }
-}
-
-/// What was chosen, as the column holds it: null for nothing.
-fn choices_text(choices: &SessionChoices) -> Option<String> {
-    let text = || serde_json::to_string(choices).ok();
-    (!choices.is_empty()).then(text).flatten()
-}
-
-/// What was chosen, from the column `at`; a text that is none, damaged by hand, reads as nothing (S4).
-pub(crate) fn chosen_at(row: &Row<'_>, at: usize) -> rusqlite::Result<SessionChoices> {
-    let text = row.get::<_, Option<String>>(at)?;
-    Ok(text.map_or_default(|text| serde_json::from_str(&text).unwrap_or_default()))
 }
 
 /// The seven list fields from `start` on; a moment that is not one (negative), a product's key or a

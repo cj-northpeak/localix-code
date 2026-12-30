@@ -309,7 +309,7 @@ impl Daemon {
             title: None,
             kept: true,
             origin: localixd_contracts::meta::SessionOrigin::Found,
-            choices: localixd_contracts::store::SessionChoices::default(),
+            choices: Some(localixd_contracts::store::SessionChoices::default()),
             listed: localixd_contracts::store::Listed::default(),
         };
         self.feed(Input::Store(

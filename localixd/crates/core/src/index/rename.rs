@@ -48,6 +48,7 @@ impl Index {
                 world.answer(from.conn, from.req, Err(error));
             }
             other @ (StoreAnswer::Id(_)
+            | StoreAnswer::Choices(_)
             | StoreAnswer::Done
             | StoreAnswer::Icon(_)
             | StoreAnswer::Failed(_)) => {

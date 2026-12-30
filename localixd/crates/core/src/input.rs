@@ -8,7 +8,7 @@ use localixd_contracts::acp::Error;
 use localixd_contracts::ext::apps::AppIcon;
 use localixd_contracts::frame::{AskId, Inbound, ReqId};
 use localixd_contracts::ids::{SessionId, TerminalId};
-use localixd_contracts::store::SessionRecord;
+use localixd_contracts::store::{Choices, SessionRecord};
 use localixd_contracts::wire::Meta;
 use serde_json::Value;
 
@@ -228,6 +228,8 @@ pub enum StoreAnswer {
     Id(SessionId),
     /// A session's record, if the id is known (`Get`).
     Record(Option<Box<SessionRecord>>),
+    /// What the person chose last in the sessions of a harness (`LastChosen`).
+    Choices(Choices),
     /// A program's picture, if one is kept (`AppIcon`).
     Icon(Option<AppIcon>),
     /// The write is done (`Rebind`, `Remove`, `Rename`, `SaveFacts`, `Keep`, `Mark`, `SaveAppIcon`,

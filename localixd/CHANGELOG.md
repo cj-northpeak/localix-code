@@ -52,6 +52,11 @@ Every change a person who runs localixd would notice. The format is
   now keeps what you chose with the chat and sets it again before the next prompt; a level the new
   model does not have comes back with a model that does. A mode in which the agent acts without asking stays
   in its chat in the same way, until you or the agent change it.
+- A chat from before localixd kept what you choose opens at the reasoning level you chose last with that
+  agent, in place of the agent's default, and keeps it as its own from then. Its mode, its model and its
+  other options are not taken from another chat.
+- A prompt sent while an agent's process ended under a change of model waits until its next process has the
+  chat open. It went to that process first, which did not know the chat.
 
 ## [0.21.0] - 2026-12-28
 

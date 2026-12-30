@@ -15,10 +15,10 @@
 
 use localixd_contracts::acp::{Error, SessionOptionsRequest};
 use localixd_contracts::ids::{HarnessId, SessionId};
-use localixd_contracts::store::SessionRecord;
 use serde_json::{Map, Value, json};
 
 use super::choices::Chosen;
+use super::unrecorded::{Read, ReadFor};
 use super::{Sessions, Wait, Waiting, picker};
 use crate::World;
 use crate::effect::StoreCall;
@@ -41,10 +41,11 @@ impl Sessions {
                 }
                 return world.answer(from.conn, from.req, Ok(state));
             }
-            let waiting = machine::Waiting::Sessions(Waiting(Wait::OptionsOf {
+            let read = ReadFor::Options {
                 from,
                 id: id.clone(),
-            }));
+            };
+            let waiting = machine::Waiting::Sessions(Waiting(Wait::Record(read)));
             world.store(StoreCall::Get(id), waiting);
             return;
         }
@@ -108,14 +109,16 @@ impl Sessions {
         world: &mut World,
         from: Caller,
         id: &SessionId,
-        record: Option<SessionRecord>,
+        read: Option<Read>,
     ) {
-        let Some(record) = record else {
+        let Some((record, mut chosen)) = read else {
             let error = Error::session_not_found(id.as_str().to_owned());
             return world.answer(from.conn, from.req, Err(error));
         };
         let place = (&record.harness, record.cwd.as_str());
-        let chosen = Chosen::kept(record.choices);
+        if let Some(known) = self.learned.get(&record.harness) {
+            chosen.guess(&record.harness, known);
+        }
         let answer = self.offered(world, from.conn, place, (!record.kept, &chosen));
         world.answer(from.conn, from.req, Ok(answer));
     }

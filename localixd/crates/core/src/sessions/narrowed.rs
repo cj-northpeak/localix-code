@@ -21,6 +21,7 @@ use serde_json::Value;
 use super::asked::Work;
 use super::live::{Live, Table};
 use super::prompt::Untaken;
+use super::unrecorded::ReadFor;
 use super::{Sessions, Wait, Waiting};
 use crate::access::touches::Touched;
 use crate::access::{Access, may_list};
@@ -59,8 +60,13 @@ impl Sessions {
             work.regrant(grants);
         }
         for asked in world.asks.values_mut() {
-            if let machine::Waiting::Sessions(Waiting(Wait::Found { work, .. })) =
-                &mut asked.waiting
+            if let machine::Waiting::Sessions(Waiting(
+                Wait::Record(ReadFor::Open { work, .. })
+                | Wait::LastChosen {
+                    read: ReadFor::Open { work, .. },
+                    ..
+                },
+            )) = &mut asked.waiting
             {
                 work.regrant(grants);
             }

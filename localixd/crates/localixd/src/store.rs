@@ -168,6 +168,7 @@ fn answer(store: &mut SqliteStore, call: StoreCall) -> StoreAnswer {
         StoreCall::Get(id) => store
             .get(&id)
             .map(|kept| StoreAnswer::Record(kept.map(Box::new))),
+        StoreCall::LastChosen(harness) => store.last_chosen(&harness).map(StoreAnswer::Choices),
         StoreCall::Rebind {
             id,
             harness,

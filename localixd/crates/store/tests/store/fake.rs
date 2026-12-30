@@ -45,7 +45,7 @@ impl FullStore for FakeStore {
             title: None,
             kept: false,
             origin: SessionOrigin::Made,
-            choices: localixd_contracts::store::SessionChoices::default(),
+            choices: Some(localixd_contracts::store::SessionChoices::default()),
             listed: Listed::default(),
         };
         self.sessions.insert(id.clone(), record);

@@ -1,11 +1,12 @@
-//! The harnesses a test rig boots with, one that can run here, named by its id; and what one is
-//! asked.
+//! The harnesses a test rig boots with, one that can run here, named by its id; what one is asked, and
+//! what was chosen last in it.
 
 use std::collections::BTreeMap;
 
 use localixd_contracts::ext::harnesses::{HarnessSource, HarnessStateKind, HarnessSummary};
 use localixd_contracts::frame::{AskId, Inbound};
 use localixd_contracts::ids::HarnessId;
+use localixd_contracts::store::{Choices, SessionRecord};
 use localixd_core::{HarnessConn, HarnessEntry, Input, Launch};
 use serde_json::Value;
 
@@ -63,5 +64,15 @@ impl super::Rig {
 
     pub(crate) fn was_asked(&self, method: &str) -> bool {
         self.asked.iter().any(|asked| asked.method == method)
+    }
+
+    /// What was chosen last in a harness, as `localixd-store` tells it.
+    pub(crate) fn last_chosen(&self, harness: &HarnessId) -> Choices {
+        let its = |record: &&SessionRecord| record.harness == *harness;
+        let mut written: Vec<_> = self.records.values().filter(its).collect();
+        written.retain(|record| record.listed.prompted_at.is_some());
+        written.sort_by_key(|record| record.listed.prompted_at);
+        let choices = (written.iter()).filter_map(|record| record.choices.as_ref()?.get(harness));
+        choices.flat_map(Clone::clone).collect()
     }
 }

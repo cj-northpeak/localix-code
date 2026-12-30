@@ -230,6 +230,7 @@ fn stored(call: &StoreCall) -> StoreAnswer {
     match call {
         StoreCall::IdFor { .. } => StoreAnswer::Id(SessionId::new("s-1".to_owned())),
         StoreCall::Get(_) => StoreAnswer::Record(None),
+        StoreCall::LastChosen(_) => StoreAnswer::Choices(localixd_contracts::store::Choices::new()),
         StoreCall::AppIcon(_) => StoreAnswer::Icon(None),
         StoreCall::Rebind { .. }
         | StoreCall::Remove(_)

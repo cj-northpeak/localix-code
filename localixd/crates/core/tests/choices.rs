@@ -24,6 +24,8 @@ mod rig;
     reason = "shared by several test targets, each using part of it"
 )]
 mod seen;
+#[path = "choices/unrecorded.rs"]
+mod unrecorded;
 
 use agent::{Agent, prompt, resume, set, shown, told};
 use rig::{CWD, Rig};
@@ -221,6 +223,23 @@ fn a_harness_that_ends_on_the_way_loses_no_choice() {
     agent.ends(&mut rig);
     assert!(Rig::answer_to(&rig.drain(me), failed).is_err());
     prompt(&mut rig, me);
+    let expected = ["session/resume", "level=max", "session/prompt"];
+    assert_eq!(agent.answers(&mut rig), expected);
+}
+
+/// It ends while another model is on its way to it: a prompt sent meanwhile is not the first thing
+/// its next process hears, which does not have the session open.
+#[test]
+fn a_harness_that_ends_under_a_model_opens_the_session_before_the_prompt() {
+    let (mut rig, mut agent) = (Rig::new(), Agent::default());
+    let me = rig.client();
+    agent.starts(&mut rig, me);
+    set(&mut rig, me, "level", "max");
+    agent.answers(&mut rig);
+    agent.has_a_turn(&mut rig, me);
+    set(&mut rig, me, "model", "fake/deep");
+    prompt(&mut rig, me);
+    agent.ends_at_once(&mut rig);
     let expected = ["session/resume", "level=max", "session/prompt"];
     assert_eq!(agent.answers(&mut rig), expected);
 }

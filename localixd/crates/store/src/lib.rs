@@ -18,6 +18,7 @@
 
 mod app_icons;
 mod backup;
+mod choices;
 mod error;
 mod facts;
 mod favorites;

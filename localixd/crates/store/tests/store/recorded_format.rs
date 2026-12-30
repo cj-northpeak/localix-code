@@ -88,7 +88,7 @@ pub(super) fn sessions_read_as_recorded(store: &mut SqliteStore, expected: &Valu
         let origin = recorded["origin"].as_str().unwrap_or("unknown");
         assert_eq!(serde_json::to_value(record.origin).unwrap(), origin);
         shown_as_recorded(&record.listed, recorded);
-        let chosen = serde_json::to_value(&record.choices).unwrap();
+        let chosen = serde_json::to_value(record.choices.unwrap_or_default()).unwrap();
         assert_eq!(&chosen, recorded.get("choices").unwrap_or(&json!({})));
         // The id stays the harness session's: seen again, it is not made anew.
         let again = store

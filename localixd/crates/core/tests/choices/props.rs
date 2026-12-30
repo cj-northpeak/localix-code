@@ -8,6 +8,7 @@ use proptest::test_runner::{Config, RngSeed};
 
 use crate::agent::{Agent, prompt, resume, set};
 use crate::rig::{Got, Rig};
+use crate::unrecorded::another;
 
 const OPTIONS: &[(&str, &[&str])] = &[
     ("model", &["quick", "deep", "small"]),
@@ -42,7 +43,9 @@ fn op() -> impl Strategy<Value = Op> {
     ]
 }
 
-fn run(ops: &[Op], says_first: bool) {
+/// `unrecorded`: the session is one made before choices were kept, beside another with all of its
+/// options chosen, and the daemon starts on it.
+fn run(ops: &[Op], (says_first, unrecorded): (bool, bool)) {
     let mut agent = Agent::default();
     agent.says_first = says_first;
     let mut rig = Rig::new();
@@ -51,6 +54,17 @@ fn run(ops: &[Op], says_first: bool) {
     agent.has_a_turn(&mut rig, two[0]);
     resume(&mut rig, two[1]);
     agent.answers(&mut rig);
+    if unrecorded {
+        rig.records.get_mut("s-1").unwrap().choices = None;
+        let others = [("level", "max"), ("mode", "plan"), ("llm", "deep")];
+        another(&mut rig, "s-9", u64::MAX, &others);
+        rig = rig.restarted();
+        two = [rig.client(), rig.client()];
+        agent.forgets_options();
+        for conn in two {
+            resume(&mut rig, conn);
+        }
+    }
     let mut waiting = Vec::new();
     for op in ops {
         match op {
@@ -65,6 +79,10 @@ fn run(ops: &[Op], says_first: bool) {
                 let conn = two[usize::from(*who)];
                 waiting.push((conn, set(&mut rig, conn, option, &value)));
             }
+            // The session with nothing recorded has a harness that changes one only while nothing is
+            // asked of it: a prompt already in its hands would run as it then is, whatever the
+            // daemon sets after.
+            Op::Changes(..) if unrecorded && !rig.asked.is_empty() => {}
             Op::Changes(option, value) if rig.harness.is_some() => {
                 let (option, values) = OPTIONS[*option];
                 agent.changes(&mut rig, option, values[value % values.len()]);
@@ -101,6 +119,12 @@ fn run(ops: &[Op], says_first: bool) {
     // Whatever happened, the session is as chosen for the next prompt.
     prompt(&mut rig, two[0]);
     agent.answers(&mut rig);
+    // Nothing but the level came from the other session.
+    let touched = |name: usize| {
+        (ops.iter()).any(|op| matches!(op, Op::Set(_, of, _) | Op::Changes(of, _) if *of == name))
+    };
+    assert!(touched(2) || agent.has("mode") == "ask", "{ops:?}");
+    assert!(touched(0) || agent.has("model") == "quick", "{ops:?}");
 }
 
 proptest! {
@@ -116,6 +140,14 @@ proptest! {
         ops in proptest::collection::vec(op(), 1..24),
         says_first in any::<bool>(),
     ) {
-        run(&ops, says_first);
+        run(&ops, (says_first, false));
+    }
+
+    #[test]
+    fn a_session_with_nothing_recorded_takes_the_level_alone_and_keeps_what_is_chosen(
+        ops in proptest::collection::vec(op(), 1..24),
+        says_first in any::<bool>(),
+    ) {
+        run(&ops, (says_first, true));
     }
 }

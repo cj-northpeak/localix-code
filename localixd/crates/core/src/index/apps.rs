@@ -70,6 +70,7 @@ impl Index {
                 return world.answer(saying.from.conn, saying.from.req, Err(error));
             }
             StoreAnswer::Id(_)
+            | StoreAnswer::Choices(_)
             | StoreAnswer::Done
             | StoreAnswer::Icon(_)
             | StoreAnswer::Failed(_) => return failed(world, saying.from, answer),
@@ -119,6 +120,7 @@ impl Index {
             }
             other @ (StoreAnswer::Id(_)
             | StoreAnswer::Record(_)
+            | StoreAnswer::Choices(_)
             | StoreAnswer::Done
             | StoreAnswer::Failed(_)) => failed(world, from, &other),
         }

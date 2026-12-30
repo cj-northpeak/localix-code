@@ -10,7 +10,7 @@ use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::ext::harnesses::{HarnessSource, HarnessStateKind, HarnessSummary};
 use localixd_contracts::frame::{AskId, Inbound, ReqId, ToClient, ToHarness};
 use localixd_contracts::ids::{HarnessId, SessionId};
-use localixd_contracts::store::HarnessFacts;
+use localixd_contracts::store::{Choices, HarnessFacts};
 use localixd_contracts::time::Now;
 use localixd_core::sessions::Rules;
 use localixd_core::usage::{Ask, Limits, Named, Resets, ResetsIn, UsedOf, WindowAt};
@@ -241,6 +241,7 @@ impl Rig {
                 StoreAnswer::Id(SessionId::new(format!("s-{}", self.ids)))
             }
             StoreCall::Get(_) => StoreAnswer::Record(None),
+            StoreCall::LastChosen(_) => StoreAnswer::Choices(Choices::new()),
             StoreCall::AppIcon(_) => StoreAnswer::Icon(None),
             StoreCall::Rebind { .. }
             | StoreCall::Remove(_)

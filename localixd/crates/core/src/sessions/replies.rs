@@ -6,6 +6,7 @@ use localixd_contracts::acp::{Error, ErrorCode};
 
 use super::initial::Initial;
 use super::moves::close_in;
+use super::unrecorded::{self, ReadFor};
 use super::wait::{MadeWait, SparedWait};
 use super::{Sessions, Wait};
 use crate::World;
@@ -27,10 +28,9 @@ fn caller(wait: &Wait) -> Option<Caller> {
         Wait::Deleting { from, .. }
         | Wait::Passed { from }
         | Wait::Optioned { from, .. }
-        | Wait::OptionsOf { from, .. }
         | Wait::Folder { from, .. } => Some(*from),
         Wait::Initial(initial) => Some(initial.making.0),
-        Wait::Found { work, .. } => work.from(),
+        Wait::Record(read) | Wait::LastChosen { read, .. } => read.caller(),
         Wait::Closed { from, .. } => *from,
         Wait::Resumed { .. }
         | Wait::Read { .. }
@@ -77,12 +77,12 @@ impl Sessions {
         let Some((wait, reply)) = self.reply_passed(world, wait, reply) else {
             return;
         };
+        let Some((wait, reply)) = unrecorded::answered(self, world, (wait, reply)) else {
+            return;
+        };
         match (wait, reply) {
             (Wait::Stored(stored), Reply::Store(StoreAnswer::Id(id))) => {
                 self.stored(world, *stored, &id);
-            }
-            (Wait::Found { id, work }, Reply::Store(StoreAnswer::Record(record))) => {
-                self.found(world, id, *work, record.map(|kept| *kept));
             }
             (Wait::Resumed { id, replay }, Reply::Rpc(result)) => {
                 self.resumed(world, &id, replay, result);
@@ -158,7 +158,7 @@ impl Sessions {
     }
 
     fn fail_wait(&mut self, world: &mut World, wait: Wait, error: Error) {
-        if let Wait::Found { id, work } = wait {
+        if let Wait::Record(ReadFor::Open { id, work }) = wait {
             self.fail_work(world, &id, &work, error);
         } else if let Wait::Checked { id } = wait {
             // A file that could not be printed is not known unchanged.
@@ -209,9 +209,6 @@ impl Sessions {
             (Wait::Spared(spared), Reply::Rpc(result)) => {
                 let SparedWait { harness, cwd, mcp } = *spared;
                 self.spared(world, (&harness, cwd, mcp), result);
-            }
-            (Wait::OptionsOf { from, id }, Reply::Store(StoreAnswer::Record(record))) => {
-                self.options_of_record(world, from, &id, record.map(|kept| *kept));
             }
             (wait, reply) => return Some((wait, reply)),
         }

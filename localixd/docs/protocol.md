@@ -591,11 +591,17 @@ the choices with the session, for each harness it was in, and deletes them with 
   remembered: it is as the harness has it.
 - A value the harness refuses is forgotten, with a line in the log (`session.choice_refused`), and
   what was asked goes on. One it did not answer in time is tried at the next opening.
+- A session made before the daemon kept choices has nothing recorded, which is not the same as nothing
+  chosen. For its option of the category `thought_level`, and for that one alone, the daemon takes the
+  value the person chose last in that harness: the one recorded in the session they wrote in last among
+  those that have one. The clients are shown it before the harness opens the session, it is set as a
+  choice is, and from then it is that session's own. With no such value the option is as the harness
+  has it, as it stays in a session made since in which nobody chose one.
 
 This holds for a mode under which the agent acts without asking (`ai.localix/approvals`: `false`)
 as for any other. Once a person set it in a session, it is set again there with no client connected
 (a prompt that waited in the queue goes by itself), until a person or the harness changes it. No
-other session gets it, and the daemon never chooses one itself.
+other session gets it, one with nothing recorded among them, and the daemon never chooses one itself.
 
 ### A prompt and its turn
 

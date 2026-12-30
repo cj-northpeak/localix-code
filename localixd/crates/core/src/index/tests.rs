@@ -189,7 +189,7 @@ fn a_list_kept_by_the_store_is_seeded_in_its_order() {
         title: None,
         kept: true,
         origin: localixd_contracts::meta::SessionOrigin::Made,
-        choices: localixd_contracts::store::SessionChoices::default(),
+        choices: Some(localixd_contracts::store::SessionChoices::default()),
         listed,
     };
     let at = |created: u64, prompted: Option<u64>| Listed {

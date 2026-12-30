@@ -11,6 +11,7 @@ pub(crate) fn answer(call: StoreCall) -> StoreAnswer {
             harness_session, ..
         } => StoreAnswer::Id(id_of(&harness_session)),
         StoreCall::Get(_) => StoreAnswer::Record(None),
+        StoreCall::LastChosen(_) => StoreAnswer::Choices(localixd_contracts::store::Choices::new()),
         StoreCall::AppIcon(_) => StoreAnswer::Icon(None),
         StoreCall::Rebind { .. }
         | StoreCall::Remove(_)

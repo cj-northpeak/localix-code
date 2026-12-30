@@ -109,9 +109,11 @@ may use (`picker::shown_to`, `note_for`). Tests: `tests/moves/restart.rs`, `rema
 What a person chose among a session's options outlives the harness's process, which keeps none:
 `sessions/choices.rs` is the pure model (what is remembered, followed, forgotten, and set next),
 `sessions/again.rs` sets it again, one option at a time, as the harness opens the session and after a
-model changed the others. While `Live::again` is there the session's queue waits and nobody is told of
+model changed the others. A session of which the store has nothing recorded (`sessions/unrecorded.rs`
+asks it then what was chosen last in the harness) takes its level from that, and no other option
+(`Chosen::guess`). While `Live::again` is there the session's queue waits and nobody is told of
 options. Tests: `tests/choices.rs` and `tests/choices/props.rs` (random runs: no prompt goes under an
-option the person did not choose).
+option the person did not choose), `tests/choices/unrecorded.rs`.
 
 The MCP bridge is a module of its own below b, which owns it and says where a chat is (`bridge.rs` its state, `bridge/rpc.rs` the JSON-RPC it reads
 and answers, `bridge/calls.rs` the calls): a client's `acp` MCP servers are given to the harness

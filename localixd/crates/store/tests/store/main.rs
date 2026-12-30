@@ -7,6 +7,7 @@
 //! - `model`: proptest: any sequence of calls gives the SQLite store's answers and the model's;
 //! - `found`: a session an agent had of its own, kept by an older daemon, is read and stays so;
 //! - `listed`: past the most the list reads at a start, the chats last written in are the ones read;
+//! - `choices`: nothing chosen against nothing recorded, and what was chosen last in a harness;
 //! - `favorites`: the starred models: their order, whole replacement, persistence, damaged rows;
 //! - `prefs`: the person's settings: set, set again, removed, any JSON, persistence, damaged rows;
 //! - `projects`: the projects opened: whole replacement, persistence, damaged rows;
@@ -30,6 +31,7 @@
     reason = "test code: a broken fixture is the test's failure (clippy.toml allows this in #[test] fns only)"
 )]
 
+mod choices;
 mod contract;
 mod crash;
 mod disk;

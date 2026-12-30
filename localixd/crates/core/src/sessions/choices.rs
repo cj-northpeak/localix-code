@@ -12,20 +12,33 @@
 //!   once it is offered.
 //! - Where the harness changes an option itself while it has the session open, or another option's
 //!   setting changes it, the choice of that option is what it is now ([`Chosen::follow`]).
+//! - A session made before the choices were kept has none recorded, which is not the same as none
+//!   made. Its level (ACP's category `thought_level`, and no other option) is guessed as the one the
+//!   person chose last in that harness ([`Chosen::guess`]), and is a choice of its own from then.
 //!
 //! A pure model, over the options as the harness says them; who asks and who is told is `again.rs`'s.
 
 use std::collections::BTreeSet;
 
 use localixd_contracts::ids::HarnessId;
-use localixd_contracts::store::{CHOICE_BYTES, CHOICES_MOST, Choice, SessionChoices};
+use localixd_contracts::store::{CHOICE_BYTES, CHOICES_MOST, Choice, Choices, SessionChoices};
 use serde_json::Value;
 
 use super::picker::model_option;
 
+/// The category ACP gives the option that says how hard a model thinks.
+const THOUGHT_LEVEL: &str = "thought_level";
+
 /// What was chosen in a session.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct Chosen(SessionChoices);
+pub(crate) struct Chosen {
+    kept: SessionChoices,
+    /// Of a session with nothing recorded, what was chosen last in the harness it is in, as far as
+    /// no guess was taken from it yet.
+    last: Option<(HarnessId, Choices)>,
+    /// A guess is among the choices, and the store does not have it yet.
+    guessed: bool,
+}
 
 /// One option set and what the harness then said: its options before and after.
 pub(super) struct Taken<'a> {
@@ -36,18 +49,49 @@ pub(super) struct Taken<'a> {
 }
 
 impl Chosen {
-    /// What the store kept.
-    pub(super) const fn kept(kept: SessionChoices) -> Self {
-        Self(kept)
+    /// What the store recorded of a session; where it recorded nothing, beside what was chosen `last`
+    /// in its harness.
+    pub(super) fn recorded(
+        recorded: Option<SessionChoices>,
+        (harness, last): (&HarnessId, Choices),
+    ) -> Self {
+        Self {
+            last: recorded.is_none().then(|| (harness.clone(), last)),
+            kept: recorded.unwrap_or_default(),
+            guessed: false,
+        }
     }
 
     /// What the store is to keep.
     pub(super) const fn to_keep(&self) -> &SessionChoices {
-        &self.0
+        &self.kept
+    }
+
+    /// In a session with nothing recorded, the level chosen last in its harness is taken for this
+    /// one's choice, once `options` show which option is the level. No other option is ever taken
+    /// from another session: a mode without questions stays where the person chose it.
+    pub(super) fn guess(&mut self, harness: &HarnessId, options: &[Value]) {
+        let Some((_, last)) = self.last.as_mut().filter(|(of, _)| of == harness) else {
+            return;
+        };
+        let levels: Vec<_> = (options.iter())
+            .filter(|option| option["category"] == THOUGHT_LEVEL)
+            .filter_map(|option| last.remove_entry(option["configId"].as_str()?))
+            .collect();
+        for (config, choice) in levels {
+            self.remember(harness, &config, choice);
+            self.guessed = true;
+        }
+    }
+
+    /// The harness has the session open: a guess is this session's own choice from now. Whether
+    /// there is one the store does not have.
+    pub(super) const fn owns_guess(&mut self) -> bool {
+        std::mem::replace(&mut self.guessed, false)
     }
 
     fn of(&self, harness: &HarnessId) -> impl Iterator<Item = (&String, &Choice)> {
-        self.0.get(harness).into_iter().flatten()
+        self.kept.get(harness).into_iter().flatten()
     }
 
     /// The harness took an option set for a person, or set again for them: the choice is what it now
@@ -76,23 +120,26 @@ impl Chosen {
         };
         let room = self.of(harness).count() < CHOICES_MOST;
         if room && config.len() <= CHOICE_BYTES && bytes <= CHOICE_BYTES {
-            let chosen = self.0.entry(harness.clone()).or_default();
+            let chosen = self.kept.entry(harness.clone()).or_default();
             chosen.insert(config.to_owned(), choice);
         }
     }
 
-    /// The choice is not set again: the harness refused it.
+    /// The choice is not set again: the harness refused it. Nor is one guessed for the option later.
     pub(super) fn forget(&mut self, harness: &HarnessId, config: &str) {
-        if let Some(chosen) = self.0.get_mut(harness) {
+        if let Some((_, last)) = self.last.as_mut().filter(|(of, _)| of == harness) {
+            last.remove(config);
+        }
+        if let Some(chosen) = self.kept.get_mut(harness) {
             chosen.remove(config);
         }
-        self.0.retain(|_, chosen| !chosen.is_empty());
+        self.kept.retain(|_, chosen| !chosen.is_empty());
     }
 
     /// The options went from `before` to `after` with no choice of a person's in it: a choice that
     /// stood and is still offered is what its option is now.
     pub(super) fn follow(&mut self, harness: &HarnessId, before: &[Value], after: &[Value]) {
-        let Some(chosen) = self.0.get_mut(harness) else {
+        let Some(chosen) = self.kept.get_mut(harness) else {
             return;
         };
         for (config, choice) in chosen {

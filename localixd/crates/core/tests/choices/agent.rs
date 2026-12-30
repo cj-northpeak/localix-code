@@ -28,7 +28,7 @@ impl Default for Has {
 }
 
 /// The harness.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(crate) struct Agent {
     sessions: BTreeMap<String, Has>,
     /// The value it refuses.
@@ -37,6 +37,20 @@ pub(crate) struct Agent {
     pub(crate) says_first: bool,
     /// It took a prompt under another option than was chosen, as a test expects of it.
     pub(crate) otherwise: bool,
+    /// The category it gives its level.
+    pub(crate) level_category: &'static str,
+}
+
+impl Default for Agent {
+    fn default() -> Self {
+        Self {
+            sessions: BTreeMap::new(),
+            refuses: None,
+            says_first: false,
+            otherwise: false,
+            level_category: "thought_level",
+        }
+    }
 }
 
 fn select(id: &str, category: &str, now: &str, values: &[&str]) -> Value {
@@ -48,7 +62,7 @@ fn select(id: &str, category: &str, now: &str, values: &[&str]) -> Value {
 }
 
 impl Has {
-    fn options(&self) -> Value {
+    fn options(&self, level_category: &str) -> Value {
         let mut options = vec![select(
             "llm",
             "model",
@@ -57,7 +71,7 @@ impl Has {
         )];
         if self.model != "small" {
             let levels = ["low", "high", "max"];
-            options.push(select("level", "thought_level", &self.level, &levels));
+            options.push(select("level", level_category, &self.level, &levels));
         }
         options.push(select("mode", "mode", &self.mode, &["ask", "plan"]));
         options.into()
@@ -116,7 +130,7 @@ impl Agent {
     fn stands(&mut self, rig: &Rig, theirs: &str) {
         let options = self.options(theirs);
         let choices = &rig.records["s-1"].choices;
-        for (option, choice) in choices.values().flatten() {
+        for (option, choice) in (choices.iter()).flat_map(|chosen| chosen.values().flatten()) {
             let its = options.as_array().unwrap().iter();
             let mut its = its.filter(|one| one["configId"] == **option);
             let Some(option) = its.next() else { continue };
@@ -147,14 +161,19 @@ impl Agent {
         self.sessions
             .entry(theirs.to_owned())
             .or_default()
-            .options()
+            .options(self.level_category)
     }
 
     /// Its process ends, what it was asked unanswered; it opens each session with its own defaults
     /// next. A minute goes by, so that it is not one that keeps ending.
     pub(crate) fn ends(&mut self, rig: &mut Rig) {
-        self.forgets_options();
         rig.tick(61_000);
+        self.ends_at_once(rig);
+    }
+
+    /// The same with no time gone by, so what it was asked is still waited for.
+    pub(crate) fn ends_at_once(&mut self, rig: &mut Rig) {
+        self.forgets_options();
         let Some(conn) = rig.harness.take() else {
             return;
         };
@@ -170,6 +189,21 @@ impl Agent {
     /// It opens each session with its own defaults next.
     pub(crate) fn forgets_options(&mut self) {
         self.sessions.clear();
+    }
+
+    /// What an option of the session is.
+    pub(crate) fn has(&self, name: &str) -> &str {
+        let has = &self.sessions["h-1"];
+        match name {
+            "model" => &has.model,
+            "level" => &has.level,
+            _ => &has.mode,
+        }
+    }
+
+    /// It has the session with this option as it opens it next.
+    pub(crate) fn left_with(&mut self, name: &str, value: &str) {
+        self.set("h-1", name, value);
     }
 
     /// It changes an option itself.

@@ -73,10 +73,20 @@ impl Sessions {
         again: Again,
         then: Then,
     ) {
+        let mut ended = false;
         if let Some(live) = self.live.get_mut(id) {
+            live.chosen.guess(&live.harness, &again.options);
+            if live.chosen.owns_guess() {
+                live.keep_choices(world, id);
+            }
             live.again = Some(again);
+            // Its process ended meanwhile: the next one is asked nothing of the session, an option
+            // or what waits, until it has it open.
+            live.open &= world.pool().ready(&live.harness);
+            ended = !live.open && !matches!(then, Then::Opened { .. });
         }
-        while let Some(live) = self.live.get_mut(id)
+        while !ended
+            && let Some(live) = self.live.get_mut(id)
             && let Some((params, wait)) = live.next_again(id, &then)
         {
             let harness = live.harness.clone();
@@ -258,7 +268,8 @@ impl Live {
         let settled = self.chosen.offered_in(&self.harness, &self.options);
         let was = self.chosen.clone();
         (self.chosen).follow(&self.harness, &self.options, &options);
-        if self.chosen != was {
+        self.chosen.guess(&self.harness, &options);
+        if self.chosen.owns_guess() || self.chosen != was {
             self.keep_choices(world, id);
         }
         Again { options, settled }

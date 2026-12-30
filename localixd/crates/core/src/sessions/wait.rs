@@ -3,13 +3,13 @@
 
 use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::meta::SessionKind;
-use localixd_contracts::store::Choice;
+use localixd_contracts::store::{Choice, SessionRecord};
 use serde_json::Value;
 
 use super::Waiting;
-use super::asked::Work;
 use super::choices::Chosen;
 use super::folder::Then;
+use super::unrecorded::ReadFor;
 use crate::ConnId;
 use crate::machine::Caller;
 
@@ -135,8 +135,14 @@ pub(super) enum Wait {
     Initial(Box<InitialWait>),
     /// The store's id for the harness's new session.
     Stored(Box<StoredWait>),
-    /// The store's record of a session to open, and what waits for it.
-    Found { id: SessionId, work: Box<Work> },
+    /// The store's record of a session to open, or whose options a client asked (`unrecorded.rs`).
+    Record(ReadFor),
+    /// What was chosen last in the harness of the session `record` is of, where nothing was recorded
+    /// in it.
+    LastChosen {
+        read: ReadFor,
+        record: Box<SessionRecord>,
+    },
     /// The harness's answer to `session/resume`.
     Resumed { id: SessionId, replay: bool },
     /// The end of the history it was asked to read back (`read_back.rs`).
@@ -195,8 +201,6 @@ pub(super) enum Wait {
     /// The harness's answer to a spare's `session/new` in `cwd` with the MCP servers `mcp`
     /// (`spare.rs`).
     Spared(Box<SparedWait>),
-    /// The store's record of a session whose options a client asked (`options_of.rs`).
-    OptionsOf { from: Caller, id: SessionId },
     /// The store wrote what the sessions told it; nothing waits.
     Written,
     /// The machine's read of a new or opened session's folder.

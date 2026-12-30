@@ -17,7 +17,6 @@
 
 use localixd_contracts::acp::{Error, ReplayFrom, ResumeSessionRequest};
 use localixd_contracts::ids::SessionId;
-use localixd_contracts::store::SessionRecord;
 use localixd_contracts::stream::{
     REPLAY_AFTER, REPLAY_PAGE, REPLAY_TAIL, ReplayAfter, ReplayPage, ReplayTail,
 };
@@ -25,10 +24,10 @@ use serde_json::{Map, Value, json};
 
 use super::asked::{How, Opened, Work};
 use super::book::Bounds;
-use super::choices::Chosen;
 use super::feed::JoinFrom;
 use super::live::Live;
 use super::stream::Stream;
+use super::unrecorded::{Read, ReadFor};
 use super::{Sessions, Wait, Waiting};
 use crate::effect::StoreCall;
 use crate::machine::{self, Caller};
@@ -125,13 +124,13 @@ impl Sessions {
     /// Makes the session live (from the store when it is not) and queues `work` for its opening.
     pub(super) fn attach(&mut self, world: &mut World, id: SessionId, work: Work) {
         if self.live.get(&id).is_none() {
-            let waiting = Wait::Found {
+            let read = ReadFor::Open {
                 id: id.clone(),
                 work: Box::new(work),
             };
             world.store(
                 StoreCall::Get(id),
-                machine::Waiting::Sessions(Waiting(waiting)),
+                machine::Waiting::Sessions(Waiting(Wait::Record(read))),
             );
             return;
         }
@@ -148,10 +147,10 @@ impl Sessions {
         world: &mut World,
         id: SessionId,
         work: Work,
-        record: Option<SessionRecord>,
+        read: Option<Read>,
     ) {
         if self.live.get(&id).is_none() {
-            let Some(record) = record else {
+            let Some((record, chosen)) = read else {
                 let error = Error::session_not_found(id.as_str().to_owned());
                 return self.fail_work(world, &id, &work, error);
             };
@@ -159,7 +158,7 @@ impl Sessions {
             live.kept = record.kept;
             live.switchable = !record.kept;
             live.person_title = record.title;
-            live.chosen = Chosen::kept(record.choices);
+            live.chosen = chosen;
             self.recall_said(&id, &mut live);
             self.live.add(id.clone(), live);
         }

@@ -14,7 +14,7 @@ mod choices;
 mod queue;
 mod work;
 
-pub use choices::{CHOICE_BYTES, CHOICES_MOST, Choice, Choices, SessionChoices};
+pub use choices::{CHOICE_BYTES, CHOICES_MOST, CHOSEN_READ, Choice, Choices, SessionChoices};
 pub use queue::{QueueKept, QueueRow, QueueWrite, SpentKey};
 pub use work::{
     Chat, ProjectIdentity, Receipt, TaskStep, WorkChange, WorkKept, WorkRecord, WorkWrite,
@@ -61,8 +61,10 @@ pub struct SessionRecord {
     /// Where it came from: made through the daemon ([`Store::id_for`]), found in its harness's
     /// list by a daemon that still read one (LXD-051), or kept before the store said (`unknown`).
     pub origin: SessionOrigin,
-    /// What the person chose among its options, by harness.
-    pub choices: SessionChoices,
+    /// What the person chose among its options, by harness: empty when they chose nothing, none when
+    /// nothing was ever recorded (one made before the daemon kept choices, or an entry damaged by
+    /// hand).
+    pub choices: Option<SessionChoices>,
     /// What the list shows of it (D5, LXD-051): nothing known for a row kept before step 13.
     pub listed: Listed,
 }
@@ -208,7 +210,8 @@ pub struct FolderCommands {
 /// (async-spawn-blocking), each call one short transaction.
 pub trait Store: Send {
     /// The daemon's id for a harness session, made on first sight and stable after; one made
-    /// here is not kept by its harness yet ([`Store::keep`] says when it is).
+    /// here is not kept by its harness yet ([`Store::keep`] says when it is), and nothing is
+    /// recorded as chosen in it.
     ///
     /// # Errors
     /// [`StoreError::Backend`] when the database refuses the write.
@@ -272,6 +275,15 @@ pub trait Store: Send {
     /// # Errors
     /// [`StoreError::Backend`] when the database refuses the read.
     fn asides(&self) -> Result<Vec<SessionId>, StoreError>;
+
+    /// What the person chose last in the sessions of `harness`: each option as it is recorded in the
+    /// session they wrote in last among those that hold it. An application's own sessions
+    /// ([`Mark::System`], [`Mark::Aside`]) are not the person's, and at most the last
+    /// [`CHOSEN_READ`] sessions with a choice are read.
+    ///
+    /// # Errors
+    /// [`StoreError::Backend`] when the database refuses the read.
+    fn last_chosen(&self, harness: &HarnessId) -> Result<Choices, StoreError>;
 
     /// Keeps one thing learned of a session the daemon made. An unknown id is left alone; a
     /// creation already kept is not moved.

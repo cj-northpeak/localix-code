@@ -104,10 +104,15 @@ impl Sessions {
         }
         // One this run knows nothing of is as its harness was last known, with what was chosen in it,
         // until the harness says: no client is shown the harness's own default first.
-        if live.options.is_empty()
-            && !live.chosen.to_keep().is_empty()
-            && let Some(known) = self.learned.get(&live.harness)
-        {
+        let learned = self
+            .learned
+            .get(&live.harness)
+            .map_or(&[][..], Vec::as_slice);
+        live.chosen.guess(&live.harness, learned);
+        live.chosen.guess(&live.harness, &live.options);
+        if !live.chosen.to_keep().is_empty() {
+            let said = &live.options;
+            let known = if said.is_empty() { learned } else { said };
             live.options = live.chosen.over(&live.harness, known);
         }
     }

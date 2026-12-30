@@ -6,8 +6,8 @@ use localixd_contracts::ext::models::ModelValue;
 use localixd_contracts::ext::prefs::{PrefKey, Prefs};
 use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::store::{
-    HarnessFacts, Mark, ProjectRecord, QueueKept, QueueWrite, SessionRecord, Store, StoreError,
-    WorkKept, WorkWrite,
+    Choices, HarnessFacts, Mark, ProjectRecord, QueueKept, QueueWrite, SessionRecord, Store,
+    StoreError, WorkKept, WorkWrite,
 };
 
 use crate::{Error, SqliteStore};
@@ -72,6 +72,10 @@ impl Store for SqliteStore {
 
     fn listed(&self) -> Result<Vec<SessionRecord>, StoreError> {
         Self::listed(self).map_err(StoreError::from)
+    }
+
+    fn last_chosen(&self, harness: &HarnessId) -> Result<Choices, StoreError> {
+        Self::last_chosen(self, harness).map_err(StoreError::from)
     }
 
     fn mark(&mut self, id: &SessionId, mark: &Mark) -> Result<(), StoreError> {

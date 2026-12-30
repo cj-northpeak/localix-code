@@ -9,15 +9,17 @@ use rusqlite::{
     Connection, ErrorCode, OptionalExtension, Transaction, TransactionBehavior, params,
 };
 
-use crate::sessions_listed::{chosen_at, listed_at};
+use crate::choices::chosen_at;
+use crate::sessions_listed::listed_at;
 use crate::sql::exec;
 use crate::{Error, SqliteStore, id};
 
 const BY_PAIR: &str = "select id from sessions where harness = ?1 and harness_session = ?2";
 const BY_ID: &str = "select harness, harness_session, cwd, title, kept, origin, auto_title, \
      created_at, prompted_at, message_at, product, app_id, app_name, choices from sessions where id = ?1";
-const INSERT: &str = "insert into sessions (id, harness, harness_session, cwd, kept, origin) \
-     values (?1, ?2, ?3, ?4, 0, 'made')";
+// Nothing is chosen in one made now, which is not the same as nothing recorded (`choices.rs`).
+const INSERT: &str = "insert into sessions (id, harness, harness_session, cwd, kept, origin, choices) \
+     values (?1, ?2, ?3, ?4, 0, 'made', '{}')";
 const RANDOM: &str = "select randomblob(16)";
 const REBIND: &str =
     "update sessions set harness = ?1, harness_session = ?2, kept = 0 where id = ?3";

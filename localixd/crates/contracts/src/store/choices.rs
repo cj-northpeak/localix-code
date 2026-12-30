@@ -15,6 +15,9 @@ pub const CHOICES_MOST: usize = 64;
 /// The most bytes of an option's id, and of a value, that is kept (S6).
 pub const CHOICE_BYTES: usize = 1024;
 
+/// The most sessions read to tell what the person chose last in a harness (S6).
+pub const CHOSEN_READ: usize = 1000;
+
 /// A value chosen, as `session/set_config_option` carries it: one a select offers, or a switch.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", content = "value", rename_all = "lowercase")]

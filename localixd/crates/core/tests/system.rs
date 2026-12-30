@@ -235,7 +235,7 @@ fn what_an_ended_daemon_left_is_deleted_as_its_harness_is_ready() {
         title: None,
         kept: true,
         origin: localixd_contracts::meta::SessionOrigin::Made,
-        choices: localixd_contracts::store::SessionChoices::default(),
+        choices: Some(localixd_contracts::store::SessionChoices::default()),
         listed: Listed::default(),
     };
     rig.records.insert("s-left".to_owned(), left.clone());
