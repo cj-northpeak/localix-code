@@ -12,8 +12,11 @@ export function touchFirst(): boolean {
   return matches(COARSE_QUERY)
 }
 
+/** A field that can take the caret: an element, or one that places the caret itself. */
+type Focusable = Pick<HTMLElement, 'focus'>
+
 /** Puts the caret in `field` unless that would bring up a keyboard nobody asked for. */
-export function offerCaret(field: HTMLElement | null | undefined): void {
+export function offerCaret(field: Focusable | null | undefined): void {
   if (field && !touchFirst()) field.focus({ preventScroll: true })
 }
 
@@ -29,7 +32,7 @@ export function typingIn(target: EventTarget | null): boolean {
  * The same for words that come by themselves, some time after they were asked for: what the person
  * types into by then keeps the keyboard.
  */
-export function offerCaretIfFree(field: HTMLElement | null | undefined): void {
+export function offerCaretIfFree(field: Focusable | null | undefined): void {
   if (!typingIn(document.activeElement)) offerCaret(field)
 }
 

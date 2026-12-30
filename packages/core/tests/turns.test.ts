@@ -179,16 +179,40 @@ describe('a turn under way', () => {
   })
 })
 
-describe('a failed reply', () => {
-  /** A message with gathered context: it cannot go back into the field, so the chat keeps it. */
-  const gathered = [
-    ...text('list the files'),
-    { kind: 'context', source: 'problems', label: 'Problems', text: 'a.ts: error', ref: null },
-  ] as const
+const problems = {
+  source: 'problems',
+  label: 'Problems',
+  text: 'a.ts: error',
+  ref: null,
+} as const
+/** A message with gathered context, as the agent would get it. */
+const gathered = [...text('list the files'), { kind: 'context', ...problems }] as const
 
-  test('a prompt not taken whose context cannot come back is a notice that holds it for Retry', () => {
+/** A chat whose page closed before localixd answered the message it sent. */
+function left(): Driver {
+  const driver = opened()
+  driver.intent({ type: 'prompt', session: SID, key: KEY, parts: gathered })
+  driver.event({ kind: 'view.closed', view: VIEW, returns: false })
+  return driver
+}
+
+describe('a failed reply', () => {
+  test('a prompt not taken goes back into its field, gathered context too', () => {
     const driver = opened()
     driver.intent({ type: 'prompt', session: SID, key: KEY, parts: gathered })
+    driver.fail('_ai.localix/queue/put', -32603, 'The store failed')
+    expect(driver.of('post').at(-1)).toMatchObject({
+      view: VIEW,
+      message: {
+        type: 'insert',
+        parts: [...text('list the files'), { kind: 'ref', ref: { kind: 'kept', ...problems } }],
+        back: { said: 'The message was not sent: The daemon failed: The store failed' },
+      },
+    })
+  })
+
+  test('one whose page has closed is a notice in the chat that holds it for Retry', () => {
+    const driver = left()
     driver.fail('_ai.localix/queue/put', -32603, 'The store failed')
     const last = driver.view.open[SID]?.items.at(-1)
     expect(last).toMatchObject({ kind: 'notice', level: 'error', retry: gathered })
@@ -212,9 +236,9 @@ describe('a failed reply', () => {
   })
 
   test('Retry sends that message again under a new key, once', () => {
-    const driver = opened()
-    driver.intent({ type: 'prompt', session: SID, key: KEY, parts: gathered })
+    const driver = left()
     driver.fail('_ai.localix/queue/put', -32603, 'The store failed')
+    driver.event({ kind: 'view.opened', view: VIEW, route: null })
     const again = must(promptKey('7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d'))
     driver.intent({ type: 'prompt.retry', session: SID, key: again })
     expect(driver.count('_ai.localix/queue/put')).toBe(2)

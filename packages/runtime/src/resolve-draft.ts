@@ -81,6 +81,7 @@ const NEEDS: { readonly [K in ContextKind]: ReaderName | null } = {
   element: 'page',
   card: 'card',
   view: 'view',
+  kept: null,
 }
 
 /** The kinds of chip a host with these readers can put into a prompt. */
@@ -207,6 +208,7 @@ const RESOLVERS: RefResolvers = {
       (await read.view?.(ref.at)) ?? null,
       'it could not be read',
     ),
+  kept: async ({ source, label, text, ref }) => ({ kind: 'context', source, label, text, ref }),
   // The core fills a chat's text from its transcript; the host only names it.
   session: async (ref) => ({
     kind: 'context',

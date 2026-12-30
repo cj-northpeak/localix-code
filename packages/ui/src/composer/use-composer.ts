@@ -10,7 +10,7 @@ import { useCallback, useRef, useState } from 'react'
 
 import type { Draft } from '../host.tsx'
 import { useHost } from '../host.tsx'
-import { withCommand, withMention } from '../lib/composer-text.ts'
+import { slashToken, withCommand, withMention } from '../lib/composer-text.ts'
 import { feelTouch } from '../lib/feel.ts'
 import { BUSY } from '../lib/session-facts.ts'
 import { draftParts, insertParts } from './draft-parts.ts'
@@ -60,12 +60,12 @@ function useStableActs(acts: {
 /** The field's own signs, written from the buttons: an `@` at the caret, a `/` at the start. */
 const signsOf = (field: FieldRef, draft: Draft, edit: (next: Placed) => void) => ({
   mention: () => {
-    field.current?.node.focus()
+    field.current?.focus()
     const at = field.current?.caret().to ?? draft.text.length
     edit({ ...withMention(draft.text, at), parts: draft.parts })
   },
   command: () => {
-    field.current?.node.focus()
+    field.current?.focus()
     edit({ ...withCommand(draft.text), parts: draft.parts })
   },
 })
@@ -90,7 +90,7 @@ function useReached(key: string, field: FieldRef, send: () => Sent | null): numb
   useMessageWays(key, {
     send,
     show: () => {
-      offerCaret(field.current?.node)
+      offerCaret(field.current)
       setLit((value) => value + 1)
     },
   })
@@ -139,7 +139,7 @@ const restoresIn =
   (field: FieldRef, update: DraftState['update']) =>
   (more: readonly DraftPart[]): void => {
     update((now) => insertParts(now, more))
-    offerCaret(field.current?.node)
+    offerCaret(field.current)
   }
 
 export function useComposer(session: SessionView, options: ComposerOptions) {
@@ -149,7 +149,8 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
   const written = useDraft(session.id, field)
   const { draft, update, attach } = written
   const suggest = useSuggest(session.commands)
-  const implicit = useImplicit(options.implicitContext)
+  const command = slashToken(draft.text, session.commands) !== null
+  const implicit = useImplicit(options.implicitContext, command)
   const { voice, said } = useSpoken(session, field, update)
   const recall = useRecall(session, field, written, suggest)
   const busy = BUSY[session.turn.state]

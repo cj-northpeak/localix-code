@@ -66,6 +66,7 @@ const REFS: Refs = {
   element: (ref) => gathered('element', ref.note || ref.label, ref.page.url),
   card: (ref) => gathered('card', ref.label, ref.card),
   view: (ref) => gathered('view', ref.label, ref.at),
+  kept: ({ source, label, text, ref }) => ({ kind: 'context', source, label, text, ref }),
 }
 
 type Parts = {

@@ -24,6 +24,10 @@
 - The effort you pick stays. A new session starts with the effort, mode and other settings you chose last for that agent, on any device, and a session you
   come back to keeps its own, after a restart and after a change of model too.
 - A session begun before levels were kept no longer comes back at Default: it takes the effort you chose last for its agent.
+- Every message in the queue can be edited. Before, one with a terminal, changes, a session or a page attached had no Edit; now what was attached comes back
+  into the field with the words. A message that could not be sent comes back whole the same way.
+- A command such as /mcp works with a page or a file open beside the session: what is open no longer goes with a command by itself, which made it plain
+  words for the agent. What you attach to a command yourself goes in its text.
 - Opening a folder in the Files tree no longer scrolls it away to the file shown last.
 - A session you begin on your phone can use your Mac's window and apps even when no session is open there.
 - Wing shows the whole session, and you scroll it as you do in Localix Code. An answer still opens at its beginning.

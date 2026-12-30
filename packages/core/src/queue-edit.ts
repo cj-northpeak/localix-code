@@ -78,8 +78,7 @@ export function onTaken(tx: Tx, session: SessionId, key: PromptKey, result: unkn
   const mine = each?.again === true && str(answer, 'state') === 'removed'
   if (!each?.prompt || (bool(answer, 'removed') !== true && !mine)) return
   const back = draftOf(each.prompt.flatMap((block) => partOf(block) ?? []))
-  if (back)
-    post(tx, each.view, { type: 'insert', parts: back, into: session, back: { said: null } })
+  post(tx, each.view, { type: 'insert', parts: back, into: session, back: { said: null } })
 }
 
 export function onTakeFailed(tx: Tx, session: SessionId, key: PromptKey, error: CallError): void {

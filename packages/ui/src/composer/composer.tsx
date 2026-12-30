@@ -132,8 +132,8 @@ function useRestoreOnClear(active: boolean, field: FieldRef): () => void {
   const asked = useRef(false)
   useEffect(() => {
     if (stood.current && !active) {
-      if (asked.current) field.current?.node.focus({ preventScroll: true })
-      else offerCaret(field.current?.node)
+      if (asked.current) field.current?.focus()
+      else offerCaret(field.current)
       asked.current = false
     }
     stood.current = active
@@ -199,7 +199,7 @@ export function Composer(props: ComposerProps) {
     c.sent,
     isWritten(c.draft) || (c.voice.phase !== 'idle' && !c.voice.waits()),
   )
-  const restore = useOncePanelGone(useCallback(() => offerCaret(c.field.current?.node), [c.field]))
+  const restore = useOncePanelGone(useCallback(() => offerCaret(c.field.current), [c.field]))
   const write = useRestoreOnClear(Boolean(stands), c.field)
   const covered = Boolean(stands)
   useVoiceAround(c.voice, covered)

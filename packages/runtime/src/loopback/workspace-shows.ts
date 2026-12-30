@@ -52,6 +52,7 @@ const REF_SHOWS: RefShows = {
   element: (ref) => ({ kind: 'link', url: ref.page.url }),
   card: () => null,
   view: () => null,
+  kept: () => null,
 }
 
 const refAsk = (ref: ContextRef): WorkspaceAsk | null =>

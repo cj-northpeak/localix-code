@@ -74,7 +74,8 @@ describe('a row', () => {
       prompt('b', { editable: false }),
     ])
     expect(labels(0)).toEqual(['Send now', 'Merge into one message', 'Edit', 'Remove from queue'])
-    expect(labels(1)).toEqual(['Remove from queue'])
+    expect(labels(1)).toEqual(['Edit', 'Remove from queue'])
+    await press(1, 'Edit')
     await press(0, 'Send now')
     await press(0, 'Edit')
     await press(1, 'Remove from queue')
@@ -94,11 +95,14 @@ describe('a row', () => {
     expect(merge && 'key' in merge ? String(merge.key) : 'a').not.toBe('a')
   })
 
-  test('localixd has not said it has offers nothing, and nothing is merged until it does', async () => {
+  test('localixd has not said it has keeps its buttons in place, off, and nothing is merged', async () => {
     const putting = prompt('b', { state: 'putting', editable: false })
-    const { labels } = await draw([prompt('a'), putting])
+    const { labels, press, posted } = await draw([prompt('a'), putting])
     expect(labels(0)).toEqual(['Send now', 'Edit', 'Remove from queue'])
-    expect(labels(1)).toEqual([])
+    expect(labels(1)).toEqual(['Edit', 'Remove from queue'])
+    await press(1, 'Edit')
+    await press(1, 'Remove from queue')
+    expect(posted).toEqual([])
   })
 })
 

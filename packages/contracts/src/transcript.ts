@@ -6,28 +6,11 @@
  * Every closed set is one `as const` array and its union (LS-TYPE-4); a union is told apart by its
  * `kind` through a registry typed over it, never a string comparison (LS-TYPE-3).
  */
-import type { Lines } from './context.ts'
+import type { Gathered, Lines } from './context.ts'
 import type { ItemId } from './brand.ts'
 
 export const ITEM_KINDS = ['user', 'text', 'thought', 'tool', 'notice', 'compaction'] as const
 export type ItemKind = (typeof ITEM_KINDS)[number]
-
-export const CONTEXT_SOURCES = [
-  'problems',
-  'terminal',
-  'changes',
-  'commit',
-  'branch',
-  'session',
-  'issue',
-  'pull',
-  'page',
-  'element',
-  'card',
-  'view',
-] as const
-/** Where a `context` part's text came from. */
-export type ContextSource = (typeof CONTEXT_SOURCES)[number]
 
 /**
  * One part of what the person sent, as the agent gets it: text; a file or folder the agent reads
@@ -53,20 +36,7 @@ export type PromptPart =
       /** What the chip says: `name.ts:3-9`, or a symbol's name. */
       readonly label: string
     }
-  | {
-      readonly kind: 'context'
-      readonly source: ContextSource
-      /** What the chip says: "Problems in app.ts", "Terminal: zsh", "Changes in shop". */
-      readonly label: string
-      readonly text: string
-      /**
-       * What the chip points at, where it is kept. A `session` part names the chat's id and comes
-       * from the host with empty text; the core fills it from that chat's transcript before the
-       * prompt goes out. A `page` part keeps the page's address, which its chip opens later, also
-       * in a chat read back from its agent. Null for every other source.
-       */
-      readonly ref: string | null
-    }
+  | ({ readonly kind: 'context' } & Gathered)
   | {
       readonly kind: 'image'
       readonly mime: string

@@ -101,9 +101,9 @@ export function useDraft(key: string, field: FieldRef): DraftState {
             update((now) => kept(attached(now, signal.parts, awaited)), file)
           else attach(signal.parts)
           const offer = signal.back ? offerCaretIfFree : offerCaret
-          offer(field.current?.node)
+          offer(field.current)
         },
-        focus: () => offerCaret(field.current?.node),
+        focus: () => offerCaret(field.current),
       }),
     [host, key, update, attach, field],
   )

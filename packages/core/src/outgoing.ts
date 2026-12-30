@@ -9,8 +9,9 @@
  * localixd that may have it.
  */
 import type { QueuePutParams } from '@localix-ai/localixd-sdk'
-import type { PromptKey, PromptPart, SessionId, ViewId } from '@localix-code/contracts'
+import type { CommandView, PromptKey, PromptPart, SessionId, ViewId } from '@localix-code/contracts'
 
+import { commandBlocks } from './command-blocks.ts'
 import { blocksOf } from './content.ts'
 import { describe, failedPrompt, whyNotOpen } from './errors.ts'
 import { askChat, filledNow } from './handover.ts'
@@ -47,6 +48,13 @@ function filled(tx: Tx, session: SessionId, key: PromptKey, parts: readonly Prom
   }
 }
 
+/** The commands of the chat's agent; of a chat just made, those its draft was offered. */
+function commandsIn(tx: Tx, session: SessionId): readonly CommandView[] {
+  const { open, draft } = tx.state.view
+  const own = open[session]?.commands ?? []
+  return own.length > 0 ? own : draft.commands
+}
+
 /**
  * Sends every prompt that is complete and not asked yet, up to the first that is not; each of
  * `stops` has the Stop said before it told again first.
@@ -58,7 +66,8 @@ function flush(tx: Tx, session: SessionId, stops: ReadonlySet<PromptKey> = new S
     if (each.asked || each.back) continue
     const { key } = each
     if (stops.has(key)) tell(tx, 'session/cancel', { sessionId: session })
-    const prompt = blocksOf(each.parts) as QueuePutParams['prompt']
+    const blocks = commandBlocks(blocksOf(each.parts), commandsIn(tx, session))
+    const prompt = [...blocks] as QueuePutParams['prompt']
     const goesOn = each.resume ? { resume: true } : {}
     const params = { sessionId: session, key, prompt, ...goesOn }
     call(tx, '_ai.localix/queue/put', params, { kind: 'put', session, key })
@@ -155,19 +164,18 @@ export function onPut(tx: Tx, session: SessionId, key: PromptKey, result: unknow
 
 /**
  * The prompt did not go: it is shown as sent no more, and its words go back into the field they were
- * written in, with why. One whose context cannot come back stays in the chat, with Retry.
+ * written in, with why. When that page is closed, or none wrote it, it stays in the chat, with Retry.
  */
 function returned(tx: Tx, session: SessionId, each: Outgoing, not: NotSent): void {
-  const back = draftOf(each.parts)
   log(tx, 'warn', `The message was not sent: ${not.why} [${not.code}]`)
-  if (!back || each.view === null) {
+  if (each.view === null || !tx.state.views.includes(each.view)) {
     setLive(tx, session, (live) => ({ sent: live.sent.filter((sent) => sent !== each.key) }))
     showQueue(tx, session)
     return failedPrompt(tx, session, not, each.parts)
   }
   showQueue(tx, session)
   const said = `The message was not sent: ${not.why}`
-  post(tx, each.view, { type: 'insert', parts: back, into: session, back: { said } })
+  post(tx, each.view, { type: 'insert', parts: draftOf(each.parts), into: session, back: { said } })
 }
 
 /** localixd did not take the prompt. */

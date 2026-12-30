@@ -1,6 +1,6 @@
 /**
  * A queued prompt taken back into the field: words, files, folders, snippets and images come
- * back as the draft's; context the editor gathered at send cannot, and keeps it in the queue.
+ * back as the draft's, and context the editor gathered at send with its text.
  */
 import { expect, test } from 'bun:test'
 
@@ -30,11 +30,23 @@ test('words and what has a chip come back', () => {
   ])
 })
 
-test('gathered context cannot come back', () => {
+test('gathered context comes back with its text', () => {
   expect(
     draftOf([
       { kind: 'text', text: 'why?' },
       { kind: 'context', source: 'problems', label: 'Problems', text: 'a.ts:1:1 error', ref: null },
     ]),
-  ).toBeNull()
+  ).toEqual([
+    { kind: 'text', text: 'why?' },
+    {
+      kind: 'ref',
+      ref: {
+        kind: 'kept',
+        source: 'problems',
+        label: 'Problems',
+        text: 'a.ts:1:1 error',
+        ref: null,
+      },
+    },
+  ])
 })

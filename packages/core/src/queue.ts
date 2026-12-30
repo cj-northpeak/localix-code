@@ -13,7 +13,6 @@ import { HELD_REASONS, itemId, promptKey, QUEUED_STATES } from '@localix-code/co
 
 import { blocksOf, partOf } from './content.ts'
 import { describe, refusedPrompt } from './errors.ts'
-import { draftOf } from './queue-draft.ts'
 import type { Block, Outgoing } from './queue-types.ts'
 import type { Live } from './state.ts'
 import { turnOf, UNDER_WAY } from './turn.ts'
@@ -28,11 +27,9 @@ const GONE: ReadonlySet<string> = new Set(['sent', 'removed'])
 
 const partsOf = (blocks: readonly Block[]) => blocks.flatMap((block) => partOf(block) ?? [])
 
-/** Whether all the prompt carries can come back into the field. */
-function editable(blocks: readonly Block[]): boolean {
-  const parts = partsOf(blocks)
-  return parts.length === blocks.length && draftOf(parts) !== null
-}
+/** Whether all the prompt carries can come back into the field: a block another client put, of a
+ *  kind this one does not know, would be lost. */
+const editable = (blocks: readonly Block[]): boolean => partsOf(blocks).length === blocks.length
 
 function rowOf(told: Told, key: PromptKey): QueuedPrompt {
   return {

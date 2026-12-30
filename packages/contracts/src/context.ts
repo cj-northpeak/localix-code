@@ -29,8 +29,41 @@ export const CONTEXT_KINDS = [
   'element',
   'card',
   'view',
+  'kept',
 ] as const
 export type ContextKind = (typeof CONTEXT_KINDS)[number]
+
+export const CONTEXT_SOURCES = [
+  'problems',
+  'terminal',
+  'changes',
+  'commit',
+  'branch',
+  'session',
+  'issue',
+  'pull',
+  'page',
+  'element',
+  'card',
+  'view',
+] as const
+/** Where a `context` part's text came from. */
+export type ContextSource = (typeof CONTEXT_SOURCES)[number]
+
+/** Text the editor gathered for a message. */
+export interface Gathered {
+  readonly source: ContextSource
+  /** What the chip says: "Problems in app.ts", "Terminal: zsh", "Changes in shop". */
+  readonly label: string
+  readonly text: string
+  /**
+   * What the chip points at, where it is kept. A `session` part names the chat's id and comes
+   * from the host with empty text; the core fills it from that chat's transcript before the
+   * prompt goes out. A `page` part keeps the page's address, which its chip opens later, also
+   * in a chat read back from its agent. Null for every other source.
+   */
+  readonly ref: string | null
+}
 
 export const CHANGE_SCOPES = ['working', 'staged'] as const
 export type ChangeScope = (typeof CHANGE_SCOPES)[number]
@@ -90,7 +123,9 @@ export interface ElementEvidence {
  * `element` the person's note on one element of a page, its evidence taken as it was picked;
  * `card` a card of the chat's project's board by its id, read at send (its column, note and
  * history); `view` a screen of the app the chat is part of, by an address only that app reads (a
- * trader, a bot, an order book), its text taken from the app at send. `label` is what the chip says.
+ * trader, a bot, an order book), its text taken from the app at send; `kept` context gathered for a
+ * message already sent, which came back to be edited: its text goes again as it was, as what it was
+ * read from may be on another device or gone. `label` is what the chip says.
  */
 export type ContextRef =
   | { readonly kind: 'file'; readonly path: string; readonly lines: Lines | null }
@@ -144,6 +179,7 @@ export type ContextRef =
     }
   | { readonly kind: 'card'; readonly card: string; readonly label: string }
   | { readonly kind: 'view'; readonly at: string; readonly label: string }
+  | ({ readonly kind: 'kept' } & Gathered)
 
 /** A web page's chip: the page in front, or one picked from the `@` list's pages. */
 export type PageRef = Extract<ContextRef, { readonly kind: 'page' }>

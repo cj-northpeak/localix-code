@@ -18,9 +18,6 @@ const shot = (page: Page, name: string) =>
 async function send(page: Page, words: string): Promise<void> {
   await field(page).fill(words)
   await expect(page.getByRole('button', { name: /^Send/ })).toBeEnabled({ timeout: 20_000 })
-  // Told once, on the first start of a computer.
-  const told = page.getByRole('alertdialog').getByRole('button', { name: 'Done' })
-  if (await told.isVisible()) await told.click()
   await field(page).focus()
   await page.keyboard.press('Enter')
   await page.getByRole('tab', { name: words }).waitFor({ timeout: 20_000 })
@@ -33,6 +30,9 @@ async function another(page: Page): Promise<void> {
 }
 
 test.beforeEach(async ({ page }) => {
+  // Told once, on the first start of a computer, whenever its voice is ready.
+  const told = page.getByRole('alertdialog').getByRole('button', { name: 'Done' })
+  await page.addLocatorHandler(told, () => told.click())
   await page.goto('/')
   await expect(field(page)).toBeVisible({ timeout: 20_000 })
 })
@@ -76,4 +76,26 @@ test('↑ brings back what was sent, on a new load too, and ↓ what was written
   await shot(page, 'recalled')
   await page.keyboard.press('ArrowDown')
   await expect(field(page)).toHaveText('half')
+})
+
+test('a queued message with changes attached comes back to edit, and goes again whole', async ({
+  page,
+}) => {
+  await send(page, 'slow 3000 20')
+  await field(page).pressSequentially('look at @chang')
+  await list(page)
+    .getByRole('option', { name: /^Changes/ })
+    .first()
+    .click()
+  await page.keyboard.press('Enter')
+  const waits = page.getByRole('region', { name: 'Queued prompts' })
+  await expect(waits.getByRole('listitem')).toContainText('look at Changes')
+  await shot(page, 'queued')
+  await waits.getByRole('button', { name: 'Edit' }).click()
+  await expect(waits).toBeHidden()
+  await expect(field(page)).toContainText(/look at\s*Changes in/)
+  await shot(page, 'queue-edited')
+  await page.keyboard.type(' again')
+  await page.keyboard.press('Enter')
+  await expect(waits.getByRole('listitem')).toContainText(/look at Changes in .* again/)
 })

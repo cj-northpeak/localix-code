@@ -125,6 +125,7 @@ describe('what a host does', () => {
       'folder',
       'terminal',
       'session',
+      'kept',
     ])
   })
 

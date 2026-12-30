@@ -85,11 +85,15 @@ test('this chat’s own messages first, each message once, the kept one whole', 
   expect(past).toEqual([words('second'), { text: 'first', parts: [file] }, words('elsewhere')])
 })
 
-test('what is sent is kept once, the newest first, without its pictures', () => {
+test('what is sent is kept once, the newest first, without its pictures and gathered text', () => {
   const picture: DraftPart = { kind: 'image', mime: 'image/png', data: 'AAAA', name: null }
   const ref: DraftPart = { kind: 'ref', ref: { kind: 'folder', path: '/w' } }
   keepSent(words('one'))
-  keepSent({ text: `${MARK} see ${MARK}`, parts: [picture, ref] })
+  const diff: DraftPart = {
+    kind: 'ref',
+    ref: { kind: 'kept', source: 'changes', label: 'Changes', text: '+a', ref: null },
+  }
+  keepSent({ text: `${MARK} ${MARK} see ${MARK}`, parts: [picture, diff, ref] })
   keepSent(words('one'))
   keepSent({ text: MARK, parts: [picture] })
   expect(sentBefore()).toEqual([words('one'), { text: `see ${MARK}`, parts: [ref] }])

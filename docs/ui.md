@@ -540,13 +540,16 @@ weight goes no further than 500 on a control and 600 on a title.
   in a strip over the composer, one line each with Edit and Remove, the first with Send Now
   (and, with two or more waiting, Merge, which makes one message of them all: the words in order
   with a blank line between, each file once);
-  they go in order as each turn ends. The queue is the computer's (localixd): every device shows
-  the same one, and it goes on with no window open. A stop, a failed turn and a restart of the
-  computer's service pause it, and the strip says which ("Paused after the stop", "after the turn
-  failed", "after the service restarted") with Resume; when the first message may have
-  gone already, it says that instead, as it is what Resume decides. A message the computer has not
-  said it has yet is a row with no buttons. One that did not go comes back into its own chat's field,
-  with why in the line over it until it is sent again or the line is hidden; words that come back
+  they go in order as each turn ends. Edit is on every message: what stood among its words comes
+  back as its chips, and a terminal's output, a diff or a chat gathered for it as a chip that
+  sends the same text again. On a message the computer has not said it has yet both buttons stand
+  in their place, off, their tooltips saying so. The queue is the computer's (localixd): every
+  device shows the same one, and it goes on with no window open. A stop, a failed turn and a
+  restart of the computer's service pause it, and the strip says which ("Paused after the stop",
+  "after the turn failed", "after the service restarted") with Resume; when the first message may
+  have gone already, it says that instead, as it is what Resume decides. One that did not go comes
+  back into its own chat's field, with why in the line over it until it is sent again or the line
+  is hidden; words that come back
   leave the caret where the person types.
 - The composer sits directly on the window's material with no fill of its own. Its chips are
   quiet at rest, 24 pt tall with 12/15 words and 14 pt icons, `--lx-radius-2`, no fill; `--lx-veil-2`
@@ -597,6 +600,8 @@ weight goes no further than 500 on a control and 600 on a title.
   of its own over the field, taken by default, its act Leave Out (the crossed eye) or Include, until
   the editor's file or selection changes or the message goes. The same file and lines attached in the
   words stand in for it.
+  With one of the agent's commands (`/mcp`) it is left out by default, as a command goes alone;
+  Include still takes it in.
 - **A file picked shows at once** (`composer/attaching-chip.tsx`): it stands in the words from
   the pick, a picture or a video by its first frame, dim under a ring that fills with what the
   computer has taken of it (`leaving`, never a guess; it turns until the first of it has gone),

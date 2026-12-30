@@ -25,6 +25,7 @@ export const SCREENS: Readonly<Record<string, readonly string[]>> = {
     'history-more',
     'history-cut',
     'queue',
+    'queue-attached',
     'queue-putting',
     'queue-held',
     'queue-failed',

@@ -137,3 +137,16 @@ describe('resolveDraft: git, GitHub and chats', () => {
     ])
   })
 })
+
+test('context that came back with its message goes again as it was, read from nowhere', async () => {
+  const { read, logged } = readers()
+  const gathered = {
+    source: 'terminal',
+    label: 'Terminal: zsh',
+    text: '$ ls',
+    ref: null,
+  } as const
+  const parts = await resolveDraft([{ kind: 'ref', ref: { kind: 'kept', ...gathered } }], read)
+  expect(parts).toEqual([{ kind: 'context', ...gathered }])
+  expect(logged).toEqual([])
+})

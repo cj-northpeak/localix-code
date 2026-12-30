@@ -192,6 +192,8 @@ const FACES: Faces = {
     ),
   view: (ref) => labelled('view', ref.label, `${ref.label}, open beside the chat`),
   card: (ref) => labelled('card', ref.label, `Card ${ref.card} of the board: ${ref.label}`),
+  kept: (ref) =>
+    labelled(SOURCE_GLYPHS[ref.source], ref.label, `${ref.label}, as it was when you sent it`),
 }
 
 /** The glyph of gathered context in a sent message, by where its text came from. */

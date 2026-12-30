@@ -3,9 +3,9 @@
  * with its first words. The queue is localixd's, so every page shows the same one and each press
  * here asks for a change of it. The first can be sent now (the running turn is stopped for it), and
  * with two or more waiting, merged with the rest into one message; any can be taken back into the
- * field to edit (when all it carries can come back) or out of the queue. A prompt localixd has not
- * said it has yet is a row with nothing to press. When the queue waits for the person, a line says
- * why, with Resume.
+ * field to edit, or out of the queue. Edit and Remove stand on every row, off with why in their
+ * tooltip while localixd has not said it has the prompt. When the queue waits for the person, a
+ * line says why, with Resume.
  */
 import type {
   HeldReason,
@@ -55,6 +55,14 @@ const HELD: Readonly<Record<HeldReason, string>> = {
   restarted: 'Paused after the service restarted',
 }
 
+const NOT_THERE = 'Still on its way to the computer'
+
+/** Why Edit is off; null when it can be pressed. */
+function noEdit({ state, editable }: QueuedPrompt): string | null {
+  if (!STATES[state].here) return NOT_THERE
+  return editable ? null : 'It holds something this window cannot show'
+}
+
 /** Why the queue waits; of a first prompt that may have gone already, that alone, as it is what
  *  the person decides on. */
 function heldWords(reason: HeldReason, first: QueuedPrompt | undefined): string {
@@ -70,6 +78,7 @@ function Row(props: {
   const host = useHost()
   const at = { session: session.id, key: prompt.key }
   const here = STATES[prompt.state].here
+  const off = noEdit(prompt)
   const merges = session.queue.length > 1 && session.queue.every((one) => STATES[one.state].merges)
   return (
     <motion.li
@@ -103,22 +112,22 @@ function Row(props: {
             }
           />
         ) : null}
-        {prompt.editable ? (
-          <IconButton
-            icon="edit"
-            size="sm"
-            label="Edit"
-            onClick={() => host.post({ type: 'queue.edit', ...at })}
-          />
-        ) : null}
-        {here ? (
-          <IconButton
-            icon="cross"
-            size="sm"
-            label="Remove from queue"
-            onClick={() => host.post({ type: 'queue.remove', ...at })}
-          />
-        ) : null}
+        <IconButton
+          icon="edit"
+          size="sm"
+          label="Edit"
+          title={off ?? 'Edit'}
+          disabled={off !== null}
+          onClick={() => host.post({ type: 'queue.edit', ...at })}
+        />
+        <IconButton
+          icon="cross"
+          size="sm"
+          label="Remove from queue"
+          title={here ? 'Remove from queue' : NOT_THERE}
+          disabled={!here}
+          onClick={() => host.post({ type: 'queue.remove', ...at })}
+        />
       </div>
     </motion.li>
   )

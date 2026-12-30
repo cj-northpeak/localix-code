@@ -55,7 +55,7 @@ describe('taken back to edit', () => {
     expect(back(driver)).toHaveLength(1)
   })
 
-  test('a prompt with gathered context cannot be edited', () => {
+  test('gathered context comes back with the words it was sent with', () => {
     const { driver, daemon } = queued()
     const context = {
       kind: 'context',
@@ -66,6 +66,18 @@ describe('taken back to edit', () => {
     } as const
     write(driver, 'b', [...text('why?'), context])
     daemon.run()
+    expect(chat(driver).queue[0]?.editable).toBe(true)
+    driver.intent({ type: 'queue.edit', session: SID, key: key('b') })
+    daemon.run()
+    const kept = { kind: 'ref', ref: { ...context, kind: 'kept' } }
+    expect(back(driver)).toMatchObject([{ type: 'insert', parts: [...text('why?'), kept] }])
+  })
+
+  test('a prompt with a block this client does not know stays in the queue', () => {
+    const { driver, daemon } = queued('b')
+    const block = { type: 'audio', data: 'AAA', mimeType: 'audio/wav' } as const
+    daemon.prompts = daemon.prompts.map((each) => ({ ...each, prompt: [block] }))
+    daemon.tell()
     expect(chat(driver).queue[0]?.editable).toBe(false)
   })
 })

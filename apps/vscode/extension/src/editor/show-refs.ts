@@ -67,6 +67,8 @@ const SHOWS: Shows = {
   card: () => Promise.resolve(),
   // A screen of an app comes only from a chat inside that app.
   view: () => Promise.resolve(),
+  // Context that came back with its message is its text alone.
+  kept: () => Promise.resolve(),
 }
 
 export function showRef(ref: ContextRef): Thenable<unknown> {

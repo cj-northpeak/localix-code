@@ -46,6 +46,7 @@ const REF_KEYS: {
   element: (ref) => `element:${ref.id}`,
   card: (ref) => `card:${ref.card}`,
   view: (ref) => `view:${ref.at}`,
+  kept: (ref) => `kept:${ref.source}:${ref.label}:${ref.text}`,
 }
 
 /** What tells two refs apart: a selection and a file range over the same lines are one. */

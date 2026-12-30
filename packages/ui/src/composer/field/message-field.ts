@@ -48,6 +48,8 @@ export interface MessageField {
   /** What takes the keys. */
   readonly node: HTMLElement
   readonly view: EditorView
+  /** Gives it the keys, the caret where the message has it: the node's own focus puts it first. */
+  readonly focus: () => void
   /** Shows `message`, the caret at `caret` or, with none said, where the change leaves it; the
    *  change puts the file `arrived` in the place it was awaited in. */
   readonly show: (message: Draft, caret?: number, arrived?: string) => void
@@ -165,6 +167,13 @@ const asLines = (message: Draft): Draft =>
     ? { ...message, text: message.text.replaceAll(/\r\n?/g, '\n') }
     : message
 
+/** What takes the keys, and how it is given them. */
+const seatOf = (view: EditorView) => ({
+  node: view.contentDOM,
+  view,
+  focus: () => view.focus(),
+})
+
 /** What an empty field asks for, drawn by its line's style (`composer.css`) and told by its name for
  *  it: never as letters in the field, which whoever reads it would take for what was typed. */
 const asking = (words: string): Extension => [
@@ -224,8 +233,7 @@ export function openField(args: {
     })
   const view = new EditorView({ parent, state: stateOf(asLines(args.first)) })
   return {
-    node: view.contentDOM,
-    view,
+    ...seatOf(view),
     caret: () => view.state.selection.main,
     awaitedAt: (id) => awaitedIn(view.state).find((file) => file.id === id)?.at ?? null,
     expect: (ids) => {

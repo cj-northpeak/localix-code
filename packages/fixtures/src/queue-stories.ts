@@ -20,6 +20,15 @@ const waits = (key: string, text: string): QueuedPrompt => ({
 const FIRST = waits('k1', 'Then update the README with the new options')
 const SECOND = waits('k2', 'And add a test for the cap')
 
+/** One with what was gathered for it among its words. */
+const GATHERED: QueuedPrompt = {
+  ...waits('k3', ''),
+  parts: [
+    { kind: 'text', text: 'Why does it fail here: ' },
+    { kind: 'context', source: 'terminal', label: 'Terminal: zsh', text: '$ bun test', ref: null },
+  ],
+}
+
 /** How the turn before a queue that waits for the person ended. */
 const ENDED: Readonly<Record<HeldReason, string>> = {
   cancelled: 'cancelled',
@@ -51,6 +60,7 @@ function queueStory(now: number, held: HeldReason | null, queue: readonly Queued
 
 export const QUEUE_STORIES = {
   queue: (now: number) => queueStory(now, null, [FIRST]),
+  'queue-attached': (now: number) => queueStory(now, null, [FIRST, GATHERED]),
   'queue-putting': (now: number) =>
     queueStory(now, null, [FIRST, { ...SECOND, state: 'putting', editable: false }]),
   'queue-held': (now: number) => queueStory(now, 'cancelled', [FIRST, SECOND]),

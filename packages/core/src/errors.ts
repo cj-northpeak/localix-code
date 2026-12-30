@@ -109,8 +109,8 @@ export function refusedPrompt(tx: Tx, session: SessionId, error: CallError): voi
   notice(tx, session, 'error', text)
 }
 
-/** localixd did not take the person's message, whose parts cannot come back into the field: why,
- *  the message kept for Retry. */
+/** localixd did not take the person's message, and the page it was written in is gone: why, the
+ *  message kept for Retry. */
 export function failedPrompt(
   tx: Tx,
   session: SessionId,

@@ -7,7 +7,7 @@
 import type { Answer, Intent } from './bridge.ts'
 import { ATTACH_KINDS } from './bridge.ts'
 import type { ContextRef, DraftPart } from './context.ts'
-import { CHANGE_SCOPES, ELEMENT_LIMITS, SYMBOL_KINDS } from './context.ts'
+import { CHANGE_SCOPES, CONTEXT_SOURCES, ELEMENT_LIMITS, SYMBOL_KINDS } from './context.ts'
 import { askId, harnessId, itemId, promptKey, sessionId } from './brand.ts'
 import type { Decoder } from './decode.ts'
 import {
@@ -80,6 +80,13 @@ export const ref = tagged<'kind', ContextRef>('kind', {
   }),
   card: fields({ kind: literal('card'), card: string, label: string }),
   view: fields({ kind: literal('view'), at: string, label: string }),
+  kept: fields({
+    kind: literal('kept'),
+    source: oneOf(CONTEXT_SOURCES),
+    label: string,
+    text: string,
+    ref: orNull(string),
+  }),
 })
 
 export const part = tagged<'kind', DraftPart>('kind', {

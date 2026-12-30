@@ -35,7 +35,8 @@ function Chat({ id }: { readonly id: string }) {
   const field = useRef<MessageField>(null)
   const { draft, clear } = useDraft(id, field)
   const input = useCallback((node: HTMLTextAreaElement | null) => {
-    field.current = node && ({ node, ...UNSEEN } as unknown as MessageField)
+    field.current =
+      node && ({ node, focus: () => node.focus(), ...UNSEEN } as unknown as MessageField)
   }, [])
   const alert = useSaidAlert(id)
   return (
