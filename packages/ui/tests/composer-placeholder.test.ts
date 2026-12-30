@@ -10,7 +10,7 @@ import { placeholderOf } from '../src/composer/composer-field.tsx'
 describe('the placeholder', () => {
   test('a new chat asks for anything and names its keys', () => {
     expect(placeholderOf({ busy: false, underWay: false })).toBe(
-      'Ask anything — / for commands, @ for files',
+      'Ask anything — / for commands, @ to attach',
     )
   })
 

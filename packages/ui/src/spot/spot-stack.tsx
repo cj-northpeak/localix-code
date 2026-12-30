@@ -9,20 +9,21 @@
  */
 import type { Ask, SessionId, SessionRow, SessionView, ViewState } from '@localix-code/contracts'
 import type { PointerEvent } from 'react'
-import { useMemo, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 
 import { Button, IconButton } from '../controls/button.tsx'
 import type { Marks, SessionMarkProps } from '../controls/session-mark.tsx'
 import { marksOf, picturesOf } from '../controls/session-mark.tsx'
+import { useHasKeys, useYesNoKeys } from '../dock/ask-focus.ts'
 import { Asks } from '../dock/asks.tsx'
 import { useHost } from '../host.tsx'
-import { typingIn } from '../lib/caret.ts'
+import { focusLost, typingIn } from '../lib/caret.ts'
 import { folderName } from '../lib/paths.ts'
 import { questionSteps } from '../lib/question-steps.ts'
 import { sessionTitle, stopWords } from '../lib/session-facts.ts'
 import { AskAloud } from '../voice/ask-aloud.tsx'
 import { useVoiceAnswer, yesOrNo } from '../voice/voice-answer.ts'
-import { withKeys } from '../workspace/keys.ts'
+import { keyWords, withKeys } from '../workspace/keys.ts'
 import type { Mark } from './app-icon.tsx'
 import { AppIcon, SessionIcon } from './app-icon.tsx'
 import type { HandsAsk } from './hands-ask.ts'
@@ -257,10 +258,11 @@ function Elsewhere(props: {
 }) {
   const { says, open, fold } = props
   useVoiceAnswer(yesOrNo(open, fold))
+  const keys = useYesNoKeys<HTMLDivElement>(open, fold)
   return (
-    <div className="lx-hands-asked">
+    <div {...keys} className="lx-hands-asked">
       <span className="lx-spot-words">{says === '' ? 'A question' : says}</span>
-      <Button small look="ink" onClick={open}>
+      <Button small look="ink" hint="⏎" onClick={open}>
         Answer
       </Button>
     </div>
@@ -270,6 +272,17 @@ function Elsewhere(props: {
 /** Whether it is answered by presses alone: a leave, or questions with answers to choose from. */
 const isPressed = (ask: Ask): boolean =>
   'options' in ask || ('fields' in ask && questionSteps(ask.fields) !== null)
+
+/** Once it is answered the keys go back to the field of the window under it. */
+function useKeysBack(): void {
+  const host = useHost()
+  useEffect(
+    () => () => {
+      if (focusLost()) host.signal({ type: 'focus' })
+    },
+    [host],
+  )
+}
 
 /** A question from another app or chat: what is answered by a press is answered here; one that is to be
  *  written to, in its own window, which has the keys. */
@@ -287,6 +300,8 @@ export function StackAsk({
 }) {
   const { id, name, session, hands } = stood
   const [ask] = session?.asks ?? []
+  const keyed = useHasKeys()
+  useKeysBack()
   const open = () => goes(talk, stood)
   // The folded window has no keys: words of the person's own are written in the open one.
   const writes = (event: PointerEvent) => {
@@ -310,6 +325,7 @@ export function StackAsk({
     <section
       className="lx-spot-ask lx-arrive"
       aria-label={`${name} asks you`}
+      data-keyed={keyed || undefined}
       onPointerDownCapture={writes}
     >
       <div className="lx-spot-work">
@@ -320,6 +336,9 @@ export function StackAsk({
       </div>
       {/* An open window has the microphone for its own talk. */}
       {alone ? <AskAloud session={id}>{card}</AskAloud> : card}
+      {keyed ? null : (
+        <p className="lx-spot-keys">{keyWords('open-wing')} to answer with the keyboard</p>
+      )}
     </section>
   )
 }

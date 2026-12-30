@@ -21,12 +21,14 @@ import {
   createPageClient,
   cardReader,
   daemonTerminal,
+  gitReaders,
   LOCALIX_CODE,
   momentNow,
   pageActions,
   pageIntents,
   pageReaders,
   presenceOf,
+  ProjectGit,
   workspaceAnswers,
   workspacePorts,
 } from '@localix-code/runtime'
@@ -35,6 +37,7 @@ import { relayTransport, webCrypto } from '@localix-code/transport-relay'
 import type { DocsStore, WebPages } from '@localix-code/ui'
 
 import { Carriers } from './carriers.ts'
+import { openTabs, readDevice } from './open-tabs.ts'
 import type { Reaching } from './platform/port.ts'
 import type { PageReading } from './page-reader.ts'
 import { pageList, pageReader } from './page-reader.ts'
@@ -188,6 +191,8 @@ export interface MachineHostDeps {
    *  read for a page chip as a message goes and listed for `@ › Pages`; none where a link opens
    *  outside. */
   readonly pages?: { readonly live: WebPages; readonly docs: Pick<DocsStore, 'every'> }
+  /** The tabs beside each chat, which the `@` list offers as what is open. */
+  readonly docs?: Pick<DocsStore, 'get'>
   /** What the agents' hands add to a page as a message reads it (its selection, their access);
    *  none where they have no hands in the window's pages. */
   readonly pageReading?: PageReading
@@ -210,7 +215,9 @@ function machineReaders(deps: MachineHostDeps, request: PageClient['request']) {
   return pageReaders(log, {
     terminal: daemonTerminal(request),
     card: cardReader(request),
-    ...(deps.view ? { view: deps.view } : {}),
+    // The chips name their repository, so the readers need no folder of their own.
+    ...gitReaders(new ProjectGit(request, () => [])),
+    view: deps.view ?? readDevice,
     ...(deps.pages
       ? {
           page: pageReader(deps.pages.live, deps.pages.docs, deps.pageReading ?? null),
@@ -237,6 +244,17 @@ function machineAnswers(
       log,
       ...(deps.actions ? { actions: deps.actions } : {}),
       readers: parts.readers,
+      ...(deps.docs
+        ? {
+            open: openTabs({
+              docs: deps.docs,
+              request: parts.request,
+              folder,
+              chat: () => parts.now?.()?.chat ?? null,
+              ...(parts.readers.pages ? { pages: parts.readers.pages } : {}),
+            }),
+          }
+        : {}),
       own: () => ({
         ...(deps.openFolder ? { 'folder.open': deps.openFolder } : {}),
         ...attachAnswers({

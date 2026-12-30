@@ -17,6 +17,7 @@ import { AbilitiesProvider } from '../src/abilities.tsx'
 import { FormAskCard } from '../src/dock/form-ask.tsx'
 import { PermissionAskCard } from '../src/dock/permission-ask.tsx'
 import { HostProvider } from '../src/host.tsx'
+import { HandsAsked } from '../src/spot/hands-asked.tsx'
 import { createPageStore } from '../src/page/store.ts'
 import { openPage, typeInto } from './support/page.ts'
 
@@ -179,6 +180,46 @@ test('the keys stay on a button that is there in the next question too', () => {
   press('Enter')
   expect(box.textContent).toContain('2 of 2')
   expect(document.activeElement === next).toBe(true)
+})
+
+test('← goes to the question before, → on, and → never sends the last one', () => {
+  const { box, answers } = formed(...questions)
+  press('ArrowRight')
+  expect(box.textContent).toContain('2 of 2')
+  press('ArrowRight')
+  expect(answers()).toEqual([])
+  press('ArrowLeft')
+  expect(box.textContent).toContain('1 of 2')
+  expect(box.querySelector('[aria-checked="true"]')?.textContent).toContain('x')
+})
+
+test('↓ past the last answer, or a letter, goes into an answer of one’s own, and ↑ comes back', () => {
+  const [first] = questions
+  const { box } = formed(must(first), field({ name: 'own', title: 'Own', required: false }))
+  const own = box.querySelector('.lx-choice-own')
+  press('ArrowDown')
+  expect(document.activeElement === own).toBe(false)
+  press('ArrowDown')
+  expect(document.activeElement === own).toBe(true)
+  press('ArrowUp')
+  expect(document.activeElement === own).toBe(false)
+  expect(box.querySelector('.lx-choice[data-marked]')?.textContent).toContain('y')
+  press('h')
+  expect(document.activeElement === own).toBe(true)
+})
+
+test('the agent’s hands are let by Return and refused by Escape', () => {
+  const said: string[] = []
+  const ask = {
+    words: 'Send it?',
+    yes: 'Send',
+    allow: () => said.push('yes'),
+    refuse: () => said.push('no'),
+  }
+  shown(<HandsAsked ask={ask} />)
+  press('Enter')
+  press('Escape')
+  expect(said).toEqual(['yes', 'no'])
 })
 
 for (const type of ['integer', 'number'] as const)

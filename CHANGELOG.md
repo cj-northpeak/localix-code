@@ -15,6 +15,12 @@
 - A question you see in Wing no longer comes as a macOS notification too. If Wing does not show it, the notification still comes.
 - Every session shows where it is from, in the list, the tabs, the search, Wing and on your phone: the picture of the app you began it in, else its agent's mark. A
   session at work keeps its picture, and the spinner stands at the end of its line.
+- Type @ and attach anything: your changes, a commit or the branch, another session, a terminal, an open tab, a web page, a card of the board, another
+  project, a file. Type a few letters and it looks in all of them at once. A session no longer has to be described in words: attach it.
+- Press ↑ in an empty field to bring back what you sent before, and ↓ to come forward again to what you were writing. This session's messages come first,
+  then the ones you sent anywhere else on this device, and they are still there after a restart.
+- Answer the agent without the mouse. ⌃⌘A goes to the next session that asks. There a number or the arrows and Return pick an answer, ← and → go
+  between questions, a letter starts an answer of your own, and Escape says no. In Wing, ⌥Space gives the keys to the question that has come up.
 - The effort you pick stays. A new session starts with the effort, mode and other settings you chose last for that agent, on any device, and a session you
   come back to keeps its own, after a restart and after a change of model too.
 - A session you begin on your phone can use your Mac's window and apps even when no session is open there.

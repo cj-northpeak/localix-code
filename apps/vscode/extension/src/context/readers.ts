@@ -9,10 +9,11 @@ import * as vscode from 'vscode'
 import type { Log } from '@localix-code/runtime'
 import type { GitHub } from '../github/github-api.ts'
 import type { ProjectFiles } from '../project/project-files.ts'
-import type { ProjectGit } from '../project/project-git.ts'
+import type { ProjectGit } from '@localix-code/runtime'
 import { openAt } from './open-at.ts'
 import { problemsChipText } from './problems.ts'
 import type { ContextReaders } from '@localix-code/runtime'
+import { gitReaders } from '@localix-code/runtime'
 import type { TerminalCapture } from './terminal-capture.ts'
 
 export interface ReaderDeps {
@@ -42,9 +43,7 @@ export function contextReaders(deps: ReaderDeps): ContextReaders {
     lines: (path, lines) => readLines(deps.files, path, lines),
     problems: async (path) => problemsChipText(path),
     terminal: async (name) => deps.terminals.lastText(name),
-    changes: (folder, scope) => deps.git.diff(folder, scope === 'staged'),
-    commit: (folder, hash) => deps.git.commitText(folder, hash),
-    branch: (folder, base) => deps.git.branchText(folder, base),
+    ...gitReaders(deps.git),
     github: (kind, repo, number) => deps.github.text(kind, repo, number),
     log: (text) => deps.log.warn(text),
   }

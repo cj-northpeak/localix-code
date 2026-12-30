@@ -8,9 +8,8 @@ import { describe, expect, test } from 'bun:test'
 import type { SessionRow } from '@localix-code/contracts'
 import { harnessId, sessionId } from '@localix-code/contracts'
 
-import { githubOf } from '../src/context/git-refs.ts'
-import { kindRows, problemLevelRows, sessionRows } from '../src/mentions/level-rows.ts'
-import { filterLevel } from '@localix-code/runtime'
+import { kindRows, problemLevelRows } from '../src/mentions/level-rows.ts'
+import { filterLevel, githubOf, sessionRows } from '@localix-code/runtime'
 
 const sid = (raw: string) => {
   const made = sessionId(raw)
@@ -34,7 +33,7 @@ describe('kinds, chats, problems, filtering', () => {
     expect(kindRows(null, false).map((row) => row.label)).not.toContain('GitHub')
   })
 
-  test('chats in the workspace first, then newest; detail is the harness and when', () => {
+  test('chats in the workspace first, then newest; detail is the harness and when, and where for one elsewhere', () => {
     const now = Date.UTC(2026, 10, 29, 12)
     const harness = harnessId('claude')
     if (harness === null) throw new Error('harness')
@@ -54,7 +53,7 @@ describe('kinds, chats, problems, filtering', () => {
     expect(rows.map((entry) => [entry.label, entry.detail])).toEqual([
       ['new', 'Claude Code · 5 min ago'],
       ['old', 'Claude Code · 5 h ago'],
-      ['elsewhere', 'Claude Code · 1 min ago'],
+      ['elsewhere', 'x · Claude Code · 1 min ago'],
     ])
     expect(rows[0]?.ref).toEqual({ kind: 'session', session: 'new', label: 'new' })
   })

@@ -409,6 +409,15 @@ Android), never a face of the page's. Each role is a token (`--lx-type-<role>`, 
 - **A question on a phone is a sheet** from the screen's foot on the page's ground (the dialog's
   `data-phone`): its title the Place role, its sentence the Second, the act over Cancel, each a
   thumb's full width.
+- **A question is answered from the keyboard, whole** (`dock/ask-focus.ts`). It takes the keys as it comes, unless the person types somewhere; ⇧⌘K puts them
+  on it, and ⌃⌘A goes round the sessions that ask. A number picks, ↑ and ↓ move the mark, Return gives the marked one, Space ticks one of several, ← and →
+  go between the steps (→ never sends the last), a letter or ↓ past the last row goes into an answer of the person's own and ↑ comes back out, Escape
+  refuses. A question of two buttons has Return and Escape, said on them.
+- **In Wing too.** A question that comes up over another app has no keys, since the person may be typing there: its buttons promise none, and one quiet
+  line under it says what brings them (⌥Space). Then the question has them, before the field of the window under it, and gives them back once answered.
+- **↑ and ↓ in the field go through what was sent** (`composer/recall.ts`): from an empty field, or with the caret before the first letter; the chat's own
+  messages first, then this device's last hundred, each once. ↓ past the newest puts back what was being written. Once the message brought back is
+  changed, the arrows are the field's again.
 - **An agent's question stands in the composer's place** (`dock/ask-frame.tsx`): who asks, the
   question, a body that scrolls on its own (a command whole, in the code face), and the answers
   pinned under it. A permission's body says all the call was given (`lib/ask-words.ts`): what it is
@@ -520,7 +529,7 @@ weight goes no further than 500 on a control and 600 on a title.
   never wraps and nothing reaches under Send: where room runs out the model's name is cut at its
   end, its mark kept; no other label is cut. The field starts two lines tall and grows to `min(200px, 35vh)`,
   then scrolls; in a short window it grows less, leaving room to read the conversation. Its
-  placeholder says what it takes: "Ask anything — / for commands, @ for files" in a new chat
+  placeholder says what it takes: "Ask anything — / for commands, @ to attach" in a new chat
   ("Ask anything" in a phone's window, its + offering the two), "Reply…" in one under way, "Type
   to queue…" while the agent works. A phone's window says no tip of its own over the composer.
 - **Send** is the composer's one accent (`.btn.go`, a 24 pt square, the chips' height; in a
@@ -559,19 +568,22 @@ weight goes no further than 500 on a control and 600 on a title.
   28 pt line: its picture (16 pt: a command's or a source's line glyph, a file's or folder's
   picture as the side's tree draws it), the name with the matched letters in bold, then its
   description or folder at the trailing side in Subhead and `--lx-fg-soft`, a folder cut at its
-  start so its last names show; a folder's row ends in a right chevron. The `@` list's top is
-  two groups, each under its name in Subhead, semibold and `--lx-fg-soft` (as a menu's section
-  heading), drawn only while both have rows: Context (Changes with the project folder's name,
-  when anything is uncommitted; Terminal with its title, when the session has one; Commits,
-  ending in a chevron, when there are any), then Files, the project's search; what is typed
-  narrows both. A folder, and Commits, is a level: Return, → or a click opens it in place
-  (Commits by Tab too), listing its entries narrowed by what is typed after the `@` (a commit
-  by its subject, its short name at the trailing side, or by its name); over them the crumbs,
+  start so its last names show; a folder's row ends in a right chevron. The `@` list is
+  everything a chat may be given, in one place (`runtime/src/mentions/top-level.ts`). Its top is
+  three groups, each under its name in Subhead, semibold and `--lx-fg-soft` (as a menu's section
+  heading), drawn only while more than one has rows: Open (the chat's own tabs, the one in front
+  first, five at most: a file, a terminal, a web page, a device), Context (Changes with the count of
+  files, when anything is uncommitted; then a row that leads into each kind there is something of:
+  Git with its branch, Sessions, Terminals, Pages, Board, Projects, each with its count), then
+  Files, the project's folder. What is typed is looked for in every kind at once, commits from the
+  third letter: the kind with the best match comes first, each with its best few. A kind the host
+  cannot read is not there. A row that leads somewhere is a level: Return, → or a click opens it in
+  place, listing its entries narrowed by what is typed after the `@` (a commit by its subject or its
+  short name, a session by its title, with the folder of one that works elsewhere); a folder, a
+  project and Changes attach by Return and open by →; over them the crumbs,
   28 pt under a hairline: Back (a 24 pt icon button), then `@` and each level opened in
   Callout (a folder's name, "Commits"), each a way back to its level, the last in `--lx-fg` and
-  semibold; Backspace with nothing typed after the `@` goes up one. Return or Tab on a file, a
-  source or a commit, or Tab on a folder, attaches it in the place of
-  the `@` and its word.
+  semibold; Backspace with nothing typed after the `@` goes up one. Return or Tab on what can be attached puts it in the place of the `@` and its word.
 - **What is attached stands in the words** (`composer/field/`, `composer/draft-text.ts`), at the
   caret, and goes to the agent there: the message is read in the order it is seen. It reads as a word
   of the message: its picture (a file's as the side's tree draws it, a source's line glyph, a

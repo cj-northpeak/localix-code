@@ -204,6 +204,7 @@ export const SUGGESTION_ICONS = [
   'git',
   'editors',
   'card',
+  'device',
   'page',
 ] as const
 /** The codicon a row (and a chip of its ref) is drawn with, when not a file of the icon theme. */

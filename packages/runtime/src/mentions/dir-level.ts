@@ -48,7 +48,7 @@ export function dirRows(path: string, entries: readonly DirEntry[]): readonly Su
 }
 
 /** Whether `path` is `root` or inside it. */
-const within = (path: string, root: string): boolean => {
+export const within = (path: string, root: string): boolean => {
   const base = trimmed(root)
   return path === base || path.startsWith(base + separatorOf(base))
 }

@@ -46,6 +46,7 @@ export const ICONS: Readonly<Record<SuggestionIcon, string>> = {
   git: 'source-control',
   editors: 'files',
   card: 'project',
+  device: 'device-mobile',
   page: 'globe',
 }
 

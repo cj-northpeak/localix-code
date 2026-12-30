@@ -600,6 +600,23 @@ button.lx-spot-switch:active,
   padding-inline: var(--lx-space-2) 0;
 }
 
+/* It has come up over another app, which has the keys: none is promised but the one that brings them. */
+.lx-spot-ask:not([data-keyed]) .lx-kbd {
+  display: none;
+}
+
+.lx-spot-keys {
+  margin: 0;
+  padding: 0 var(--lx-space-2) var(--lx-space-1);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+}
+
+/* The keys rest on the whole question: a ring round it would say nothing more. */
+.lx-hands-asked:focus {
+  outline: none;
+}
+
 .lx-spot-text {
   margin: 0;
   font-size: var(--lx-text-lg);

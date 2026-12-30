@@ -1,6 +1,6 @@
 /**
  * What each of the workspace's keys does in the web's workspace: a new chat (⌥⌘N), the chat in
- * front with the keys in its field (⇧⌘K), the project's terminal (⌃`) or a new one (⌥⌘T), the
+ * front with the keys in its field or on its question (⇧⌘K), the next session that asks (⌃⌘A), the project's terminal (⌃`) or a new one (⌥⌘T), the
  * project's board (⇧⌘B), the palette (⌘P, ⌃⌘P on Projects), the sessions' search (⇧⌘A), and the
  * open documents by their place (⌘1…8, ⌘9 the last), next and previous (⇧⌘], ⇧⌘[), closing the one
  * in front (⌘W) and opening the last closed again (⇧⌘T); the side shown or hidden (⌃⌘S), the Event
@@ -13,7 +13,11 @@ import type { RefObject } from 'react'
 import { useRef, useState } from 'react'
 
 import type { MenuAsk } from '../controls/menu.tsx'
-import type { PageStore } from '../page/store.ts'
+import type { SessionRow } from '@localix-code/contracts'
+
+import { ASKED } from '../dock/ask-focus.ts'
+import type { PageStore, Snapshot } from '../page/store.ts'
+import { handsAskNow } from '../spot/hands-ask.ts'
 import type { Scope } from '../palette/palette.tsx'
 import type { Finder } from '../lib/finders.ts'
 import { finderInUse } from '../lib/finders.ts'
@@ -23,6 +27,7 @@ import { useMenuOff } from './menu-off.ts'
 import { paneActs, rowKeys } from './pane-acts.ts'
 import type { useWorkDocs } from './docs-store.ts'
 import type { Front, Terminals } from './front.ts'
+import { sessionOf } from './route.ts'
 import type { SideView } from './side-views.ts'
 import type { KeyActs } from './use-workspace-keys.ts'
 import { stepped, useWorkspaceKeys } from './use-workspace-keys.ts'
@@ -77,6 +82,21 @@ const findAble: KeyAble = { 'find-text': finds, 'find-next': finds, 'find-previo
 const focusSoon = (field: () => HTMLElement | null | undefined) =>
   requestAnimationFrame(() => field()?.focus({ preventScroll: true }))
 
+/** The keys go to the question that stands in the message's place, else to its field. */
+const toMessage = ({ current }: ActsOf['root']): void => {
+  const find = (what: string) => current?.querySelector<HTMLElement>(what)
+  focusSoon(() => find(ASKED) ?? find('.lx-composer-input'))
+}
+
+/** The session that waits for the person after the one shown, going round; null, none waits. */
+export function nextAsking({ view, route }: Pick<Snapshot, 'view' | 'route'>): SessionRow | null {
+  const waits = view.sessions.filter(
+    ({ id, turn }) => turn === 'waiting' || handsAskNow(id) !== null,
+  )
+  const at = waits.findIndex(({ id }) => id === sessionOf(route))
+  return waits[(at + 1) % waits.length] ?? null
+}
+
 function keyActs(of: ActsOf, panes: KeyActs): KeyActs {
   const { store, work, front, root } = of
   // The row's tabs: a split is one, by its pane in use.
@@ -91,7 +111,16 @@ function keyActs(of: ActsOf, panes: KeyActs): KeyActs {
     },
     chat: () => {
       front.showChat()
-      focusSoon(() => root.current?.querySelector<HTMLElement>('.lx-composer-input'))
+      toMessage(root)
+    },
+    'next-question': () => {
+      const next = nextAsking(store.snapshot())
+      if (next === null) return
+      if (next.id !== sessionOf(store.snapshot().route)) {
+        store.host.navigate({ kind: 'session', session: next.id })
+      }
+      front.showChat()
+      toMessage(root)
     },
     'new-terminal': of.terminal.add,
     'show-terminal': of.terminal.show,

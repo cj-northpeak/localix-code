@@ -2,7 +2,7 @@
  * The composer field's keys: Ctrl+Space opens the list again at a token, Cmd/Ctrl+. the model
  * picker, then the `@` list's level
  * keys (→ in, ← or Backspace on an empty query out), then the popup's keys (`popup-keys.ts`), then Escape as Stop
- * while the agent works and the field is empty, then sending by the person's setting (Enter, or
+ * while the agent works and the field is empty, then ↑ and ↓ through what was sent, then sending by the person's setting (Enter, or
  * Cmd/Ctrl+Enter). Every other key is the field's own (`field/message-field.ts`), which asks here
  * first and never while a word is being composed.
  */
@@ -25,6 +25,8 @@ export interface KeyDeps {
   /** A turn runs and the field is empty: the round button is Stop, and so is Escape. */
   readonly stops: boolean
   readonly stop: () => void
+  /** ↑ or ↓ through what was sent (`recall.ts`); whether there was something to show. */
+  readonly recall: (way: 'up' | 'down') => boolean
 }
 
 /**
@@ -88,6 +90,14 @@ function stopKey(event: KeyboardEvent, deps: KeyDeps): boolean {
   return true
 }
 
+const WAYS: Readonly<Record<string, 'up' | 'down'>> = { ArrowUp: 'up', ArrowDown: 'down' }
+
+/** ↑ and ↓ with no list open: what was sent before. */
+function recallKey(event: KeyboardEvent, deps: KeyDeps): boolean {
+  const way = WAYS[event.key]
+  return way !== undefined && plain(event) && !event.isComposing && deps.recall(way)
+}
+
 export function keyHandler(deps: KeyDeps) {
   const steps: {
     readonly [T in PopupStep['type']]: (step: Extract<PopupStep, { type: T }>) => void
@@ -104,7 +114,7 @@ export function keyHandler(deps: KeyDeps) {
       ;(steps[step.type] as (step: PopupStep) => void)(step)
       return true
     }
-    if (stopKey(event, deps)) return true
+    if (stopKey(event, deps) || recallKey(event, deps)) return true
     if (!sendKey(event, deps.enterSends)) return false
     deps.send()
     return true

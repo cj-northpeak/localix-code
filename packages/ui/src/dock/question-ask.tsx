@@ -1,8 +1,8 @@
 /**
  * A form that is a set of questions (`question-steps.ts`), one a step. A question of one answer
  * moves on when it is picked; one of several waits for Next. Enter picks the marked answer of a
- * one-answer question when none is picked yet, then moves on, and Send on the last step. Back goes to the step before,
- * keeping what was answered. Escape, the close and Skip decline the whole form.
+ * one-answer question when none is picked yet, then moves on, and Send on the last step; → does the same but on the last
+ * step, which it never sends. Back, or ←, goes to the step before, keeping what was answered. Escape, the close and Skip decline the whole form.
  */
 import type { Ask, FieldValue } from '@localix-code/contracts'
 import { useState } from 'react'
@@ -15,7 +15,7 @@ import { useVoiceAnswer } from '../voice/voice-answer.ts'
 import type { AskViewProps } from './ask-frame.tsx'
 import { AskFrame, useAnswer } from './ask-frame.tsx'
 import { questionAloud } from './ask-voice.ts'
-import { ChoiceList, choiceKey } from './choice-list.tsx'
+import { ChoiceList, choiceKey, toOwn } from './choice-list.tsx'
 import { initialValues } from './form-fields.tsx'
 
 export type FormAsk = Extract<Ask, { kind: 'form' }>
@@ -103,6 +103,28 @@ function aloudOf(
   )
 }
 
+/** What a key does in a step, outside its field; whether it was used. */
+function stepKey(
+  key: string,
+  { field, own }: QuestionStep,
+  { at, values, marked, setMarked, go }: ReturnType<typeof useSteps>,
+  acts: { readonly pick: (value: string) => void; readonly on: (() => void) | null },
+): boolean {
+  const past = key === 'ArrowDown' && marked === field.choices.length - 1
+  if (own && past && toOwn()) return true
+  if (key === 'ArrowLeft' && at > 0) return (go(at - 1, values), true)
+  if (key === 'ArrowRight' && acts.on) return (acts.on(), true)
+  const act = choiceKey(key, marked, field.choices.length)
+  if (act === null) {
+    // A letter begins an answer of one's own: the field has the caret by the time it is typed.
+    if (own && key.length === 1) toOwn()
+    return false
+  }
+  if ('mark' in act) setMarked(act.mark)
+  else acts.pick(field.choices[act.pick]?.value ?? '')
+  return true
+}
+
 export function QuestionAsk(
   props: AskViewProps<FormAsk> & { readonly steps: readonly QuestionStep[] },
 ) {
@@ -137,13 +159,7 @@ export function QuestionAsk(
       onRefuse={skip}
       refuseLabel="Skip"
       step={s.at}
-      onKey={(key) => {
-        const act = choiceKey(key, s.marked, field.choices.length)
-        if (!act) return false
-        if ('mark' in act) s.setMarked(act.mark)
-        else pick(field.choices[act.pick]?.value ?? '')
-        return true
-      }}
+      onKey={(key) => stepKey(key, step, s, { pick, on: last ? null : advance })}
       footer={
         <>
           {s.at > 0 ? (

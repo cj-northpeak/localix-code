@@ -36,7 +36,7 @@ import type { useComposer } from './use-composer.ts'
 /** What the field says it takes, by where the chat is: one table for every host. A phone's new
  *  chat says only what to do, as a phone's chat apps do: its @ and / are in the + menu. */
 const PLACEHOLDERS = {
-  new: 'Ask anything — / for commands, @ for files',
+  new: 'Ask anything — / for commands, @ to attach',
   short: 'Ask anything',
   reply: 'Reply…',
   queue: 'Type to queue…',

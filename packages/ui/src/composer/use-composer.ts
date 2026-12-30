@@ -16,12 +16,15 @@ import { BUSY } from '../lib/session-facts.ts'
 import { draftParts, insertParts } from './draft-parts.ts'
 import type { Placed } from './draft-text.ts'
 import { keyHandler } from './composer-keys.ts'
+import { keepSent, sentBefore } from './kept-sent.ts'
+import { pastOf, Recall, sentIn } from './recall.ts'
 import { useAttaching } from './use-attaching.ts'
 import type { DraftChange, DraftState, FieldRef } from './use-draft.ts'
 import { useDraft } from './use-draft.ts'
 import type { MessageField } from './field/message-field.ts'
 import { useImplicit } from './use-implicit.ts'
 import { useRowPicks } from './use-row-picks.ts'
+import type { Suggest } from './use-suggest.ts'
 import { useSuggest } from './use-suggest.ts'
 import { newPromptKey } from '../lib/prompt-key.ts'
 import { offerCaret } from '../lib/caret.ts'
@@ -102,16 +105,53 @@ function useSpoken({ commands }: SessionView, field: FieldRef, update: DraftStat
   return { said, voice: useDictation(field, update, names, { said }) }
 }
 
+/** ↑ and ↓ through this chat's messages, as they are when it is pressed, and this device's. */
+function useRecall(
+  { items }: SessionView,
+  field: FieldRef,
+  { draft, update, clear }: DraftState,
+  suggest: Suggest,
+) {
+  const latest = useRef(items)
+  latest.current = items
+  const [recall] = useState(() => new Recall(() => pastOf(sentIn(latest.current), sentBefore())))
+  return {
+    step: (to: 'up' | 'down'): boolean => {
+      const caret = field.current?.caret()
+      const shown = caret === undefined ? null : recall.step(to, draft, caret)
+      if (shown === null) return false
+      update(() => shown)
+      // A command brought back is not being chosen: its list would take the next arrow.
+      suggest.close()
+      return true
+    },
+    /** The message has gone: the field is empty, and ↑ brings it back first. */
+    sent: () => {
+      keepSent(draft)
+      recall.forget()
+      clear()
+    },
+  }
+}
+
+/** Puts a prompt's parts back, words and all, and the caret after them. */
+const restoresIn =
+  (field: FieldRef, update: DraftState['update']) =>
+  (more: readonly DraftPart[]): void => {
+    update((now) => insertParts(now, more))
+    offerCaret(field.current?.node)
+  }
+
 export function useComposer(session: SessionView, options: ComposerOptions) {
   const host = useHost()
   const field = useRef<MessageField>(null)
   const [sent, setSent] = useState(0)
-  const { draft, update, attach, clear } = useDraft(session.id, field)
+  const written = useDraft(session.id, field)
+  const { draft, update, attach } = written
   const suggest = useSuggest(session.commands)
   const implicit = useImplicit(options.implicitContext)
-
   const { voice, said } = useSpoken(session, field, update)
-
+  const recall = useRecall(session, field, written, suggest)
   const busy = BUSY[session.turn.state]
   const parts = draftParts(draft, implicit.included ? implicit.ref : null)
   const way = useAttaching(session.id, () => send())
@@ -128,7 +168,7 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
     feelTouch('send')
     host.post({ type: 'prompt', session: session.id, key: newPromptKey(), parts })
     setSent((value) => value + 1)
-    clear()
+    recall.sent()
     implicit.reset()
     suggest.close()
     return busy ? 'later' : 'now'
@@ -146,13 +186,9 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
     enterSends: options.enterSends,
     stops,
     stop,
+    recall: recall.step,
   })
   const onKeyDown = (event: KeyboardEvent): boolean => voice.key(event) || typing(event)
-  /** Puts a prompt's parts back, words and all, and the caret after them. */
-  const restore = (more: readonly DraftPart[]) => {
-    update((now) => insertParts(now, more))
-    offerCaret(field.current?.node)
-  }
   const stable = useStableActs({
     press: () => (stops ? stop() : send()),
     ...signsOf(field, draft, edit),
@@ -182,7 +218,7 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
       suggest.refresh(message.text, at)
     },
     attach,
-    restore,
+    restore: restoresIn(field, update),
     ...stable,
   }
 }

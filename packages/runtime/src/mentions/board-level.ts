@@ -11,7 +11,7 @@ import { columnPlace, columnTitle } from '@localix-code/contracts'
 import type { WorkEntry as Entry } from '@localix-ai/localixd-sdk'
 
 import type { Request } from '../daemon-files.ts'
-import { boardRow, cardRow } from './board-rows.ts'
+import { cardRow } from './board-rows.ts'
 
 const place = (task: Entry): number => columnPlace(task.column ?? 'backlog')
 
@@ -23,12 +23,6 @@ async function activeTasks(request: Request, folder: string): Promise<readonly E
   } catch {
     return []
   }
-}
-
-/** The top's Board row, when the folder has a task; none otherwise. */
-export async function boardTop(request: Request, folder: string): Promise<readonly Suggestion[]> {
-  const tasks = await activeTasks(request, folder)
-  return tasks.length === 0 ? [] : [boardRow(tasks.length)]
 }
 
 /** Who holds a task, as a line names them: its worker, else the agent while in work. */

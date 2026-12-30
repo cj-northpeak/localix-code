@@ -37,6 +37,7 @@ import type { Toolbox } from '../mcp/protocol.ts'
 import { runEffect } from '../registry.ts'
 import { steadyClock } from '../steady-clock.ts'
 import type { ContextReaders } from '../resolve-draft.ts'
+import type { MachineNow } from '../mentions/machine-rows.ts'
 import type { DaemonPort } from './port.ts'
 import { daemonPort } from './port.ts'
 
@@ -48,6 +49,8 @@ export interface PageParts {
   readonly request: Request
   /** The folder chosen now; null while none is (a page that reaches a machine's projects). */
   readonly folder: () => string | null
+  /** What the machine has now and the chat in front, for the `@` list; null before the core is up. */
+  readonly now?: () => MachineNow | null
   /** Hears each connection made; returns how to stop. */
   readonly onConnected?: (listener: () => void) => () => void
 }
@@ -55,6 +58,17 @@ export interface PageParts {
 /** What a host's answers are made from: the client's parts and the one set of chip readers. */
 interface AnswerParts extends PageParts {
   readonly readers: ContextReaders
+}
+
+/** The machine's sessions and projects as the core has them, and the chat the view is on. */
+function machineNow(state: CoreState | null, view: ViewId): MachineNow | null {
+  if (state === null) return null
+  const route = state.routes[view]
+  return {
+    sessions: state.view.sessions,
+    projects: state.view.projects,
+    chat: route !== undefined && 'session' in route ? route.session : null,
+  }
 }
 
 interface PageClientParts {
@@ -311,6 +325,7 @@ export function createPageClient(deps: PageClientDeps): PageClient {
     feed,
     request,
     folder: chosen.get,
+    now: () => machineNow(loop.state(), deps.view),
     onConnected: (listener) => notes.onConnected(listener),
   }
   const readers = deps.readers(parts)

@@ -1,8 +1,9 @@
 /**
  * The intents a page over the loopback port answers itself (the phone's, the browser panel's, the
  * web's), the rest going to the core (`HOST_HANDLED`). A message's chips are read as it goes
- * (`resolveDraft`, with the readers the page has); the `@` list is the chat's folder as localixd
- * lists and searches it (`mentionLevel`), with the window's open pages where it has them. What only an editor does (open a file, show a diff, pick
+ * (`resolveDraft`, with the readers the page has); the `@` list is everything a chat may be
+ * given (`mentionLevel`): the chat's folder and its Git as localixd reads them, the machine's
+ * sessions, projects and terminals, what the window has open. What only an editor does (open a file, show a diff, pick
  * a file of this device) has no answer, so the pages do not draw it (`hostAbilities`).
  *
  * A page says only how it differs: the problem's actions it does beyond Retry (Settings goes back
@@ -10,13 +11,14 @@
  * answers it gives its own way (`own`, given the shared ones to wrap: the phone attaches its files
  * and plays a haptic as a prompt goes).
  */
-import type { Action, CoreIntent, HostMessage, ViewId } from '@localix-code/contracts'
+import type { Action, CoreIntent, HostMessage, Suggestion, ViewId } from '@localix-code/contracts'
 
 import type { HostIntents } from '../intent-router.ts'
 import type { Log } from '../log.ts'
 import { logFailure } from '../log.ts'
-import type { OwnRows } from '../mentions/daemon-level.ts'
 import { mentionLevel } from '../mentions/daemon-level.ts'
+import { ProjectGit } from '../mentions/project-git.ts'
+import type { MentionFrom, OwnRows } from '../mentions/top-level.ts'
 import { promptChain } from '../prompt-chain.ts'
 import type { ContextReaders } from '../resolve-draft.ts'
 import { resolveDraft } from '../resolve-draft.ts'
@@ -38,6 +40,8 @@ export interface PageIntentDeps extends PageParts {
   readonly readers: Omit<ContextReaders, 'log'>
   /** The top of the `@` list as the host knows its folder itself. */
   readonly rows?: OwnRows
+  /** What the window has open beside the chat, the one in front first, as rows that attach it. */
+  readonly open?: () => Promise<readonly Suggestion[]>
   /** The answers this page gives its own way, made from the shared ones. */
   readonly own?: (shared: HostIntents) => Partial<HostIntents>
 }
@@ -59,6 +63,25 @@ export const pageActions = (actions: PageActions = {}): readonly Action[] => [
 
 const none = (): void => undefined
 
+/** What the `@` list is made of on this page: a kind whose chip it could not read is left out. */
+function mentionSources(deps: PageIntentDeps): MentionFrom {
+  const { log, readers, request } = deps
+  const folders = (): readonly string[] => {
+    const folder = deps.folder()
+    return folder === null ? [] : [folder]
+  }
+  return {
+    request,
+    ...(readers.changes ? { git: new ProjectGit(request, folders) } : {}),
+    ...(readers.terminal ? { terminals: true } : {}),
+    ...(readers.pages ? { pages: readers.pages } : {}),
+    ...(deps.now ? { now: deps.now } : {}),
+    ...(deps.open ? { open: deps.open } : {}),
+    ...(deps.rows ? { own: deps.rows } : {}),
+    missed: (what, error) => logFailure(log, `listing ${what} to attach`)(error),
+  }
+}
+
 export function pageIntents(deps: PageIntentDeps, view: ViewId): HostIntents {
   const { log, post, actions = {} } = deps
   const toCore = (from: ViewId, intent: CoreIntent): void =>
@@ -72,34 +95,17 @@ export function pageIntents(deps: PageIntentDeps, view: ViewId): HostIntents {
     if (action === 'retry') deps.feed({ kind: 'retry' })
     else actions[action]?.()
   }
+  const sources = mentionSources(deps)
   const shared: HostIntents = {
     ready: () => deps.feed({ kind: 'view.opened', view, route: null }),
-    mentions: (_view, intent) => {
-      const folder = deps.folder()
-      // No folder chosen: nothing to attach from yet.
-      if (folder === null)
-        return post({
-          type: 'mentions',
-          query: intent.query,
-          results: [],
-          crumbs: [],
-          partial: false,
+    mentions: (_view, { query, text, scope }) =>
+      void mentionLevel(sources, deps.folder(), text, scope)
+        .catch((error: unknown) => {
+          // A level that cannot be read is told as an empty one: the list never waits on it.
+          logFailure(log, 'listing what to attach')(error)
+          return { results: [], crumbs: [], partial: true }
         })
-      void mentionLevel(
-        {
-          request: deps.request,
-          ...(deps.readers.pages ? { pages: deps.readers.pages } : {}),
-          ...(deps.rows ? { own: deps.rows } : {}),
-        },
-        folder,
-        intent.text,
-        intent.scope,
-      )
-        .then(({ results, crumbs }) =>
-          post({ type: 'mentions', query: intent.query, results, crumbs, partial: false }),
-        )
-        .catch(logFailure(log, 'listing what to attach'))
-    },
+        .then((level) => post({ type: 'mentions', query, ...level })),
     links: (_view, intent) =>
       post({
         type: 'links',

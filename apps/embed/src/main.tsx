@@ -177,6 +177,8 @@ function chat(port: MessagePort, start: Start): void {
       pageIntents(
         {
           ...parts,
+          // The app's own chat: the machine's other sessions and projects are none of it.
+          now: () => null,
           post,
           readers,
           copy: async (text) => tell({ type: 'copy', text }),

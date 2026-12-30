@@ -9,16 +9,22 @@ import type { Suggestion } from '@localix-code/contracts'
 import * as vscode from 'vscode'
 
 import { selectionLines } from '@localix-code/runtime'
-import type { RepoSummary } from '../project/project-git.ts'
+import type { RepoSummary } from '@localix-code/runtime'
 import { countProblems } from '../context/problems.ts'
 import { relativePath, workspaceRoots } from '../workspace-path.ts'
 import { SLOW_BUDGET_MS, withinBudget } from '@localix-code/runtime'
 import { budgeted } from './budgeted.ts'
 import type { Found, MentionSources } from './level-types.ts'
-import { kindRows, sessionRows } from './level-rows.ts'
+import { kindRows } from './level-rows.ts'
 import { findSymbols } from './symbols.ts'
 import type { ContextSnapshot } from '@localix-code/runtime'
-import { contextRows, fileRow, folderRow, rankSuggestions } from '@localix-code/runtime'
+import {
+  contextRows,
+  fileRow,
+  folderRow,
+  rankSuggestions,
+  sessionRows,
+} from '@localix-code/runtime'
 
 const FILE_LIMIT = 200
 const RECENT = 5

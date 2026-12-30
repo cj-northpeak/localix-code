@@ -12,9 +12,16 @@ import * as vscode from 'vscode'
 import { relativePath, workspaceFolders, workspaceRoots } from '../workspace-path.ts'
 import { budgeted } from './budgeted.ts'
 import type { Levels } from './level-types.ts'
-import { problemLevelRows, sessionRows } from './level-rows.ts'
+import { problemLevelRows } from './level-rows.ts'
 import { activeDocumentSymbols, findSymbols } from './symbols.ts'
-import { dirCrumbs, dirRows, encodeScope, filterLevel, terminalRow } from '@localix-code/runtime'
+import {
+  dirCrumbs,
+  dirRows,
+  encodeScope,
+  filterLevel,
+  sessionRows,
+  terminalRow,
+} from '@localix-code/runtime'
 
 const MAX_ENTRIES = 300
 

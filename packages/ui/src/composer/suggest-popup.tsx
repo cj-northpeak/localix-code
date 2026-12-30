@@ -20,7 +20,7 @@ import type { Suggestions } from './use-suggest.ts'
 
 const GROUP_NAMES: { readonly [G in SuggestionGroup]: string } = {
   kinds: 'Browse',
-  editors: 'Open editors',
+  editors: 'Open',
   context: 'Context',
   files: 'Files',
   folders: 'Folders',
@@ -32,11 +32,6 @@ const GROUP_NAMES: { readonly [G in SuggestionGroup]: string } = {
 
 /** From this many commands, skills follow the commands. */
 const SKILLS_LAST_FROM = 9
-
-/** A group's name: files on an empty `@` are the recent ones. */
-function groupName(group: SuggestionGroup, query: string): string {
-  return group === 'files' && query === '' ? 'Recent' : GROUP_NAMES[group]
-}
 
 function orderCommands(commands: readonly CommandView[]): readonly CommandView[] {
   if (commands.length < SKILLS_LAST_FROM) return commands
@@ -87,7 +82,7 @@ function mentionRows(rows: readonly Suggestion[], query: string, top: boolean): 
     qualifier: null,
     detail: row.detail,
     path: row.ref !== null && 'path' in row.ref,
-    group: grouped ? groupName(row.group, query) : null,
+    group: grouped ? GROUP_NAMES[row.group] : null,
     drills: row.scope !== null,
   }))
 }

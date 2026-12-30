@@ -12,7 +12,7 @@ import type { Log } from '@localix-code/runtime'
 import { describeError } from '@localix-code/runtime'
 import * as vscode from 'vscode'
 
-import type { GitCounts } from '../project/project-git.ts'
+import type { GitCounts } from '@localix-code/runtime'
 import { OneAtATime } from './one-at-a-time.ts'
 import type { Counts } from '../workspace-info.ts'
 import { countProblems, NO_COUNTS, readWorkspace } from '../workspace-info.ts'

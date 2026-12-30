@@ -6,10 +6,9 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import { standIn } from '@localix-code/runtime'
-
-import { MAX_HISTORY_BYTES } from '../src/context/cap-text.ts'
-import { ProjectGit } from '../src/project/project-git.ts'
+import { MAX_HISTORY_BYTES } from '../src/cap-text.ts'
+import { standIn } from '../src/daemon-files.ts'
+import { ProjectGit } from '../src/mentions/project-git.ts'
 
 type Answer = (params: Record<string, unknown>) => unknown
 
@@ -60,9 +59,18 @@ describe('the repositories', () => {
         working: 2,
         staged: 1,
         base: 'origin/main',
+        branch: 'feature/cart',
         github: 'localixai/shop',
       },
-      { folder: '/w/shop/tools/cli', name: 'cli', working: 0, staged: 0, base: null, github: null },
+      {
+        folder: '/w/shop/tools/cli',
+        name: 'cli',
+        working: 0,
+        staged: 0,
+        base: null,
+        branch: 'main',
+        github: null,
+      },
     ])
   })
 

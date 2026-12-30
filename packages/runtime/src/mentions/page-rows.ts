@@ -34,7 +34,7 @@ const pageAddress = (url: string): string =>
   url.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').replace(/\/$/, '')
 
 /** One open page, which attaches as its chip. */
-function pageRow(page: PageRef): Suggestion {
+export function pageRow(page: PageRef): Suggestion {
   return {
     ref: page,
     scope: null,

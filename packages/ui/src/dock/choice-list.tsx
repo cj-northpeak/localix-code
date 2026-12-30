@@ -2,7 +2,8 @@
  * The answers to one question (`answer-rows.tsx`): a row per answer with its number, its label
  * and, under it and faint, what it means. ↑ and ↓ move the mark. One answer: a number
  * picks it. Several: a number or Space ticks the row, and the mark shows a box, not a dot. Under
- * the rows, when the form gives one, a field for an answer of the person's own.
+ * the rows, when the form gives one, a field for an answer of the person's own: ↓ past the last row
+ * goes into it, as any letter does, and ↑ out of it.
  */
 import type { FormField } from '@localix-code/contracts'
 
@@ -37,6 +38,14 @@ export function choiceKey(
   return null
 }
 
+/** Puts the caret in the field for an answer of the person's own; false, the question has none. */
+export function toOwn(): boolean {
+  const own = document.activeElement?.closest('.lx-ask')?.querySelector('.lx-choice-own')
+  if (!(own instanceof HTMLElement)) return false
+  own.focus()
+  return true
+}
+
 export function ChoiceList(props: ChoiceListProps) {
   const { field, many, picked, marked, setMarked, pick, own } = props
   const rows = field.choices.map((choice) => ({
@@ -59,6 +68,13 @@ export function ChoiceList(props: ChoiceListProps) {
         <input
           className="lx-input lx-choice-own"
           type="text"
+          onKeyDown={(event) => {
+            // ↑ out of it is the last answer again, as ↓ past the last came here.
+            if (event.key !== 'ArrowUp') return
+            event.preventDefault()
+            setMarked(rows.length - 1)
+            event.currentTarget.closest<HTMLElement>('.lx-ask')?.focus({ preventScroll: true })
+          }}
           aria-label={own.field.title}
           placeholder={many ? 'Add an answer of your own…' : 'Or type your own answer…'}
           value={own.text}

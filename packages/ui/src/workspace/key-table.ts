@@ -27,6 +27,7 @@ export const WORKSPACE_KEYS = [
   { id: 'new-terminal', title: 'New Terminal', group: 'Tabs', keys: 'cmd+alt+t' },
   { id: 'show-terminal', title: 'Show Terminal', group: 'Tabs', keys: 'ctrl+`' },
   { id: 'chat', title: 'Chat', group: 'Tabs', keys: 'cmd+shift+k' },
+  { id: 'next-question', title: 'Next Question', group: 'Tabs', keys: 'ctrl+cmd+a' },
   { id: 'board', title: 'Board', group: 'Tabs', keys: 'cmd+shift+b' },
   { id: 'close-tab', title: 'Close Tab', group: 'Tabs', keys: 'cmd+w', kept: true },
   { id: 'reopen-tab', title: 'Reopen Closed Tab', group: 'Tabs', keys: 'cmd+shift+t', kept: true },

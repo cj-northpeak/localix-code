@@ -37,6 +37,7 @@ function deps(over: Partial<KeyDeps>): { readonly deps: KeyDeps; readonly stoppe
     openModel: () => undefined,
     enterSends: true,
     stops: false,
+    recall: () => false,
     stop: () => {
       stopped += 1
     },

@@ -1,22 +1,26 @@
 /**
- * The workspace's Git as this extension reads it: always through localixd's git methods, never
- * the editor's git extension. The repositories under the workspace folders with their counts,
+ * A window's Git as the `@` list and its chips read it, for every host: always through localixd's
+ * git methods, never an editor's own git. The repositories under the window's folders with their counts,
  * base branch and GitHub remote (the `@` list's Git level, the commit message's repository), a
  * repository's changes as a patch, its last commits and changed files, a commit's and a branch's
  * text for a chip, and the chips' branch and counts over the composer.
  */
-import { basename, join } from 'node:path'
-
 import type { GitView } from '@localix-code/contracts'
 import { gitViewOf } from '@localix-code/contracts'
-import type { MentionCommit, MentionRepo, Request } from '@localix-code/runtime'
 import type { GitStatusResult } from '@localix-ai/localixd-sdk'
 
-import { capText, MAX_HISTORY_BYTES } from '../context/cap-text.ts'
-import { githubOf } from '../context/git-refs.ts'
+import { capText, MAX_HISTORY_BYTES } from '../cap-text.ts'
+import type { Request } from '../daemon-files.ts'
+import type { ContextReaders } from '../resolve-draft.ts'
+import { joinPath } from './dir-level.ts'
+import type { MentionCommit, MentionRepo } from './git-rows.ts'
+import { githubOf } from './github-remote.ts'
+import { basename } from './paths.ts'
 
 /** A repository as the `@` rows say it, with its GitHub remote. */
 export interface RepoSummary extends MentionRepo {
+  /** The branch checked out; null on none. */
+  readonly branch: string | null
   /** `owner/name` when its remote is on github.com. */
   readonly github: string | null
 }
@@ -51,12 +55,12 @@ export class ProjectGit {
     private readonly folders: () => readonly string[],
   ) {}
 
-  /** Every repository under the workspace folders, each once, by its folder. */
+  /** Every repository under the window's folders, each once, by its folder. */
   async folderList(): Promise<readonly string[]> {
     const found = await Promise.all(
       this.folders().map(async (root) => {
         const listed = await this.request('_ai.localix/git/repositories', { root })
-        return listed.repositories.map((folder) => (folder === '' ? root : join(root, folder)))
+        return listed.repositories.map((folder) => (folder === '' ? root : joinPath(root, folder)))
       }),
     )
     return [...new Set(found.flat())]
@@ -90,7 +94,7 @@ export class ProjectGit {
   /** The files changed in the work tree, untracked included, by absolute path. */
   async changedFiles(folder: string): Promise<readonly string[]> {
     const status = await this.request('_ai.localix/git/status', { root: folder })
-    return status.files.filter(isWorking).map((file) => join(folder, file.path))
+    return status.files.filter(isWorking).map((file) => joinPath(folder, file.path))
   }
 
   /** One commit as git shows it, with its diff. */
@@ -115,7 +119,7 @@ export class ProjectGit {
       statuses.flatMap((status, at) =>
         status.files
           .filter((file) => isWorking(file) || isStaged(file))
-          .map((file) => join(folders[at] ?? '', file.path)),
+          .map((file) => joinPath(folders[at] ?? '', file.path)),
       ),
     )
     const first = statuses[0]
@@ -131,7 +135,8 @@ export class ProjectGit {
     return { changes: changed.size, git }
   }
 
-  private async summary(folder: string): Promise<RepoSummary> {
+  /** One repository as its menu says it. */
+  async summary(folder: string): Promise<RepoSummary> {
     const status = await this.request('_ai.localix/git/status', { root: folder })
     const head = status.branch ?? null
     const base = status.defaultBranch ?? (await this.localBase(folder, head))
@@ -141,6 +146,7 @@ export class ProjectGit {
       working: status.files.filter(isWorking).length,
       staged: status.files.filter(isStaged).length,
       base: base === null || base === head || base.endsWith(`/${head ?? ''}`) ? null : base,
+      branch: head,
       github: status.remoteUrl === undefined ? null : githubOf(status.remoteUrl),
     }
   }
@@ -152,3 +158,12 @@ export class ProjectGit {
     return LOCAL_BASES.find((name) => names.has(name) && name !== head) ?? null
   }
 }
+
+/** The readers of the chips a repository gives: its changes, a commit and the branch. */
+export const gitReaders = (
+  git: ProjectGit,
+): Required<Pick<ContextReaders, 'changes' | 'commit' | 'branch'>> => ({
+  changes: (folder, scope) => git.diff(folder, scope === 'staged'),
+  commit: (folder, hash) => git.commitText(folder, hash),
+  branch: (folder, base) => git.branchText(folder, base),
+})

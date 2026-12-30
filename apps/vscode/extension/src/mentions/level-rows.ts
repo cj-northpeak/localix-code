@@ -1,14 +1,12 @@
 /**
- * Rows of the `@` list's levels, pure: the kind rows at the top that lead into a level, and the
- * chats. A folder's entries and its crumbs are the runtime's (`dirRows`, `dirCrumbs`).
+ * Rows of the `@` list's levels, pure: the kind rows at the top that lead into a level, and
+ * the problems. The rows every host has (a folder's, Git's, the chats') are the runtime's.
  */
 import { basename } from 'node:path'
 
-import type { SessionRow, Suggestion, SuggestionIcon } from '@localix-code/contracts'
+import type { Suggestion, SuggestionIcon } from '@localix-code/contracts'
 import type { Scope } from '@localix-code/runtime'
-import { ago, encodeScope, plural } from '@localix-code/runtime'
-
-import { isInside } from '../own-name.ts'
+import { encodeScope, plural } from '@localix-code/runtime'
 
 const lead = (scope: Scope, label: string, icon: SuggestionIcon, detail = ''): Suggestion => ({
   ref: null,
@@ -32,32 +30,6 @@ export function kindRows(firstFolder: string | null, github: boolean): readonly 
     lead({ level: 'sessions' }, 'Sessions', 'session'),
     ...(github ? [lead({ level: 'github' }, 'GitHub', 'github')] : []),
   ]
-}
-
-/** The chats, those in the workspace's folders first, each newest first. */
-export function sessionRows(
-  rows: readonly SessionRow[],
-  folders: readonly string[],
-  now: number,
-): readonly Suggestion[] {
-  const inWorkspace = (row: SessionRow): boolean =>
-    folders.some((folder) => isInside(row.cwd, folder))
-  const ordered = rows.toSorted(
-    (a, b) => Number(inWorkspace(b)) - Number(inWorkspace(a)) || b.updatedAt - a.updatedAt,
-  )
-  return ordered.map((row) => {
-    const label = row.title.length > 0 ? row.title : 'Untitled session'
-    return {
-      ref: { kind: 'session', session: row.id, label },
-      scope: null,
-      label,
-      detail: [row.harness?.name, ago(row.updatedAt, now)]
-        .filter((part) => part !== undefined)
-        .join(' · '),
-      group: 'sessions',
-      icon: 'session',
-    }
-  })
 }
 
 /** The problems level: the workspace's, then each file's with its count, most first. */

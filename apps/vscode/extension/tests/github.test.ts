@@ -5,7 +5,7 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import { capText, MAX_HISTORY_BYTES } from '../src/context/cap-text.ts'
+import { capText, MAX_HISTORY_BYTES } from '@localix-code/runtime'
 import {
   Expiring,
   itemRows,

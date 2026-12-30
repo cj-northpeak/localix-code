@@ -26,7 +26,7 @@ export interface Saved {
   readonly drafts: Readonly<Record<string, Draft>>
 }
 
-interface Snapshot {
+export interface Snapshot {
   readonly view: ViewState
   readonly route: Route
   readonly asked: AskedScreen | null

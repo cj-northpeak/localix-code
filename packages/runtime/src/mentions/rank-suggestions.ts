@@ -1,6 +1,6 @@
 /**
- * The order of the `@` list, pure. With text typed, rows sit by group (open editors, files,
- * folders, context, symbols); within a group a row whose name starts with what was typed comes
+ * The order of the `@` list, pure. With text typed, rows sit by group: the group with the best
+ * match first, then in the order open tabs, files, folders, context, symbols, sessions, Git; within a group a row whose name starts with what was typed comes
  * first, then one whose name contains it, then a fuzzy match, shorter paths first. Nothing typed
  * keeps the order the rows were given in. Each row once, each group within its cap. Inside a
  * level (`filterLevel`), typed text only filters, keeping the level's order.
@@ -9,7 +9,7 @@ import type { ContextRef, Suggestion, SuggestionGroup } from '@localix-code/cont
 
 import { fuzzyMatches } from './mention-glob.ts'
 
-const GROUP_CAPS: Readonly<Record<SuggestionGroup, number>> = {
+export const GROUP_CAPS: Readonly<Record<SuggestionGroup, number>> = {
   kinds: 10,
   editors: 5,
   context: 12,
@@ -97,7 +97,11 @@ const TYPED_ORDER: readonly SuggestionGroup[] = [
   'files',
   'folders',
   'context',
+  'kinds',
   'symbols',
+  'sessions',
+  'git',
+  'github',
 ]
 
 interface Ranked {
@@ -110,6 +114,14 @@ interface Ranked {
 
 function compare(a: Ranked, b: Ranked): number {
   return a.group - b.group || a.rank - b.rank || a.length - b.length || a.index - b.index
+}
+
+/** Each group's best match: a kind whose name starts with what was typed comes before one that
+ *  only has the letters somewhere. What is open is always first: it is what the person is on. */
+function bestOf(rows: readonly Ranked[]): ReadonlyMap<number, number> {
+  const best = new Map<number, number>([[TYPED_ORDER.indexOf('editors'), 0]])
+  for (const { group, rank } of rows) best.set(group, Math.min(best.get(group) ?? rank, rank))
+  return best
 }
 
 /** The rows that match `text`, ordered and capped; with nothing typed, the order given is kept. */
@@ -131,10 +143,13 @@ export function rankSuggestions(
       index,
     })
   })
+  const best = bestOf(ranked)
   const seen = new Set<string>()
   const counts = new Map<SuggestionGroup, number>()
   const out: Suggestion[] = []
-  for (const { suggestion } of ranked.toSorted(compare)) {
+  for (const { suggestion } of ranked.toSorted(
+    (a, b) => (best.get(a.group) ?? 0) - (best.get(b.group) ?? 0) || compare(a, b),
+  )) {
     const key = rowKey(suggestion)
     const count = counts.get(suggestion.group) ?? 0
     if (seen.has(key) || count >= caps[suggestion.group]) continue

@@ -215,6 +215,7 @@ function openMachineClient(
       ...(deps.missed ? { missed: deps.missed } : {}),
       ...(deps.actions ? { actions: deps.actions } : {}),
       ...(deps.instead ?? { window: at.served() }),
+      docs: at.docs,
       ...(at.pages ? { pages: { live: at.pages, docs: at.docs } } : {}),
       ...(deps.probes ? { pageReading: pageReading(deps.probes, deps.hands === true) } : {}),
     })

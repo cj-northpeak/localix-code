@@ -14,7 +14,7 @@ import { editorFeatures } from '../editor-features.ts'
 import type { SafeLog } from '../safe-log.ts'
 import { workspaceFolders } from '../workspace-path.ts'
 import { ProjectFiles } from './project-files.ts'
-import { ProjectGit } from './project-git.ts'
+import { ProjectGit } from '@localix-code/runtime'
 import { ProjectWatch } from '@localix-code/runtime'
 
 /** The editor's features over the project's files and Git, and the folders' watch. */

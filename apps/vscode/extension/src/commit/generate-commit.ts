@@ -11,7 +11,7 @@ import * as vscode from 'vscode'
 
 import { scmRoot } from '../commands/command-args.ts'
 import type { NativeCenter } from '../notify/center.ts'
-import type { ProjectGit } from '../project/project-git.ts'
+import type { ProjectGit } from '@localix-code/runtime'
 import { askOnce } from './ask-once.ts'
 import type { OnceConnect } from './ask-once.ts'
 import { commitPrompt, messageOf } from './commit-prompt.ts'

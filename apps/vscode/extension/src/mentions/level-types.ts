@@ -7,7 +7,7 @@ import type { ProjectFiles } from '../project/project-files.ts'
 import type { Crumb, Suggestion, ViewState } from '@localix-code/contracts'
 import type * as vscode from 'vscode'
 
-import type { ProjectGit } from '../project/project-git.ts'
+import type { ProjectGit } from '@localix-code/runtime'
 import type { TerminalCapture } from '../context/terminal-capture.ts'
 import type { GitHub } from '../github/github-api.ts'
 import type { Log, Scope } from '@localix-code/runtime'

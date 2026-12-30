@@ -11,6 +11,7 @@ import { flushSync } from 'react-dom'
 
 import { PanelPage } from '../controls/in-page.tsx'
 import type { MenuAsk } from '../controls/menu.tsx'
+import { focusAsked } from '../dock/ask-focus.ts'
 import { useHost } from '../host.tsx'
 import { SessionScreen } from '../session/session-screen.tsx'
 import type { Small } from '../slots.tsx'
@@ -211,7 +212,10 @@ function useFocus(turn: string, writes: boolean): void {
   const host = useHost()
   useEffect(() => {
     if (!writes) return undefined
-    const focus = () => host.signal({ type: 'focus' })
+    // A question that stands over the window is what the person has come for.
+    const focus = () => {
+      if (!focusAsked(document.querySelector('.lx-spot-ask'))) host.signal({ type: 'focus' })
+    }
     focus()
     // The keys come to the window after it is drawn, and its web view then takes its first button.
     window.addEventListener('focus', focus)

@@ -72,7 +72,8 @@ export function terminalRow(name: string, last: string | null): Suggestion {
   return {
     ref: { kind: 'terminal', terminal: name },
     scope: null,
-    label: `Terminal: ${name}`,
+    // One whose program is not known is called Terminal already.
+    label: name.startsWith('Terminal') ? name : `Terminal: ${name}`,
     detail: last ?? '',
     group: 'context',
     icon: 'terminal',
