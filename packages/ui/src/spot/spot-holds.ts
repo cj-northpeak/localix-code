@@ -33,10 +33,14 @@ export class SpotHolds {
   /** Everywhere it is and was, where it is now last. */
   readonly places = (session: SessionId): readonly Hold[] => this.now.get(session) ?? NOWHERE
 
-  /** It is there from now on. The same app is one place, whatever window of it is held. */
+  /** It is there from now on. The same app is one place, whatever window of it is held; and a hold that has gone
+   *  on to another app is that one's alone. */
   point(session: SessionId, hold: Hold): void {
     const before = this.places(session)
-    const all = [...before.filter(({ app }) => !isSameApp(app, hold.app)), hold]
+    const all = [
+      ...before.filter(({ app, desk }) => desk !== hold.desk && !isSameApp(app, hold.app)),
+      hold,
+    ]
     const next = all.slice(-PLACES_MOST)
     this.now.set(session, next)
     const gone = before.filter(({ desk }) => !next.some((each) => each.desk === desk))

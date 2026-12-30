@@ -60,7 +60,7 @@ export interface Known {
   /** null, the one the window was opened over. */
   over: Over | null
   readonly controls: Controls
-  /** The one it acted on last, which has the keys; null, none yet. */
+  /** The one the keys go to: it was acted on last, or they went on to it since; null, nobody knows. */
   at: At
   /** The control that opened the menu which is open now, and how it did; null, none is. */
   menu: { readonly of: Read; readonly by: ProbeAct } | null
@@ -84,6 +84,11 @@ export const nothingKnown = (): Known => ({
 
 const opens = fields({ menu: boolean })
 const answer = fields({ app: fields({ id: string, name: string }) })
+
+const focus = fields({ at: fields({ role: string, name: string }) })
+
+/** The control the keys go to now, by an answer of the desk's; null, it does not say. */
+export const focusIn = (reply: unknown): At => focus(reply)?.at ?? null
 
 /** Whether an answer of the desk's says that a menu is open in the app; null, it says nothing of it. */
 export const menuIn = (reply: unknown): boolean | null => opens(reply)?.menu ?? null

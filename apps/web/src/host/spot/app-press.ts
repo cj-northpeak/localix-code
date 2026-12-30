@@ -7,10 +7,11 @@ import type { Acted, ProbeAct } from '@localix-code/hands'
 import { readActed } from '@localix-code/hands'
 
 import { again } from './app-again.ts'
-import { calledOf, forChosen, forMenuOf, isCommand } from './app-asked.ts'
+import { forChosen, isCommand } from './app-asked.ts'
 import type { Args, AppUnder, Known, Outline, Read } from './app-known.ts'
 import { appNow, menuIn } from './app-known.ts'
-import { asksDrop, asksFirst, asksInSettings, asksOfMenu, isOfChosen } from './press-rule.ts'
+import { wordFor } from './app-word.ts'
+import { asksOfMenu, isLeave, isOfChosen } from './press-rule.ts'
 
 /** Between the parts of a menu command's path. */
 export const STEP = ' › '
@@ -20,22 +21,22 @@ export const SAID_NO = 'the person said no: leave it, and tell them what is left
 export const NOT_YET =
   'the person has not answered yet, and the question still stands: make the very same call again to go on waiting'
 
-/** What is set by a press, not pressed. */
-const TURNED = new Set([
-  'switch',
-  'checkbox',
-  'radio',
-  'combobox',
-  'slider',
-  'spinbutton',
-  'textbox',
-])
+export const LEAVE = 'a permission is the person’s to give: leave it to them'
+
+const nothing = () => Promise.resolve('')
+const OTHERS =
+  'stale: what is chosen there is no longer what the person was asked about: read the app again'
 
 /** What the person said; null, nothing yet. */
 export type Asks = (words: string, yes: string) => Promise<boolean | null>
 
 /** The desk's word for what is not done before the person has agreed to it. */
 const isToAsk = (error: unknown): boolean => /^(Error: )?ask:/.test(String(error))
+
+/** The desk's word for what would be pressed by a choice, where that is more than the words it was asked for by:
+ *  its whole name; null, the error is another. */
+const calledIn = (error: unknown): string | null =>
+  /^(?:Error: )?called: (.+)$/su.exec(String(error))?.[1] ?? null
 
 /** What an act came to, told with what the person said of it. */
 function withWord(word: string | null, acted: Acted): Acted {
@@ -56,20 +57,23 @@ interface PressPorts {
 export function presses({ ask, outline, asks, changed, known, app: under }: PressPorts) {
   // Another app may have come in front since: a question is asked of the one it is about.
   const isSettings = () => appNow(under, known).settings
-  const allowed = async (words: string, yes: string) => {
+  /** `of`: what is chosen there, which the question ends with, and which is to be the same as they answer. */
+  const allowed = async (words: string, yes: string, of: () => Promise<string> = nothing) => {
+    const about = await of()
     // The window takes the keys for its question, and an open menu shuts by that; it is opened again after.
     if (known.menu !== null) await ask('shut', { within: 0 })
-    const question = `${words} in ${appNow(under, known).name}?`
+    const question = `${words}${about} in ${appNow(under, known).name}?`
     const said = await asks(question, yes)
     if (said === false) known.menu = null
     if (said !== true) throw new Error(said === null ? NOT_YET : SAID_NO)
+    if ((await of()) !== about) throw new Error(OTHERS)
     return `The person was asked “${question}” and said yes.`
   }
   const command = async (said: string): Promise<Acted> => {
     const path = said.split(STEP)
     const isAsked = isSettings() || asksOfMenu(path)
-    const of = isAsked && isOfChosen(path.at(-1) ?? '') ? await forChosen(ask) : ''
-    const adds = isAsked ? await allowed(`Choose “${said}”${of}`, 'Choose') : null
+    const of = isOfChosen(path.at(-1) ?? '') ? () => forChosen(ask) : nothing
+    const adds = isAsked ? await allowed(`Choose “${said}”`, 'Choose', of) : null
     return withWord(adds, readActed(await ask('press-command', { path })))
   }
   let hasAgreed = false
@@ -94,44 +98,31 @@ export function presses({ ask, outline, asks, changed, known, app: under }: Pres
     if (control === undefined) throw new Error(`stale: ${ref} is not known, read the app again`)
     return control
   }
-  const ofWhat = async (control: Read): Promise<string> => {
-    const { menu } = known
-    if (menu === null || !isCommand(control)) return ''
-    if (menu.by.op === 'context') return forMenuOf(ask, menu.of)
-    return isOfChosen(control.name) ? forChosen(ask) : ''
-  }
-  const allowedDrop = (control: Read, onto: Read) =>
-    allowed(`Drop ${calledOf(control)} on ${calledOf(onto)}`, 'Drop')
-  /** The person's word for the act, where it needs one; null, it does not. */
-  const agreed = async ({ op, value = '', epoch }: ProbeAct, control: Read) => {
-    if (op === 'drag') {
-      const onto = readAs(value, epoch)
-      return isSettings() || asksDrop(calledOf(onto)) ? allowedDrop(control, onto) : null
-    }
-    const { role } = control
-    const rule = isSettings() ? asksInSettings : asksFirst
-    // One with no name may say what it is in other words.
-    if (!rule({ op, role, name: control.name || (control.says ?? '') })) return null
-    const does = TURNED.has(role) ? 'Change' : 'Press'
-    return allowed(`${does} ${calledOf(control)}${await ofWhat(control)}`, does)
-  }
+  const { agreed, agreedChoice, allowedDrop } = wordFor({ ask, allowed, known, isSettings, readAs })
   const pressed = async (one: ProbeAct): Promise<Acted> => {
     const control = readAs(one.ref, one.epoch)
     let word = await agreed(one, control)
     known.at = control
-    const done = () => {
+    const done = (now: ProbeAct, isNamed = false) => {
       hasAgreed = word !== null
       return steadily(
-        { ...one, ...(hasAgreed ? { asked: true } : {}) },
+        { ...now, ...(hasAgreed || isNamed ? { asked: true } : {}) },
         control,
         under.stays === true || isSettings() || !hasAgreed,
       )
     }
-    const acted = await done().catch(async (error: unknown) => {
+    const acted = await done(one).catch(async (error: unknown) => {
+      if (word !== null) throw error
       // The desk knows the Trash by more than its name, in every language.
-      if (one.op !== 'drag' || word !== null || !isToAsk(error)) throw error
-      word = await allowedDrop(control, readAs(one.value ?? '', one.epoch))
-      return done()
+      if (one.op === 'drag' && isToAsk(error)) {
+        word = await allowedDrop(control, readAs(one.value ?? '', one.epoch))
+        return done(one)
+      }
+      const called = calledIn(error)
+      if (called === null) throw error
+      if (under.stays === true && isLeave(called)) throw new Error(LEAVE, { cause: error })
+      word = await agreedChoice(control, called)
+      return done({ ...one, value: called }, true)
     })
     if (isOpen && one.op !== 'hover' && !isCommand(control)) known.menu = { of: control, by: one }
     return withWord(word, acted)

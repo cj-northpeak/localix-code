@@ -12,23 +12,35 @@ extension Hand {
     /// An open menu that has told nothing of its items for so long never does.
     private static let silent = Duration.milliseconds(200)
 
-    func select(_ wanted: String, in facts: Facts) async throws(Words) -> String? {
+    /// What is pressed for a choice does what it says, and whether the person is asked is told by its words: one that was named
+    /// by a part of them, or stands in a list where rows are only chosen, is told of by its whole name first.
+    static func isToTell(_ words: String, wanted: String, asked: Bool, isCommand: Bool) -> Bool {
+        !asked && (isCommand || words.tidy.lowercased() != wanted.tidy.lowercased())
+    }
+
+    private static func called(_ one: Option) -> Words { Words("called: \(one.words.first(200))") }
+
+    /// `asked`: it was named in full, and the person has agreed to it where they had to.
+    func select(_ wanted: String, in facts: Facts, asked: Bool) async throws(Words) -> String? {
         let node = facts.node
         switch facts.role {
-        case kAXPopUpButtonRole, kAXMenuButtonRole: try await fromMenu(wanted, of: node)
+        case kAXPopUpButtonRole, kAXMenuButtonRole: try await fromMenu(wanted, of: node, asked: asked, hasCommands: facts.role == kAXMenuButtonRole)
         // It takes what is typed, one of its own or not.
         case kAXComboBoxRole, kAXTextFieldRole: return try await act("type", on: node, to: nil, wanted)
         default:
             let options = await off { Self.options(in: node) }
             let one = try Self.one(wanted, of: options)
             if await chosen(one.node) { return nil }
+            let role = await off { one.node.string(kAXRoleAttribute) } ?? ""
+            let isCommand = [kAXButtonRole, kAXMenuItemRole, "AXLink"].contains(role)
+            if isCommand, Self.isToTell(one.words, wanted: wanted, asked: asked, isCommand: true) { throw Self.called(one) }
             if await does(kAXPressAction, one.node) { return nil }
             await Pointer.click(at: try await point(of: one.node))
         }
         return nil
     }
 
-    private func fromMenu(_ wanted: String, of node: Node) async throws(Words) {
+    private func fromMenu(_ wanted: String, of node: Node, asked: Bool, hasCommands: Bool) async throws(Words) {
         let has: @Sendable () -> String = { (node.string(kAXValueAttribute) ?? node.string(kAXTitleAttribute) ?? "").tidy }
         let was = await off(has)
         if was.lowercased() == wanted.tidy.lowercased() { return }
@@ -48,9 +60,19 @@ extension Hand {
             }
         }
         // Letters typed with no menu open would go into the page.
-        if opened, options.isEmpty, await off({ Window.hasMenu(of: app) }) { return try await typed(wanted, has) }
+        if opened, options.isEmpty, await off({ Window.hasMenu(of: app) }) {
+            // What letters pick in it is seen only once it is done, which is too late for a command.
+            guard !hasCommands else {
+                Chord("Escape")?.press(in: app)
+                throw Words("its menu does not say what is in it: open it with a click, take a `screenshot` and press the place")
+            }
+            return try await typed(wanted, has)
+        }
         let one: Option
-        do { one = try Self.one(wanted, of: options) } catch {
+        do throws(Words) {
+            one = try Self.one(wanted, of: options)
+            if Self.isToTell(one.words, wanted: wanted, asked: asked, isCommand: false) { throw Self.called(one) }
+        } catch {
             if opened { Chord("Escape")?.press(in: app) }
             throw error
         }

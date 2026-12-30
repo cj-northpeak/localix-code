@@ -3,7 +3,8 @@
  * computer that tells what was heard. A test file opens it once.
  */
 import { afterAll, afterEach, beforeEach, expect } from 'bun:test'
-import type { Intent, SessionView, VoiceSaid } from '@localix-code/contracts'
+import { EditorView } from '@codemirror/view'
+import type { Intent, SessionView, VoiceEnd, VoiceSaid } from '@localix-code/contracts'
 import { sessionId } from '@localix-code/contracts'
 import { act } from 'react'
 import type { Root } from 'react-dom/client'
@@ -13,6 +14,7 @@ import { ComposerField } from '../../src/composer/composer-field.tsx'
 import { useComposer } from '../../src/composer/use-composer.ts'
 import { HostProvider } from '../../src/host.tsx'
 import { setPreference } from '../../src/lib/preferences.ts'
+import type { PageStore } from '../../src/page/store.ts'
 import { createPageStore } from '../../src/page/store.ts'
 import type { Small } from '../../src/slots.tsx'
 import { SlotsProvider } from '../../src/slots.tsx'
@@ -39,7 +41,7 @@ function Question() {
 }
 
 let composer: ReturnType<typeof useComposer>
-function Chat({ session, asks }: { readonly session: SessionView; readonly asks: boolean }) {
+function Chat({ session, asks }: { readonly session: SessionView; readonly asks: string }) {
   composer = useComposer(session, {
     enterSends: true,
     implicitContext: false,
@@ -51,16 +53,53 @@ function Chat({ session, asks }: { readonly session: SessionView; readonly asks:
     items: session.items,
     ...composer,
     written,
-    covered: asks,
-    place: null,
+    covered: asks !== '',
+    place: document.body,
   })
-  return asks ? (
+  return asks !== '' ? (
     <VoiceAnswerProvider value={free.setAsks}>
-      <Question />
+      <Question key={asks} />
     </VoiceAnswerProvider>
   ) : (
     <ComposerField c={composer} commands={[]} activeId={undefined} underWay />
   )
+}
+
+/** The computer that hears it: what it was asked for, and what it tells. */
+function computerOf(posted: readonly Intent[], store: PageStore) {
+  let late = ''
+  const starts = () => posted.flatMap((it) => (it.type === 'voice.start' ? [it.id] : []))
+  const tells = (words: VoiceSaid, id = starts().at(-1) ?? '') =>
+    act(async () => store.receive({ type: 'voice', id, said: words }))
+  const hears = (text: string) => tells({ at: 'heard', settled: '', open: text, level: 0.5 })
+  return {
+    /** How often the message's own microphone opened: the ear for "stop" is told that word. */
+    starts: () =>
+      posted.filter((it) => it.type === 'voice.start' && !it.phrases.includes('stop')).length,
+    /** What the last voice was told is likely to be said. */
+    likely: () =>
+      posted.flatMap((it) => (it.type === 'voice.start' ? [it.phrases] : [])).at(-1) ?? [],
+    types: () => posted.map(({ type }) => type),
+    prompts: () => posted.flatMap((it) => (it.type === 'prompt' ? [it.parts] : [])),
+    hears,
+    /** Says it and falls silent; the computer has not told the last words yet. */
+    speaks: async (text: string) => {
+      await hears(text)
+      await act(async () => Bun.sleep(PAUSE_MS))
+      late = starts().at(-1) ?? ''
+    },
+    /** The last words of the voice that spoke, whatever listens by now. */
+    finishes: (text: string) => tells({ at: 'finished', text }, late),
+    /** Says it and falls silent, and the computer tells the last words. */
+    says: async (text: string) => {
+      await hears(text)
+      await act(async () => Bun.sleep(PAUSE_MS))
+      expect(posted.at(-1)?.type).toBe('voice.finish')
+      await tells({ at: 'finished', text })
+    },
+    comesToNothing: () => tells({ at: 'finished', text: '' }),
+    ends: (why: VoiceEnd = 'silent') => tells({ at: 'ended', why }),
+  }
 }
 
 /** Each test its own session: whether one was spoken to is remembered. */
@@ -86,6 +125,8 @@ async function small(listens: boolean, isChat = false) {
     return command !== 'insert'
   }
   fell.length = 0
+  let aside = false
+  const windowNow = () => ({ ...window, aside }) as unknown as Small
   const window = {
     fell: (why: string) => void fell.push(why),
     listens,
@@ -93,7 +134,7 @@ async function small(listens: boolean, isChat = false) {
     held: false,
     asks: 'Ask',
     names: [],
-  } as unknown as Small
+  }
   const view = {
     engine: { at: 'ready' },
     packs: [],
@@ -101,7 +142,7 @@ async function small(listens: boolean, isChat = false) {
     microphone: true,
   } as const
   let items: readonly unknown[] = []
-  const draws = (state: 'idle' | 'running', asks = false) =>
+  const draws = (state: 'idle' | 'running', asks: boolean | string = '') =>
     act(async () => {
       if (state === 'running')
         items = [
@@ -112,39 +153,27 @@ async function small(listens: boolean, isChat = false) {
       const session = { id, open: 'live', turn, items, commands: [] } as unknown as SessionView
       root?.render(
         <HostProvider value={store.host}>
-          <SlotsProvider value={{ microphone: 'computer', ...(isChat ? {} : { small: window }) }}>
+          <SlotsProvider
+            value={{ microphone: 'computer', ...(isChat ? {} : { small: windowNow() }) }}
+          >
             <VoiceProvider view={view}>
-              <Chat session={session} asks={asks} />
+              <Chat session={session} asks={asks === true ? 'Shall I?' : asks || ''} />
             </VoiceProvider>
           </SlotsProvider>
         </HostProvider>,
       )
     })
-  const starts = () => posted.flatMap((it) => (it.type === 'voice.start' ? [it.id] : []))
-  const tells = (words: VoiceSaid) =>
-    act(async () => store.receive({ type: 'voice', id: starts().at(-1) ?? '', said: words }))
   await draws('idle')
   return {
     draws,
-    /** How often the message's own microphone opened: the ear for "stop" is told that word. */
-    starts: () =>
-      posted.filter((it) => it.type === 'voice.start' && !it.phrases.includes('stop')).length,
-    /** What the last voice was told is likely to be said. */
-    likely: () =>
-      posted.flatMap((it) => (it.type === 'voice.start' ? [it.phrases] : [])).at(-1) ?? [],
-    types: () => posted.map(({ type }) => type),
-    asksFor: () => document.querySelector('.cm-content')?.getAttribute('aria-placeholder') ?? '',
-    prompts: () => posted.flatMap((it) => (it.type === 'prompt' ? [it.parts] : [])),
-    hears: (text: string) => tells({ at: 'heard', settled: '', open: text, level: 0.5 }),
-    /** Says it and falls silent, and the computer tells the last words. */
-    says: async (text: string) => {
-      await tells({ at: 'heard', settled: '', open: text, level: 0.5 })
-      await act(async () => Bun.sleep(PAUSE_MS))
-      expect(posted.at(-1)?.type).toBe('voice.finish')
-      await tells({ at: 'finished', text })
+    ...computerOf(posted, store),
+    /** The person clicked or typed in the app under the small window, or came back to it; drawn with the next `draws`. */
+    goesAside: (is: boolean) => {
+      aside = is
     },
-    comesToNothing: () => tells({ at: 'finished', text: '' }),
-    ends: () => tells({ at: 'ended', why: 'silent' }),
+    asksFor: () => document.querySelector('.cm-content')?.getAttribute('aria-placeholder') ?? '',
+    /** What a paste, a menu or an input method does to the field with no key told. */
+    field: () => EditorView.findFromDOM(node),
   }
 }
 export function openSpokenChat() {

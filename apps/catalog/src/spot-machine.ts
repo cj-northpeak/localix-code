@@ -6,6 +6,7 @@ import { story, VOICES } from '@localix-code/fixtures'
 import { createPageStore } from '@localix-code/ui'
 
 import { drawn } from './frame.tsx'
+import { listed, otherOf, rowOf } from './spot-others.ts'
 import type { SpotFrame } from './spot-states.ts'
 import { computer } from './voice-computer.ts'
 
@@ -24,6 +25,17 @@ function shot() {
   return steps.slice(-1).map((step) => ({ ...step, body }))
 }
 
+/** What was said before in the window's chat: each question with its answer. */
+const saidBefore = <U extends { id: string }, A extends { id: string }>(
+  talked: readonly (readonly [string, string])[],
+  user: U,
+  answer: A,
+) =>
+  talked.flatMap(([asks, says], at) => [
+    { ...user, id: `${user.id}-${at}` as U['id'], parts: [{ kind: 'text', text: asks }] as const },
+    { ...answer, id: `${answer.id}-${at}` as A['id'], markdown: says, streaming: false },
+  ])
+
 /** A machine that makes the window its session and answers in it what the frame says. */
 export function machineOf(frame: SpotFrame) {
   const chosen = story('markdown', Date.now())
@@ -32,6 +44,7 @@ export function machineOf(frame: SpotFrame) {
   const answerOf = base?.items.find((item) => 'markdown' in item && !('startedAt' in item))
   if (base === undefined || user === undefined || answerOf === undefined)
     throw new Error('the story has no answered question')
+  const before = saidBefore(frame.talked ?? [], user, answerOf)
   const session: typeof base = {
     ...base,
     title: '',
@@ -52,25 +65,18 @@ export function machineOf(frame: SpotFrame) {
   const lists = (id: typeof base.id, text: string, turn: 'running' | 'idle') => {
     if (!titles.has(id)) titles.set(id, text)
     const { view } = store.snapshot()
-    const at = Date.now()
-    const row = {
-      id,
-      title: titles.get(id) ?? '',
-      cwd: base.cwd,
-      harness: base.harness,
-      turn,
-      updatedAt: at,
-      orderAt: at,
-      createdAt: at,
-    }
+    const row = rowOf({ ...base, id, title: titles.get(id) ?? '' }, turn)
     const rows = [row, ...view.sessions.filter((each) => each.id !== id)]
     store.receive({ type: 'ops', ops: [{ op: 'sessions', rows, listing: 'complete' }] })
   }
+  const other = otherOf(frame.other)
   const store = createPageStore({
     saved: null,
     save: none,
     post: (intent) => {
       speaks(intent)
+      if (other !== null && 'id' in intent && intent.id === other.id)
+        store.receive({ type: 'ops', ops: [{ op: 'session.open', session: other }] })
       if ('start' in intent) {
         const id = `${base.id}-${(made += 1)}` as typeof base.id
         store.receive({ type: 'ops', ops: [{ op: 'session.open', session: { ...session, id } }] })
@@ -84,7 +90,12 @@ export function machineOf(frame: SpotFrame) {
           ? []
           : [{ ...answerOf, markdown: frame.answer, streaming: false }]
       const asked = intent.parts.flatMap((part) => ('text' in part ? [part] : []))
-      const items = [{ ...user, parts: asked }, ...(frame.steps ? shot() : []), ...answered]
+      const items = [
+        ...before,
+        { ...user, parts: asked },
+        ...(frame.steps ? shot() : []),
+        ...answered,
+      ]
       const goesOn = frame.busy || (frame.leaves && prompts === 1)
       const tells = (state: 'running' | 'idle') => {
         const now = { ...session, id, items, turn: { ...session.turn, state } }
@@ -105,6 +116,7 @@ export function machineOf(frame: SpotFrame) {
       },
     ],
   })
+  if (other !== null) store.receive({ type: 'ops', ops: [listed(other)] })
   return store
 }
 

@@ -10,7 +10,7 @@ import { Window } from 'happy-dom'
 import { act, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 
-import type { Follow, ReadFrom } from '../src/session/use-follow.ts'
+import type { Follow } from '../src/session/use-follow.ts'
 import { stay, useFollow } from '../src/session/use-follow.ts'
 
 const page = new Window()
@@ -74,15 +74,16 @@ function Row({ at, sizes, view }: { at: number; sizes: { height: number }; view:
 /** Each test's chat is one never opened before: a chat's place is kept by its id. */
 let opened = 0
 
-async function mount(from: ReadFrom = 'end') {
-  const sizes = { height: 1000, view: 400, width: 700 }
+async function mount(start?: string, view = 400) {
+  const sizes = { height: 1000, view, width: 700 }
   const chat = `chat-${(opened += 1)}`
   let follow: Follow | null = null
   let scroller: HTMLElement | null = null
+  const now = { start }
   function Probe() {
     const outer = useRef<HTMLDivElement>(null)
     const inner = useRef<HTMLDivElement>(null)
-    follow = useFollow(outer, inner, chat, { firstId: 'first', from })
+    follow = useFollow(outer, inner, chat, { firstId: 'first', start: now.start })
     return (
       <div
         ref={(node) => {
@@ -103,9 +104,8 @@ async function mount(from: ReadFrom = 'end') {
   }
   const element = page.document.createElement('div')
   page.document.body.appendChild(element)
-  await act(async () => {
-    createRoot(element as unknown as Element).render(<Probe />)
-  })
+  const root = createRoot(element as unknown as Element)
+  await act(async () => root.render(<Probe />))
   const grow = async (height: number) => {
     sizes.height = height
     await act(async () => observers.forEach((seen) => seen()))
@@ -116,6 +116,11 @@ async function mount(from: ReadFrom = 'end') {
     follow: () => follow as unknown as Follow,
     grow,
     scrolled: async () => act(async () => follow?.onScroll()),
+    /** Another answer begins, at that row. */
+    begins: async (row: string) => {
+      now.start = row
+      await act(async () => root.render(<Probe />))
+    },
   }
 }
 
@@ -199,16 +204,42 @@ test('a press on a control of the growing chat, which moves nothing, keeps its e
   expect(chat.node().scrollTop).toBe(700)
 })
 
-test('an answer shown alone is read from its top, also while the rest of it comes', async () => {
-  const chat = await mount('top')
-  expect(chat.node().scrollTop).toBe(0)
+test('an answer is read from its beginning while the rest of it comes, the talk before it above', async () => {
+  const chat = await mount('r5')
+  // A line of what was said before is seen over it.
+  expect(chat.node().scrollTop).toBe(460)
   await chat.scrolled()
   await chat.grow(2000)
-  expect(chat.node().scrollTop).toBe(0)
-  // Scrolled to its end by hand, it still does not run after the words.
-  chat.node().scrollTop = 1600
-  await chat.scrolled()
-  await chat.grow(3000)
-  expect(chat.node().scrollTop).toBe(1600)
+  // Every row is twice as tall now: the answer still begins at the top.
+  expect(chat.node().scrollTop).toBe(960)
   expect(chat.follow().away).toBe(false)
+})
+
+test('an answer that fits is seen whole, with what was said before it over it', async () => {
+  const chat = await mount('r8')
+  expect(chat.node().scrollTop).toBe(600)
+})
+
+test('the person who scrolls up from an answer stays where they read, and one who goes to its end follows it', async () => {
+  const up = await mount('r5')
+  await up.scrolled()
+  up.node().scrollTop = 200
+  await up.scrolled()
+  await up.grow(1500)
+  expect(up.node().scrollTop).toBe(200)
+  const down = await mount('r2')
+  await down.scrolled()
+  down.node().scrollTop = 600
+  await down.scrolled()
+  await down.grow(1500)
+  expect(down.node().scrollTop).toBe(1100)
+})
+
+test('another answer is read from its own beginning, wherever the last one was left', async () => {
+  const chat = await mount('r2')
+  await chat.scrolled()
+  chat.node().scrollTop = 100
+  await chat.scrolled()
+  await chat.begins('r5')
+  expect(chat.node().scrollTop).toBe(460)
 })

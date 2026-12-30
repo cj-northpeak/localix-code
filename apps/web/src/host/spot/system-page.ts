@@ -12,7 +12,7 @@ import type { SpotShell } from '../platform/tauri-spot.ts'
 import type { AppUnder, Known } from './app-known.ts'
 import { appPage } from './app-page.ts'
 import type { Asks } from './app-press.ts'
-import { NOT_YET, SAID_NO } from './app-press.ts'
+import { LEAVE, NOT_YET, SAID_NO } from './app-press.ts'
 import { isLeave } from './press-rule.ts'
 
 /** Its tab, and the desk's name for the place. */
@@ -76,8 +76,7 @@ export function systemPage(
       throw new Error('a place is of the app’s picture: name a control here')
     const control = known.controls.get(one)
     const picked = one.op === 'select' ? (one.value ?? '') : ''
-    if (isLeave(control?.name ?? '') || isLeave(picked))
-      throw new Error('a permission is the person’s to give: leave it to them')
+    if (isLeave(control?.name ?? '') || isLeave(picked)) throw new Error(LEAVE)
     agreed = false
     const acted = await page.act(one)
     if (control?.role === 'icon') known.opener = control

@@ -6,24 +6,16 @@
  * last picture is the control that stands under it (`app-place.ts`).
  */
 import type { Acted, PagePort, ProbeAct, Snapshot } from '@localix-code/hands'
-import {
-  named as namedIn,
-  readActed,
-  readPressed,
-  readSnapshot,
-  readStand,
-  readWaited,
-} from '@localix-code/hands'
+import { named as namedIn, readSnapshot, readStand, readWaited } from '@localix-code/hands'
 import type { MenuCommand } from '@localix-code/ui'
 
 import type { SpotShell } from '../platform/tauri-spot.ts'
-import { forChosen, keysOf } from './app-asked.ts'
+import { keysIn } from './app-keys.ts'
 import type { Args, AppUnder, Known, Outline } from './app-known.ts'
 import { appNow, follow } from './app-known.ts'
 import { placed } from './app-place.ts'
 import type { Asks } from './app-press.ts'
 import { presses, STEP } from './app-press.ts'
-import { deletes, keyToAsk } from './press-rule.ts'
 
 /** Before a menu command's path in its ref. */
 const MENU = 'menu:'
@@ -86,6 +78,7 @@ export function appPage(shell: SpotShell, under: AppUnder, asks: Asks, known: Kn
     await ask('around', { waits: '', within: most })
   }
   const { allowed, command, pressed } = presses({ ask, outline, asks, changed, known, app: under })
+  const pressKeys = keysIn({ ask, allowed, known, app: under })
   let came: string | null = null
   let elsewhere: Promise<Snapshot> | null = null
   const anywhere = placed({ known, outline, ask, allowed, act: pressed })
@@ -113,14 +106,9 @@ export function appPage(shell: SpotShell, under: AppUnder, asks: Asks, known: Kn
       await ask('act', { op: 'insert', value: text })
     },
     keys: async (keys, delay) => {
-      const grave = keyToAsk(keys, appNow(under, known).settings ? null : known.at)
-      if (grave !== null) {
-        const of = deletes(grave) ? await forChosen(ask) : ''
-        await allowed(`Press ${keysOf(grave)}${of}`, 'Press')
-      }
-      const reply = await ask('keys', { keys, delay })
-      came = readActed(reply).adds ?? null
-      return readPressed(reply)
+      const done = await pressKeys(keys, delay)
+      came = done.came
+      return done.pressed
     },
     came: () => came,
     waitFor: async (text, most) => readWaited(await ask('around', { waits: text, within: most })),

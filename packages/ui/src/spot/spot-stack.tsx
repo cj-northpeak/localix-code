@@ -4,32 +4,42 @@
  * in, each with how its talk stands. The pointer that rests on it unfolds the window (`spot-coming.ts`). For a moment
  * as a talk ends they are a line each, with what was said and the way to put it away. A press brings that app
  * in front with its talk. A question unfolds by itself over the rest, to be answered from any app,
- * folds back where it can wait, and unfolds again by a press. None of it takes a key.
+ * folds back where it can wait, and unfolds again by a press. So does one of a chat that is in no app
+ * (`spot-asked.ts`), by its own title. None of it takes a key.
  */
-import type { SessionView, ViewState } from '@localix-code/contracts'
-import { useState } from 'react'
+import type { Ask, SessionId, SessionRow, SessionView, ViewState } from '@localix-code/contracts'
+import type { PointerEvent } from 'react'
+import { useMemo, useState, useSyncExternalStore } from 'react'
 
 import { Button, IconButton } from '../controls/button.tsx'
 import { Asks } from '../dock/asks.tsx'
 import { useHost } from '../host.tsx'
-import { stopWords } from '../lib/session-facts.ts'
+import { typingIn } from '../lib/caret.ts'
+import { folderName } from '../lib/paths.ts'
+import { questionSteps } from '../lib/question-steps.ts'
+import { sessionTitle, stopWords } from '../lib/session-facts.ts'
 import { AskAloud } from '../voice/ask-aloud.tsx'
 import { useVoiceAnswer, yesOrNo } from '../voice/voice-answer.ts'
 import { withKeys } from '../workspace/keys.ts'
 import type { Mark } from './app-icon.tsx'
-import { AppIcon } from './app-icon.tsx'
+import { AppIcon, ChatIcon } from './app-icon.tsx'
 import type { HandsAsk } from './hands-ask.ts'
 import { useHandsAsks } from './hands-ask.ts'
 import { HandsAsked } from './hands-asked.tsx'
+import { askIn, othersAsking, useAsked } from './spot-asked.ts'
 import { saysOf } from './spot-face.ts'
 import type { SpotPort } from './spot-port.ts'
 import { shownSession } from './spot-shown.ts'
-import type { Work } from './spot-state.ts'
+import type { SpotState, Work } from './spot-state.ts'
 import type { SpotTalk } from './spot-talk.ts'
 
 /** One of the stack, with what its line needs of its session. */
 export interface Stood {
-  readonly work: Work
+  readonly id: SessionId
+  /** The app it is in, by its name; of one that is in none, its title. */
+  readonly name: string
+  /** What it is at in an app; null, it is in none and only asks. */
+  readonly work: Work | null
   readonly session: SessionView | undefined
   readonly hands: HandsAsk | null
   readonly mark: Mark | null
@@ -41,7 +51,7 @@ export interface Stood {
 
 /** How a talk stands: a question first, since the agent waits for it. */
 function stoodOf(work: Work, session: SessionView | undefined, hands: HandsAsk | null): Stood {
-  const all = { work, session, hands }
+  const all = { id: work.session, name: work.app.name, work, session, hands }
   if (hands !== null || (session?.asks.length ?? 0) > 0)
     return { ...all, mark: 'warn', is: 'Asks you', says: 'Asks you' }
   const last = session === undefined ? null : saysOf(shownSession(session).items)
@@ -57,27 +67,49 @@ function stoodOf(work: Work, session: SessionView | undefined, hands: HandsAsk |
   return { ...all, mark: 'spinner', is: 'Working', says: last ?? 'Working' }
 }
 
-/** The question itself: the next one is another, though it says the same. */
-const askOf = ({ session, hands }: Stood): unknown => hands ?? session?.asks[0]?.id ?? null
+/** A chat that is in no app asks, in the project it is of. */
+const askerOf = (row: SessionRow, session: SessionView | undefined): Stood => ({
+  id: row.id,
+  name: sessionTitle(row),
+  work: null,
+  session,
+  hands: null,
+  mark: 'warn',
+  is: 'Asks you',
+  says: folderName(row.cwd) || 'Asks you',
+})
 
 /** The stack as it is drawn: the question that stands unfolded, and the rest. */
-export function useStack(works: readonly Work[], view: ViewState) {
+export function useStack(
+  works: readonly Work[],
+  { talk, view, state }: { talk: SpotTalk; view: ViewState; state: SpotState },
+) {
   const hands = useHandsAsks()
-  const [folded, setFolded] = useState<readonly unknown[]>([])
+  const { later } = talk.coming
+  const folded = useSyncExternalStore(later.subscribe, later.now)
   const [picked, setPicked] = useState<unknown>(null)
-  const all = works.map((work) =>
-    stoodOf(work, view.open[work.session], hands.get(work.session) ?? null),
-  )
+  // oxlint-disable-next-line react-hooks/exhaustive-deps
+  const others = useMemo(() => othersAsking(view, state), [view, state, hands])
+  useAsked(others, view)
+  const handsOf = (id: string) => hands.get(id) ?? null
+  const all = [
+    ...works.map((work) => stoodOf(work, view.open[work.session], handsOf(work.session))),
+    // One whose question is not here yet has nothing to say.
+    ...others
+      .filter(({ id }) => askIn(view, id) !== null)
+      .map((row) => ({ ...askerOf(row, view.open[row.id]), hands: handsOf(row.id) })),
+  ]
+  const askOf = ({ id }: Stood): unknown => askIn(view, id)
   const standing = all.filter((each) => each.mark === 'warn' && !folded.includes(askOf(each)))
   const asks = standing.find((each) => askOf(each) === picked) ?? standing[0]
   return {
     asks,
     rest: all.filter((each) => each !== asks),
     fold: () => {
-      if (asks !== undefined) setFolded([...folded, askOf(asks)])
+      if (asks !== undefined) later.put(askOf(asks))
     },
     unfold: (stood: Stood) => {
-      setFolded(folded.filter((each) => each !== askOf(stood)))
+      later.takes(askOf(stood))
       setPicked(askOf(stood))
     },
   }
@@ -97,14 +129,30 @@ interface RestProps extends StackProps {
 const opens =
   ({ talk, unfold }: RestProps, stood: Stood) =>
   (): void =>
-    stood.mark === 'warn' ? unfold(stood) : talk.bring(stood.work)
+    stood.mark === 'warn' ? unfold(stood) : goes(talk, stood)
 
-function Name({ stood, port }: { readonly stood: Stood; readonly port: SpotPort }) {
-  const { work, says, mark } = stood
+/** To the talk itself: the app it is in, with the window over it; one that is in none, over the app in front. */
+const goes = (talk: SpotTalk, { id, work }: Stood): void =>
+  work === null ? talk.pick(id) : talk.bring(work)
+
+interface NameProps {
+  readonly stood: Stood
+  readonly port: SpotPort
+}
+
+const Picture = ({ stood: { work, mark }, port }: NameProps) =>
+  work === null ? (
+    <ChatIcon mark={mark} />
+  ) : (
+    <AppIcon app={work.app} desk={work.desk} port={port} mark={mark} />
+  )
+
+function Name({ stood, port }: NameProps) {
+  const { name, says } = stood
   return (
     <>
-      <AppIcon app={work.app} desk={work.desk} port={port} mark={mark} />
-      <span className="lx-spot-app">{work.app.name}</span>
+      <Picture stood={stood} port={port} />
+      <span className="lx-spot-app">{name}</span>
       <span className="lx-spot-note" title={says}>
         {says}
       </span>
@@ -115,22 +163,24 @@ function Name({ stood, port }: { readonly stood: Stood; readonly port: SpotPort 
 function StackLine({ stood, ...props }: RestProps & { readonly stood: Stood }) {
   const host = useHost()
   const { talk, port } = props
-  const { work } = stood
-  const end = () => {
-    if (!work.ended) host.post({ type: 'cancel', session: work.session })
-    talk.dismiss(work)
+  const { work, name } = stood
+  const end = (ended: Work) => {
+    if (!ended.ended) host.post({ type: 'cancel', session: ended.session })
+    talk.dismiss(ended)
   }
   return (
     <div className="lx-spot-work">
       <button type="button" className="lx-spot-work-open" onClick={opens(props, stood)}>
         <Name stood={stood} port={port} />
       </button>
-      <IconButton
-        icon={work.ended ? 'cross' : 'stop'}
-        size="sm"
-        label={`${work.ended ? 'Close' : 'Stop'} ${work.app.name}`}
-        onClick={end}
-      />
+      {work === null ? null : (
+        <IconButton
+          icon={work.ended ? 'cross' : 'stop'}
+          size="sm"
+          label={`${work.ended ? 'Close' : 'Stop'} ${name}`}
+          onClick={() => end(work)}
+        />
+      )}
     </div>
   )
 }
@@ -151,22 +201,17 @@ export function SpotStack({
     >
       {all.map((stood) =>
         lines ? (
-          <StackLine key={stood.work.session} stood={stood} {...props} />
+          <StackLine key={stood.id} stood={stood} {...props} />
         ) : (
           <button
-            key={stood.work.session}
+            key={stood.id}
             type="button"
             className="lx-spot-small"
-            aria-label={`${stood.work.app.name}: ${stood.is}`}
-            title={`${stood.work.app.name}: ${stood.says}`}
+            aria-label={`${stood.name}: ${stood.is}`}
+            title={`${stood.name}: ${stood.says}`}
             onClick={opens(props, stood)}
           >
-            <AppIcon
-              app={stood.work.app}
-              desk={stood.work.desk}
-              port={props.port}
-              mark={stood.mark}
-            />
+            <Picture stood={stood} port={props.port} />
           </button>
         ),
       )}
@@ -211,8 +256,12 @@ function Elsewhere(props: {
   )
 }
 
-/** A question from another app: a press or a permission is answered here; one that is to be written
- *  to is answered in its own window, which has the keys. */
+/** Whether it is answered by presses alone: a leave, or questions with answers to choose from. */
+const isPressed = (ask: Ask): boolean =>
+  'options' in ask || ('fields' in ask && questionSteps(ask.fields) !== null)
+
+/** A question from another app or chat: what is answered by a press is answered here; one that is to be
+ *  written to, in its own window, which has the keys. */
 export function StackAsk({
   stood,
   alone,
@@ -225,13 +274,19 @@ export function StackAsk({
   readonly alone: boolean
   readonly fold: () => void
 }) {
-  const { work, session, hands } = stood
+  const { id, name, session, hands } = stood
   const [ask] = session?.asks ?? []
-  const open = () => talk.bring(work)
+  const open = () => goes(talk, stood)
+  // The folded window has no keys: words of the person's own are written in the open one.
+  const writes = (event: PointerEvent) => {
+    if (!alone || !(event.target instanceof Element) || !typingIn(event.target)) return
+    event.preventDefault()
+    open()
+  }
   const card =
     hands !== null ? (
       <HandsAsked ask={hands} />
-    ) : session !== undefined && ask !== undefined && 'options' in ask ? (
+    ) : session !== undefined && ask !== undefined && isPressed(ask) ? (
       <Asks session={session} />
     ) : (
       <Elsewhere
@@ -241,7 +296,11 @@ export function StackAsk({
       />
     )
   return (
-    <section className="lx-spot-ask lx-arrive" aria-label={`${work.app.name} asks you`}>
+    <section
+      className="lx-spot-ask lx-arrive"
+      aria-label={`${name} asks you`}
+      onPointerDownCapture={writes}
+    >
       <div className="lx-spot-work">
         <button type="button" className="lx-spot-work-open" onClick={open}>
           <Name stood={stood} port={port} />
@@ -249,7 +308,7 @@ export function StackAsk({
         <IconButton icon="minus" size="sm" label="Fold" onClick={fold} />
       </div>
       {/* An open window has the microphone for its own talk. */}
-      {alone ? <AskAloud session={work.session}>{card}</AskAloud> : card}
+      {alone ? <AskAloud session={id}>{card}</AskAloud> : card}
     </section>
   )
 }

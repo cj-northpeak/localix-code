@@ -56,6 +56,11 @@ struct Done: Encodable, Sendable {
     var menu = false
     /// The one that has come in front by it.
     var app: Look.App?
+    /// Where the next keys go, after some were pressed.
+    var at: Held?
+
+    /// A control as a press on it is asked about.
+    struct Held: Encodable, Equatable, Sendable { let role, name: String }
 }
 
 /// What was done, and until when a window that comes is of it.
@@ -95,11 +100,20 @@ extension Front {
     func done(_ last: Seen, adds: String? = nil, pressed: Int? = nil) async -> Done {
         guard let app = await came(after: last) else {
             let id = last.id
-            return Done(adds: adds, pressed: pressed, menu: await off { Window.hasMenu(of: id) })
+            return Done(adds: adds, pressed: pressed, menu: await off { Drawn.hasMenu(of: id) }, at: await focus(of: id, pressed))
         }
         let goesOn = from == nil ? "\(app.name) is in front again, and is what is worked in now."
             : "\(app.name) has come in front by it, and is what is worked in now; to go on in \(Look.App(last.app).name), hide it with Meta+H or close its window."
         return Done(adds: [adds, goesOn].compactMap { $0 }.joined(separator: " "), pressed: pressed, app: app)
+    }
+
+    /// The control that has the keys, once `pressed`; none, where the app does not say in time.
+    private func focus(of app: pid_t, _ pressed: Int?) async -> Done.Held? {
+        guard pressed != nil else { return nil }
+        return try? await within(Chosen.patience) {
+            guard let facts = (try? Field.focus(in: app)).flatMap({ Facts($0) }), let role = Walk.role(of: facts) else { return nil }
+            return Done.Held(role: role, name: facts.label)
+        }
     }
 
     /// The app that has come in front by what was done in the window of that look, given the time to; none, it is the same one.

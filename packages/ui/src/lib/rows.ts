@@ -235,6 +235,12 @@ export function lastAnswer(rows: readonly Row[]): ItemId | null {
   return null
 }
 
+/** The row the answer to the last message begins at; undefined, nothing has come to it yet. */
+export function answerStart(rows: readonly Row[]): ItemId | undefined {
+  const asked = rows.findLastIndex((row) => 'item' in row && 'echo' in row.item)
+  return rows[asked + 1]?.id
+}
+
 /** Which lone items are the agent's words, the ones an answer's actions belong to. */
 const ANSWERS: Readonly<Record<LoneItem['kind'], boolean>> = {
   user: false,

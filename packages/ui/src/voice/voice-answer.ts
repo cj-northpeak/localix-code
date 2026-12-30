@@ -10,6 +10,8 @@ import { answerIn, EXPECTED } from './spoken-words.ts'
 type Heard = 'answer' | 'more' | 'none'
 
 export interface VoiceAnswer {
+  /** Which part of the question stands, where it has several: what was said to one is no answer to another. */
+  readonly step?: string
   /** What to say, to a person; the first is enough alone. */
   readonly hints: readonly string[]
   /** The answers it may have, which are then heard the surer. */
@@ -34,18 +36,21 @@ export function useVoiceAnswer(answer: VoiceAnswer | null): void {
   const id = useId()
   const latest = useRef(answer)
   latest.current = answer
+  const step = answer?.step ?? ''
   const hints = answer?.hints.join('\n') ?? null
   const expects = answer?.expects.join('\n') ?? ''
   useEffect(() => {
     if (put === null || hints === null) return
+    const isOn = () => latest.current !== null && (latest.current.step ?? '') === step
     put({
       id,
+      step,
       hints: hints.split('\n'),
       expects: expects.split('\n'),
-      hears: (text) => latest.current?.hears(text) ?? 'none',
-      leans: (text) => latest.current?.leans?.(text),
+      hears: (text) => (isOn() ? latest.current?.hears(text) : null) ?? 'none',
+      leans: (text) => (isOn() ? latest.current?.leans?.(text) : undefined),
     })
-  }, [put, id, hints, expects])
+  }, [put, id, step, hints, expects])
   useEffect(() => {
     if (put === null || hints === null) return undefined
     return () => put(null)

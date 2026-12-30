@@ -119,6 +119,8 @@ struct Field: Sendable {
         if AXUIElementSetAttributeValue(whole, "AXManualAccessibility" as CFString, kCFBooleanTrue) != .success {
             AXUIElementSetAttributeValue(whole, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
         }
+        // Asked what it is right after, it tells of its page at once; else only two seconds later.
+        _ = Node(app: app.processIdentifier).string(kAXRoleAttribute)
     }
 
     var text: String { node.value(kAXValueAttribute) as? String ?? "" }

@@ -68,7 +68,7 @@ extension Front {
     /// It holds up no other question either: what is picked in the menu shuts it.
     func shut(_ ask: ShutAsk, in seen: Seen) async {
         let (id, ear) = (seen.id, ear(of: seen.id))
-        let isOpen: @Sendable () async -> Bool = { await off { Window.hasMenu(of: id) } }
+        let isOpen: @Sendable () async -> Bool = { await off { Drawn.hasMenu(of: id) } }
         let end = ContinuousClock.now + .milliseconds(min(Self.longest, max(0, ask.within)))
         while self.seen?.turn == seen.turn, await isOpen() {
             let (told, left) = (ear.told, ContinuousClock.now.duration(to: end))
@@ -76,7 +76,8 @@ extension Front {
                 await ear.changes(since: told, within: min(left, Self.anyway))
                 continue
             }
-            // Pressed with none open it would shut something else.
+            // Pressed with none open it would shut something else. One of a page shuts as another window takes the keys.
+            guard await off({ Window.hasMenu(of: id) }) else { return }
             Chord("Escape")?.press(in: id)
             _ = await Paste.until(within: Self.anyway) { await !isOpen() }
             return

@@ -3,7 +3,8 @@
  * and followed; and each voice a page begins, under the page's own id. The page speaks at once: what
  * it sends before localixd has named the voice waits here, in order, and goes with it. A voice ends
  * once for its page, whichever comes first: its final words, the daemon's word that it ended, a
- * refusal, or the connection's end.
+ * refusal, or the connection's end. A connection has one voice: the next one waits here until localixd
+ * is done with the one before it, and what is said meanwhile waits with it.
  */
 import type { VoiceEnd, VoiceIntent, VoiceSaid, VoiceView, ViewId } from '@localix-code/contracts'
 import { VOICE_ENDS, VOICE_FAULTS } from '@localix-code/contracts'
@@ -65,17 +66,35 @@ function put(tx: Tx, id: string, change: Partial<VoiceRun>): void {
   tx.state = { ...tx.state, voices: { ...tx.state.voices, [id]: { ...run, ...change } } }
 }
 
-/** Its last word to the page, and it is forgotten. */
-function end(tx: Tx, id: string, said: VoiceSaid): void {
+/** Its last word to the page, unless that let it go, and it is forgotten. */
+function forget(tx: Tx, id: string, said: VoiceSaid): void {
   const run = tx.state.voices[id]
   if (run === undefined) return
   tx.state = { ...tx.state, voices: without(tx.state.voices, id) }
-  post(tx, run.page, { type: 'voice', id, said })
+  if (!run.left) post(tx, run.page, { type: 'voice', id, said })
 }
 
 /** The connection is gone, and every voice on it. */
 export function voicesLost(tx: Tx): void {
-  for (const id of Object.keys(tx.state.voices)) end(tx, id, { at: 'ended', why: 'offline' })
+  for (const id of Object.keys(tx.state.voices)) forget(tx, id, { at: 'ended', why: 'offline' })
+}
+
+/** Asks localixd for the voice that waits, if there is one and nothing is before it any more. */
+function goOn(tx: Tx): void {
+  const all = Object.entries(tx.state.voices)
+  if (all.some(([, run]) => run.waits === null)) return
+  const [id, run] = all[0] ?? []
+  if (id === undefined || !run?.waits) return
+  const { source, phrases } = run.waits
+  put(tx, id, { waits: null })
+  const likely = phrases.filter((phrase) => phrase !== '' && phrase.length <= 64).slice(0, 64)
+  call(tx, '_ai.localix/voice/start', { source, phrases: likely }, { kind: 'voiceStart', id })
+}
+
+/** It is over, and the next one begins. */
+function end(tx: Tx, id: string, said: VoiceSaid): void {
+  forget(tx, id, said)
+  goOn(tx)
 }
 
 const askEnd = (tx: Tx, id: string, voice: string): void =>
@@ -83,6 +102,30 @@ const askEnd = (tx: Tx, id: string, voice: string): void =>
 
 const drop = (tx: Tx, voice: string): void =>
   call(tx, '_ai.localix/voice/cancel', { voice }, { kind: 'voiceCancel' })
+
+/** Its page wants no more of it. One localixd is just naming can be cancelled only by that name, and stands until then. */
+function letGo(tx: Tx, id: string): void {
+  const run = tx.state.voices[id]
+  if (run === undefined) return
+  if (run.voice === null && run.waits === null) return put(tx, id, { left: true })
+  tx.state = { ...tx.state, voices: without(tx.state.voices, id) }
+  if (run.voice !== null) drop(tx, run.voice)
+}
+
+/** A page that is gone speaks no more. */
+export function voicesLeft(tx: Tx, page: ViewId): void {
+  for (const [id, run] of Object.entries(tx.state.voices)) if (run.page === page) letGo(tx, id)
+  goOn(tx)
+}
+
+/** A person speaks to one place at a time: a voice still heard ends as another begins, and its page keeps its words. */
+function endsOthers(tx: Tx): void {
+  for (const [id, run] of Object.entries(tx.state.voices)) {
+    if (run.finishing || run.left) continue
+    post(tx, run.page, { type: 'voice', id, said: { at: 'ended', why: 'broken' } })
+    letGo(tx, id)
+  }
+}
 
 type Acts = {
   readonly [T in VoiceIntent['type']]: (
@@ -103,12 +146,19 @@ const ACTS: Acts = {
     if (first === undefined) return
     call(tx, '_ai.localix/voice/languages', { languages: [first, ...rest] }, { kind: 'voices' })
   },
-  'voice.start': (tx, page, { id, source, phrases }) => {
-    const run: VoiceRun = { page, voice: null, held: [], finishing: false }
-    tx.state = { ...tx.state, voices: { ...tx.state.voices, [id]: run } }
-    if (!tx.state.conn.greeted) return end(tx, id, { at: 'ended', why: 'offline' })
-    const likely = phrases.filter((phrase) => phrase !== '' && phrase.length <= 64).slice(0, 64)
-    call(tx, '_ai.localix/voice/start', { source, phrases: likely }, { kind: 'voiceStart', id })
+  'voice.start': (tx, page, start) => {
+    endsOthers(tx)
+    const run: VoiceRun = {
+      page,
+      voice: null,
+      held: [],
+      finishing: false,
+      waits: start,
+      left: false,
+    }
+    tx.state = { ...tx.state, voices: { ...tx.state.voices, [start.id]: run } }
+    if (!tx.state.conn.greeted) return forget(tx, start.id, { at: 'ended', why: 'offline' })
+    goOn(tx)
   },
   'voice.audio': (tx, _page, { id, data }) => {
     const run = tx.state.voices[id]
@@ -122,10 +172,8 @@ const ACTS: Acts = {
     if (typeof voice === 'string') askEnd(tx, id, voice)
   },
   'voice.cancel': (tx, _page, { id }) => {
-    const voice = tx.state.voices[id]?.voice
-    // One not named yet is dropped as its name comes (`voiceStart`).
-    tx.state = { ...tx.state, voices: without(tx.state.voices, id) }
-    if (typeof voice === 'string') drop(tx, voice)
+    letGo(tx, id)
+    goOn(tx)
   },
 }
 
@@ -141,6 +189,10 @@ function onStarted(tx: Tx, id: string, result: unknown): void {
   const run = tx.state.voices[id]
   if (run === undefined) return drop(tx, voice)
   put(tx, id, { voice, held: [] })
+  if (run.left) {
+    letGo(tx, id)
+    return goOn(tx)
+  }
   for (const data of run.held) tell(tx, '_ai.localix/voice/audio', { voice, data })
   if (run.finishing) askEnd(tx, id, voice)
 }

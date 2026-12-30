@@ -6,6 +6,7 @@ import { array, fields, number, string } from '@localix-code/contracts'
 import { shortName } from '@localix-code/hands'
 import { keyLabel } from '@localix-code/ui'
 
+import { partsOf } from './app-chord.ts'
 import type { Args, Read } from './app-known.ts'
 
 /** What of a name a question has room for. */
@@ -22,26 +23,9 @@ export function calledOf(control: Read): string {
     : `the ${control.role} by ${quoted(control.of)}`
 }
 
-/** The parts of a chord that agents write in words of their own. */
-const PARTS: Readonly<Record<string, string>> = {
-  meta: 'cmd',
-  command: 'cmd',
-  control: 'ctrl',
-  option: 'alt',
-  return: 'enter',
-  arrowup: 'up',
-  arrowdown: 'down',
-  arrowleft: 'left',
-  arrowright: 'right',
-}
-
 /** What a question calls keys pressed together: ⌘Q, as their Mac writes it; Return alone by its name. */
 export function keysOf(chord: string): string {
-  const parts = chord
-    .toLowerCase()
-    .split('+')
-    .map((part) => PARTS[part] ?? part)
-  const words = parts.join('+')
+  const words = partsOf(chord).join('+')
   return words === 'enter' ? 'Return' : keyLabel(words, true)
 }
 

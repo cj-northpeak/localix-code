@@ -19,15 +19,19 @@ const NOBODY_MS = 8000
 /** How long what is waited for: a pause after words, which may end sooner than any other, and nobody's voice. */
 export interface Pace {
   readonly done: (text: string) => number
+  /** Whether that is counted from the end of the voice and not of its words, which the computer tells later: only for what
+   *  is whole as it stands, since a pause to think is longer than that. */
+  readonly bySound: (text: string) => boolean
   readonly nobody: number
 }
 
-const TALK_PACE: Pace = { done: () => DONE_MS, nobody: NOBODY_MS }
+const TALK_PACE: Pace = { done: () => DONE_MS, bySound: () => false, nobody: NOBODY_MS }
 
 /** While an agent works: "stop" is done as soon as it is said, and it listens for as long as there is work,
  *  each voice well within the ten minutes one may last. */
 export const STOP_PACE: Pace = {
   done: (text) => (isStop(text) ? 300 : DONE_MS),
+  bySound: isStop,
   nobody: 5 * 60_000,
 }
 
@@ -90,6 +94,8 @@ export class Utterance {
       return { does: 'nobody', within: Math.max(0, this.since + this.pace.nobody - now) }
     const pause = isLeftOpen(this.text) ? OPEN_MS : this.pace.done(this.text)
     const silent = Math.min(this.voiceAt + HUSH_MS, this.wordAt + pause + ROOM_MS)
-    return { does: 'done', within: Math.max(0, Math.max(this.wordAt + pause, silent) - now) }
+    const isHeard = this.voiceAt > 0 && this.pace.bySound(this.text)
+    const from = isHeard ? Math.min(this.voiceAt, this.wordAt) : this.wordAt
+    return { does: 'done', within: Math.max(0, Math.max(from + pause, silent) - now) }
   }
 }

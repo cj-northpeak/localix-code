@@ -58,6 +58,7 @@ async function asked(ask: object, inTab = false) {
     answers,
     lit: () => document.querySelector('.lx-choice[data-marked] .lx-choice-label')?.textContent,
     leans: (text: string) => act(async () => now?.leans?.(text)),
+    stands: () => now,
     hint: () => now?.hints[0],
     expects: () => now?.expects,
     says: async (text: string) => {
@@ -87,7 +88,7 @@ test('a permission takes a yes for once, a yes for good, a no, and a number', as
   for (const [said, picked] of [
     ['Да', 'Yes'],
     ['always allow', 'Yes, for this project'],
-    ['for this project', 'Yes, for this project'],
+    ['Yes, for this project.', 'Yes, for this project'],
     ['Нет.', 'No'],
     ['the third one', 'No'],
   ] as const) {
@@ -102,6 +103,29 @@ test('a permission takes a yes for once, a yes for good, a no, and a number', as
   }
   const card = await asked(RUN)
   expect([await card.says('yes but look first'), card.answers]).toEqual(['none', []])
+})
+
+test('leave is never read out of a part of an answer', async () => {
+  const options = [
+    option('Yes, proceed', 'allow_once'),
+    option("Yes, and don't ask again for git commands in this folder", 'allow_always'),
+    option('No, and tell the agent what to do differently', 'reject_once'),
+  ]
+  const card = await asked({ ...RUN, options })
+  for (const said of [
+    'ask again',
+    'again',
+    'ask',
+    'git',
+    'this folder',
+    'proceed',
+    'what',
+    'not always',
+  ])
+    expect([said, await card.says(said), card.answers]).toEqual([said, 'none', []])
+  await card.leans('ask again')
+  expect(card.lit()).toBe('Yes, proceed')
+  expect([await card.says('Two.'), card.answers.length]).toEqual(['answer', 1])
 })
 
 test('the answer that is being said is lit before it is given', async () => {
@@ -177,6 +201,18 @@ test('the voice is told the answers of the question that stands, each in its tur
   await card.says('SQLite')
   expect(card.expects()).toEqual(expect.arrayContaining(['Mac', 'Server']))
   expect(card.expects()).not.toContain('Postgres')
+})
+
+test('what was asked before takes no answer once the next one stands', async () => {
+  const same = choices('Yes', 'No')
+  const card = await asked(
+    form(field('first', 'choice', { choices: same }), field('second', 'choice', { choices: same })),
+  )
+  const before = card.stands()
+  expect(await card.says('yes')).toBe('more')
+  expect(card.stands()?.step).not.toBe(before?.step)
+  expect(before?.hears('no')).toBe('none')
+  expect(card.answers).toEqual([])
 })
 
 test('one question is skipped by a word', async () => {

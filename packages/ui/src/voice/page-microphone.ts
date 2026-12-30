@@ -8,8 +8,8 @@ export interface PageMicrophone {
   readonly close: () => void
 }
 
-/** Why it did not open. */
-export type MicrophoneRefusal = 'microphone-refused' | 'no-microphone'
+/** Why it did not open. `broken`: the browser gave the microphone, and its sound could not be had. */
+export type MicrophoneRefusal = 'microphone-refused' | 'no-microphone' | 'broken'
 
 const RATE = 16_000
 /** 64 ms a piece: often enough for a wave that follows the voice. */
@@ -34,14 +34,67 @@ export function encoded(sound: Float32Array): string {
   return btoa(bytes)
 }
 
-const NONE = new Set(['NotFoundError', 'OverconstrainedError', 'NotReadableError'])
+/** So long a page's sound is waited for: opened with no press of the person's, it may be held back for good. */
+const RUNS_MS = 1000
+
+/** The microphone is there, and nothing of it would be heard. */
+class NoSound extends Error {
+  override readonly name = 'NoSoundError'
+}
+
+const WHY: Readonly<Record<string, MicrophoneRefusal>> = {
+  NotFoundError: 'no-microphone',
+  OverconstrainedError: 'no-microphone',
+  NotReadableError: 'no-microphone',
+  NoSoundError: 'broken',
+}
 
 /** What a refusal of the browser's means to a person, by its name alone: not every engine's error for a
  *  computer with no microphone is a `DOMException`. */
 export const refusalOf = (error: unknown): MicrophoneRefusal =>
-  typeof error === 'object' && error !== null && 'name' in error && NONE.has(String(error.name))
-    ? 'no-microphone'
-    : 'microphone-refused'
+  (typeof error === 'object' && error !== null && 'name' in error
+    ? WHY[String(error.name)]
+    : undefined) ?? 'microphone-refused'
+
+const IS_HEARD: { readonly [S in AudioContextState]: boolean } = {
+  running: true,
+  suspended: false,
+  interrupted: false,
+  closed: false,
+}
+
+/** Lets the sound go on where the page holds it back. */
+async function runs(context: AudioContext): Promise<void> {
+  if (IS_HEARD[context.state]) return
+  const { promise, resolve } = Promise.withResolvers<undefined>()
+  const late = setTimeout(resolve, RUNS_MS)
+  await Promise.race([context.resume(), promise])
+  clearTimeout(late)
+  if (!IS_HEARD[context.state]) throw new NoSound('the page may not hear yet')
+}
+
+/** Has `context` tell each piece of `stream`; the call it returns ends that. */
+function joined(
+  context: AudioContext,
+  stream: MediaStream,
+  heard: (data: string, level: number) => void,
+): () => void {
+  const source = context.createMediaStreamSource(stream)
+  // The older node, on purpose: its successor loads a script by address, which the extensions' and
+  // the apps' own content rules refuse from a bundle.
+  const pieces = context.createScriptProcessor(PIECE, 1, 1)
+  pieces.addEventListener('audioprocess', ({ inputBuffer }) => {
+    const sound = inputBuffer.getChannelData(0)
+    heard(encoded(sound), loudness(sound))
+  })
+  source.connect(pieces)
+  // It runs only while it leads somewhere; it writes nothing there, so nothing is played.
+  pieces.connect(context.destination)
+  return () => {
+    source.disconnect()
+    pieces.disconnect()
+  }
+}
 
 export async function openMicrophone(
   heard: (data: string, level: number) => void,
@@ -54,24 +107,23 @@ export async function openMicrophone(
       autoGainControl: true,
     },
   })
-  const context = new AudioContext({ sampleRate: RATE })
-  const source = context.createMediaStreamSource(stream)
-  // The older node, on purpose: its successor loads a script by address, which the extensions' and
-  // the apps' own content rules refuse from a bundle.
-  const pieces = context.createScriptProcessor(PIECE, 1, 1)
-  pieces.addEventListener('audioprocess', ({ inputBuffer }) => {
-    const sound = inputBuffer.getChannelData(0)
-    heard(encoded(sound), loudness(sound))
-  })
-  source.connect(pieces)
-  // It runs only while it leads somewhere; it writes nothing there, so nothing is played.
-  pieces.connect(context.destination)
-  return {
-    close: () => {
+  // From here on the system shows that it records: whatever fails, every part of it is shut.
+  const parts: (() => void)[] = [
+    () => {
       for (const track of stream.getTracks()) track.stop()
-      source.disconnect()
-      pieces.disconnect()
-      void context.close()
     },
+  ]
+  const close = (): void => {
+    for (const part of parts) part()
+  }
+  try {
+    const context = new AudioContext({ sampleRate: RATE })
+    parts.push(() => void context.close())
+    parts.push(joined(context, stream, heard))
+    await runs(context)
+    return { close }
+  } catch (error) {
+    close()
+    throw error instanceof NoSound ? error : new NoSound('its sound was refused', { cause: error })
   }
 }

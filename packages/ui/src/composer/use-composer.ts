@@ -99,7 +99,7 @@ function useSpoken({ commands }: SessionView, field: FieldRef, update: DraftStat
   const { small } = useSlots()
   const said: Said = useRef(() => 'message')
   const names = () => likelyOf([...(small?.names ?? []), ...commands.map(({ name }) => name)])
-  return { said, voice: useDictation(field, update, names, said) }
+  return { said, voice: useDictation(field, update, names, { said }) }
 }
 
 export function useComposer(session: SessionView, options: ComposerOptions) {

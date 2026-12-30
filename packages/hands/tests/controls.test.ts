@@ -203,3 +203,15 @@ describe('saidAct', () => {
     expect(drag && saidAct(drag, 'e3')).toBe('Dragged e3 to e9.')
   })
 })
+
+test('a dialog that leaves the rest in reach hides none of it', () => {
+  const loose = { dialog: true, loose: true }
+  const docked = [
+    { ref: 'e1', role: 'button', name: 'Close' },
+    { ref: 'e2', role: 'menuitem', name: 'Label as' },
+    { ref: 'e9', role: 'button', name: 'Close', ...loose },
+  ]
+  expect(named(docked, 'Label as')).toEqual({ ref: 'e2' })
+  // One it has itself is the one that is meant.
+  expect(named(docked, 'Close')).toEqual({ ref: 'e9' })
+})

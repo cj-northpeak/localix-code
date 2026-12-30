@@ -1,8 +1,7 @@
 /**
  * What the window over other apps is drawn as at each moment (`spot-open.tsx`): a field, one line
  * while the agent works, its question, an answer to read. The line says what the agent is at in its
- * own words, and an answer is the last one alone: the steps and all that was said before unfold by a
- * press. The projects it can be asked in are here too. Pure.
+ * own words; read, the talk is all there, from the beginning of its last answer. The projects it can be asked in are here too. Pure.
  */
 import type { Item, SessionRow } from '@localix-code/contracts'
 
@@ -60,9 +59,13 @@ const LINE_MOST = 160
 export const isLong = (words: string): boolean =>
   words.length > LINE_MOST || /\n\s*\n/.test(words.trim())
 
-/** The last turn without its question, which the window's first line says. */
-export const answerOf = (items: readonly Item[]): readonly Item[] =>
-  items.slice(lastAsked(items) + 1)
+/** The talk as it is read. The question it began with is what the window's first line says, until there
+ *  is another. `isDrawn`: the last answer is a text for the app, which is drawn as one after all the rest. */
+export function talkOf(items: readonly Item[], isDrawn: boolean): readonly Item[] {
+  const at = lastAsked(items)
+  const said = isDrawn ? items.slice(0, at + 1) : items
+  return at === 0 ? said.slice(1) : said
+}
 
 /** The person's last question in its own words, of a chat as it is shown (`spot-shown.ts`). */
 export function askedIn(items: readonly Item[]): string {

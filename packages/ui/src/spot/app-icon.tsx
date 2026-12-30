@@ -32,6 +32,21 @@ function usePicture(app: Spot['app'], desk: number | null, port: SpotPort): stri
   return picture
 }
 
+const Marked = ({ mark }: { readonly mark: Mark | null }) =>
+  mark === null ? null : (
+    <span className="lx-app-mark" data-mark={mark}>
+      {mark === 'spinner' ? <span className="lx-spinner" /> : <Icon name={mark} size={10} />}
+    </span>
+  )
+
+/** A chat that is in no app, marked as those that are in one. */
+export const ChatIcon = ({ mark }: { readonly mark: Mark | null }) => (
+  <span className="lx-app-icon" aria-hidden="true">
+    <Icon name="chat" />
+    <Marked mark={mark} />
+  </span>
+)
+
 export function AppIcon(props: {
   readonly app: Spot['app']
   /** The hold on its window; null, there is none now. */
@@ -48,11 +63,7 @@ export function AppIcon(props: {
       ) : (
         <img src={picture} alt="" draggable={false} />
       )}
-      {mark === null ? null : (
-        <span className="lx-app-mark" data-mark={mark}>
-          {mark === 'spinner' ? <span className="lx-spinner" /> : <Icon name={mark} size={10} />}
-        </span>
-      )}
+      <Marked mark={mark} />
     </span>
   )
 }

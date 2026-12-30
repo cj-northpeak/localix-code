@@ -8,7 +8,7 @@ import { act } from 'react'
 import { setPreference } from '../src/lib/preferences.ts'
 import { openSpokenChat } from './support/spoken-chat.tsx'
 
-const { said, small, press, composer } = openSpokenChat()
+const { said, fell, small, press, composer } = openSpokenChat()
 
 test('at work it hears "stop" and nothing else', async () => {
   const chat = await small(false, true)
@@ -65,6 +65,34 @@ test('"stop" said to a question ends the work, and answers nothing', async () =>
   await chat.draws('running', true)
   await chat.says('Стоп')
   expect([said, chat.types().includes('cancel')]).toEqual([[], true])
+})
+
+/** How often the ear for "stop" was opened. */
+const ears = (chat: Awaited<ReturnType<typeof small>>) =>
+  chat.types().filter((type) => type === 'voice.start').length - chat.starts()
+
+test('a voice that has lasted its longest is followed by another, and nothing is said of it', async () => {
+  const chat = await small(true)
+  await chat.draws('running')
+  await chat.hears('so I told him')
+  expect(ears(chat)).toBe(1)
+  await chat.ends('too-long')
+  expect([ears(chat), fell]).toEqual([2, []])
+  await chat.says('No, stop!')
+  expect(said).toEqual(['stop'])
+})
+
+test('what ends the ear for "stop" is told only where the person can mend it', async () => {
+  const chat = await small(true)
+  await chat.draws('running')
+  await chat.hears('so I told him')
+  // Nothing of it is in the message.
+  await chat.ends('broken')
+  expect([ears(chat), fell, composer().draft.text]).toEqual([1, [], ''])
+  await chat.draws('idle')
+  await chat.draws('running')
+  await chat.ends('microphone-refused')
+  expect(fell).toEqual(['microphone-refused'])
 })
 
 test('with the keyboard chosen nothing is heard while the agent works', async () => {

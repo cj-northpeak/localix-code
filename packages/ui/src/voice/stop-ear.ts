@@ -3,18 +3,22 @@
  * from the message's: nothing it hears comes into the field, what is typed does not shut it, and
  * whatever else is said in the room is let go.
  */
-import type { SessionId } from '@localix-code/contracts'
+import type { SessionId, VoiceEnd } from '@localix-code/contracts'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 import type { MessageField } from '../composer/field/message-field.ts'
 import { usePause } from './pause.ts'
 import { STOPS, stopIn } from './spoken-words.ts'
-import type { Said } from './use-dictation.ts'
+import type { Heeds } from './use-dictation.ts'
 import { useDictation } from './use-dictation.ts'
 import { STOP_PACE } from './utterance.ts'
 
 const NOTHING = () => undefined
 const NO_NAMES = () => []
+
+/** Ends there is nothing to say of: no word was to be kept, one that lasted its longest is followed by another, and a
+ *  connection that is gone is told of by the page. What the person can mend is said as of any voice. */
+const UNSAID: ReadonlySet<VoiceEnd> = new Set(['too-long', 'offline', 'broken'])
 
 /** The sessions listened to now, for the places that say so. */
 const heard = new Set<SessionId>()
@@ -35,17 +39,21 @@ export const useHearsStop = (session: SessionId): boolean =>
 
 /** `stop`: what was said after the word goes with it, the next message. */
 export function useStopEar(session: SessionId, on: boolean, stop: (rest: string) => void): void {
-  // Each time something was said, or nothing for long, it listens anew.
+  // Each time something was said, or nothing for long, or for the longest a voice may last, it listens anew.
   const [turn, setTurn] = useState(0)
   const again = () => setTurn((value) => value + 1)
-  const said: Said = useRef(() => 'taken')
+  const said: Heeds['said'] = useRef(() => 'taken')
   said.current = (text) => {
     const asked = stopIn(text)
     if (asked !== null) stop(asked.rest)
     again()
     return 'taken'
   }
-  const ear = useDictation(useRef<MessageField>(null), NOTHING, NO_NAMES, said)
+  const fell = useRef((why: VoiceEnd): boolean => {
+    if (why === 'too-long') setTurn((value) => value + 1)
+    return UNSAID.has(why)
+  })
+  const ear = useDictation(useRef<MessageField>(null), NOTHING, NO_NAMES, { said, fell })
   ear.expects.current = STOPS
   const now = useRef(ear)
   now.current = ear

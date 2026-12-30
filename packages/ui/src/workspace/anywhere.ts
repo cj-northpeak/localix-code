@@ -41,6 +41,8 @@ type TakeKeys = (id: AnywhereKeyId, keys: string | null) => Promise<unknown>
 export function takeAnywhereKeys(take: TakeKeys): () => void {
   taken = true
   const held = new Map<AnywhereKeyId, string>()
+  /** The keys that were not given: said once, however often they are asked for since. */
+  const refused = new Map<AnywhereKeyId, string>()
   const again = (chosen: boolean) => {
     for (const id of IDS) {
       const keys = wanted(id) ? bindings()[id] : null
@@ -48,7 +50,11 @@ export function takeAnywhereKeys(take: TakeKeys): () => void {
       if (keys === null) held.delete(id)
       else held.set(id, keys)
       take(id, keys).catch(() => {
-        if (keys === null || !chosen) return
+        // They are not held: another app may let them go, and then they are asked for anew.
+        if (held.get(id) === keys) held.delete(id)
+        const isTold = refused.get(id) === keys
+        if (keys !== null) refused.set(id, keys)
+        if (keys === null || !chosen || isTold) return
         showToast(`${keyLabel(keys, onMac())} is taken`, 'calm', {
           detail: 'Another app may have it. Choose other keys in Settings.',
         })

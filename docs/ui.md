@@ -1108,6 +1108,11 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   unfolds the window over the app in front. One the pointer unfolded folds again as it goes, unless something was done in it.
   Before the button stand the sessions that are at work, ask, or have an answer nobody has read, each by the picture of its app and with its
   mark. One the person has taken back to Localix Code is read there, and stands here no more. With the button off, or over a full screen, only those are seen; Hide Wing, the last row of …, puts it away until it is opened again.
+- **Any chat of this computer asks here** (`spot-asked.ts`), one that is in no app too, whenever Localix Code's own window is not in front:
+  its question unfolds over the folded button, or over the open window, by the chat's title and its project, and is answered there: a leave, or a
+  question with answers to choose from, by a press; words of the person's own in the chat itself, which Answer or a press in the field opens over the
+  app in front. One question stands at a time. − puts it behind the chat's picture until it is pressed, and it does not unfold again. Answered elsewhere it is
+  gone. With Notices off, or Wing put away, none comes.
 - **An answer unfolds it by itself** (`spot-coming.ts`), over the app in front, so the person goes on from there. It takes no keys then:
   they may be typing, and for six seconds nothing they do in the app folds it. A question that stands unfolds alone, as before.
 - **It goes out of the way by itself.** The person who types or clicks in the app under it has gone on
@@ -1118,11 +1123,13 @@ the person opens it, and off means nothing of it is there: no key taken or liste
     three buttons in a line, and the composer's tools. While a command or a file is chosen from a list the three buttons are out of sight;
   - *at work*, one line (`spot-line.tsx`): the app's picture with the turning mark, the agent's last words (till it
     has any, what it was asked) and Stop. A press on the line, or a letter typed, opens the talk with its field;
-  - *asking*, the same line with the question under it;
-  - *an answer*, under what was asked, with the field and the composer's tools below it, among them Copy, and Insert for a
+  - *asking*, the same line with the question under it, and the talk between them once the line is pressed;
+  - *an answer*, in its talk, with the field and the composer's tools below it, among them Copy, and Insert for a
     text. A short answer stays short, and a long one is shown while it comes.
-- **An answer is read from its top**, also while the rest comes, and alone: its steps and the talk before it are
-  behind Whole Session, a button at the end of its head (`spot-head.tsx`), which shows all of it from its end.
+- **The whole talk is there to scroll** (`talkOf` in `spot-face.ts`), its steps too, as in Localix Code, in a new window over a chat that was talked in before as well;
+  no button shows or hides it. **An answer is read from its beginning** (`use-follow.ts`), also while the rest comes, with a line of what stands above it in
+  sight; the first scroll of the person's lets go of that. A text for the app is drawn as one in its place at the end. The question a talk began with is said by the
+  head alone, until there is another.
 - **The field holds only what is written.** The app's picture, its name and every button of the window are in the head (`spot-first.tsx`);
   the head's picture, the field's words, a list's marks and the tools under them begin on one line, and the last buttons of the head stand
   over the last ones of the tools.
@@ -1139,7 +1146,8 @@ the person opens it, and off means nothing of it is there: no key taken or liste
 - **It is spoken to as it is written to** (`voice/voice-around.ts`, `spot-voice.ts`): the microphone is the last button of
   the line under the field in every face, where Send and the check stand in their turn, all one size, so the line never changes
   its height. ⌥Space held has it listen for as long, from anywhere: the window opens as the key goes down, and the words are in
-  the field to read over as it is let go (by voice they are sent). A short press still opens and folds. At work the line opens for the words.
+  the field to read over as it is let go (by voice they are sent). Let go, by a key or a hand, nothing listens on, also where the microphone
+  had not opened by then. A short press still opens and folds. At work the line opens for the words.
   While a voice is heard the offers and the project are out of sight, Return ends it and Escape drops it, and a click in
   the app does not fold the window: the person points at what they speak of. One that is left keeps what was heard. Why a
   voice ended stands in the buttons' place for a moment, with Allow… where the system said no. With no language here yet the
@@ -1149,11 +1157,12 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   microphone opens again by itself, until nobody has said a word for eight seconds. It opens with Wing's window and with a new chat too. It listens once
   for an answer, in the chat in front alone (`voice/in-front.ts`): one that came while the person was in another app, behind a tab or
   under a dialog is listened after as they are back. What the agent does after a question it asked is listened after too, and words that came to nothing are listened for again. While it only waits, the microphone is quiet on a veil and all the buttons are
-  there; any key typed, press or paste shuts it, and the keyboard does all it ever did. "New session"
+  there, and the field is written in as ever; any key typed, press, paste, drop or input method shuts it, and the keyboard does all it ever did.
+  Wing comes with an answer and without the keys, so there what the person types or clicks in the app under it shuts it too, and it listens as they come to Wing. "New session"
   and "thanks" are the window's own; in Wing so are "previous session" and "insert".
 - **While the agent works one word is heard: "stop"** (`voice/stop-ear.ts`), by who talks by voice and in the chat in front alone, with a microphone
   apart from the message's. It stops the agent as the button does, in half a second of silence after it, and the message's microphone opens for what
-  to do next. "Stop, use the other file" sends the rest as the next message once the agent has stopped. All else said in the room is let go:
+  to do next. A short word may stand before it ("no, stop"); inside a sentence it stops nothing. "Stop, use the other file" sends the rest as the next message once the agent has stopped. All else said in the room is let go:
   it is not drawn, sent or kept. Typing does not shut it. For as long as it is open the field says "Type to queue, or say “stop”", and Wing's
   line "Say “stop”"; folded, Wing does not listen. A page sends the computer only what is louder than the room (`voice/voiced.ts`). Said to a question "stop" ends
   the work too, unless it is one of its answers; said to an agent that has stopped it changes nothing.
@@ -1188,6 +1197,9 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   where the caret is by the time Insert is pressed. Is it nowhere, the text is copied, the window stays, and a line under the field says so; the person
   clicks the place, in any app, and the window is there again over it, with the same answer
   (`SpotSays`): what takes a sentence never stands in the buttons' row, whose field keeps two fifths of it.
+- **A question is about the very press that follows it** (`app-word.ts`, `app-keys.ts`): a choice in a menu is judged by the whole name of
+  what is chosen, a key by the control that has the focus as it is pressed, and nothing is pressed where the selection or the row it named has changed
+  while the person thought.
 - **Only what cannot be taken back is asked** (`apps/web/src/host/spot/press-rule.ts`): what sends, pays, publishes or deletes,
   by a control, a command of the menu or a key. A question that need not be asked teaches the person to say yes unread, so a name counts by
   what its press does, never by a word somewhere in it ("Post body text field", "Order by date"), and a switch, a field or a row is never asked. Return is asked

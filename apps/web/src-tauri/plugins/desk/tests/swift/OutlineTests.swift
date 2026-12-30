@@ -62,6 +62,17 @@ struct OutlineTests {
         #expect(told?.role == nil && told?.kids.count == 20)
     }
 
+    /// A page has its dialog at the end of its elements, after more rows than are told.
+    @Test func aDialogIsToldFirstWhereNotAllHasRoom() {
+        let rows = (0 ..< 40).map { Item(role: "button", name: "Row \($0)", ref: "e\($0)") }
+        let dialog = Item(role: "dialog", name: "New message", kids: [Item(role: "button", name: "Send", ref: "e90")])
+        let page = [Item(role: "group", name: "Mail", kids: rows + [dialog])]
+        let cut = Lines.text(of: page, most: 400)
+        #expect(cut.hasPrefix("- dialog \"New message\"\n  - button \"Send\" [ref=e90]\n- group \"Mail\""))
+        // With room for all it stands where it is.
+        #expect(Lines.text(of: page).hasPrefix("- group \"Mail\"\n  - button \"Row 0\""))
+    }
+
     @Test func aLongWindowLosesFirstWhatIsAway() {
         var far = control("button", "Far", "e2")
         far.away = true

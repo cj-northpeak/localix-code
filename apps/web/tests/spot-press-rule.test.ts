@@ -5,11 +5,13 @@
 import { expect, test } from 'bun:test'
 
 import {
+  asksChoice,
   asksFirst,
   asksInSettings,
   asksOfMenu,
   isLeave,
   keyToAsk,
+  runOf,
 } from '../src/host/spot/press-rule.ts'
 
 const click = (role: string, name: string) => asksFirst({ op: 'click', role, name })
@@ -103,6 +105,44 @@ test('Return is asked where it sends, and presses what it stands on', () => {
   expect(keyToAsk(['Meta+Backspace'], field('Title'))).toBeNull()
   expect(keyToAsk(['Enter'], { role: 'button', name: 'Next' })).toBeNull()
   expect(keyToAsk(['Space'], { role: 'button', name: 'Delete' })).toBe('Space')
+})
+
+test('keys are the same however they are written', () => {
+  for (const key of ['Meta + Return', ' cmd+Enter', 'Command + shift + D', 'control+return'])
+    expect([key, keyToAsk([key], field('Title'))]).toEqual([key, key])
+  for (const key of [' enter ', '\n', 'Return'])
+    expect([key, keyToAsk([key], field('Message'))]).toEqual([key, key])
+  expect(keyToAsk(['Meta++', 'Meta + +'], field('Message'))).toBeNull()
+})
+
+test('what a key does where the focus goes is told once it is there', () => {
+  // The keys go somewhere else by the first: what the next one presses is not known yet.
+  expect(runOf(['Tab', 'Enter'])).toBe(1)
+  expect(runOf(['Tab', 'Tab', 'Space', 'Tab'])).toBe(2)
+  expect(runOf(['Meta+F', 'a', 'Enter'])).toBe(2)
+  expect(runOf(['Enter', 'Enter'])).toBe(1)
+  expect(runOf(['Escape', 'Meta+Backspace'])).toBe(1)
+  // Letters stay in their field.
+  expect(runOf(['a', 'Backspace', 'Shift+Enter', 'b', 'Enter'])).toBe(5)
+  expect(runOf(['Enter'])).toBe(1)
+})
+
+test('in the system’s settings Space turns a switch as a press does', () => {
+  expect(keyToAsk(['Space'], { role: 'switch', name: 'Firewall' }, true)).toBe('Space')
+  expect(keyToAsk(['Space'], null, true)).toBe('Space')
+  expect(keyToAsk(['Space'], { role: 'searchbox', name: '' }, true)).toBeNull()
+})
+
+test('a choice in a menu is asked by what is chosen', () => {
+  expect(asksChoice('button', 'Delete')).toBe(true)
+  expect(asksChoice('combobox', 'Move to Trash')).toBe(true)
+  expect(asksChoice('button', '削除')).toBe(true)
+  for (const [role, value] of [
+    ['combobox', '日本語'],
+    ['button', 'Copy Link'],
+    ['combobox', 'Large'],
+  ])
+    expect([value, asksChoice(role ?? '', value ?? '')]).toEqual([value, false])
 })
 
 test('what gives another program a leave is told by its name', () => {

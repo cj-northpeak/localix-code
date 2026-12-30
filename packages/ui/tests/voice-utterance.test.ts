@@ -75,6 +75,47 @@ test('at work a word that stops counts at the beginning alone, and what follows 
     expect([said, rest(said)]).toEqual([said, null])
 })
 
+test('a short word may stand before the one that stops, and nothing else', () => {
+  for (const said of [
+    'No, stop!',
+    'Oh no, stop.',
+    'please stop',
+    'Нет, стоп.',
+    'Ой, подожди!',
+    'Так, стоп, стоп',
+  ])
+    expect([said, rest(said)]).toEqual([said, ''])
+  expect(rest('No, stop. Use the other file')).toBe('Use the other file')
+  expect(rest('No, stop doing that')).toBe('stop doing that')
+  // Politeness alone is no next message.
+  expect(rest('Stop, please.')).toBe('')
+  for (const said of [
+    'no stop signs there',
+    "no, don't stop",
+    'Нет, не останавливайся',
+    'I said stop',
+    'and then we stop',
+    'the bus stop',
+    'No.',
+  ])
+    expect([said, rest(said)]).toEqual([said, null])
+})
+
+test('"stop" is over half a second after the voice, however late its word came', () => {
+  const said = new Utterance(0, STOP_PACE)
+  said.loud(0.8, 1000)
+  said.heard('No, stop', 1650)
+  expect(said.due(1650)).toEqual({ does: 'done', within: 0 })
+  // They go on speaking.
+  said.loud(0.8, 1700)
+  expect(said.due(1700).within).toBe(500)
+  // Of any other words the pause is counted from the last one.
+  const talk = new Utterance(0)
+  talk.loud(0.8, 1000)
+  talk.heard('open Safari', 1650)
+  expect(talk.due(1650).within).toBe(1200)
+})
+
 test('at work "stop" is over sooner than any other words, and nobody’s silence ends the listening for minutes', () => {
   const said = new Utterance(0, STOP_PACE)
   expect(said.due(60_000)).toEqual({ does: 'nobody', within: 240_000 })

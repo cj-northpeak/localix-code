@@ -119,6 +119,9 @@ export class HandActs<T extends KeyedTab> {
     private readonly reads = new Reads(),
   ) {}
 
+  /** What was read last is in the answer to the call: the steps after are told against it. */
+  private toldOf: () => void = () => undefined
+
   private get prefix(): KeyPrefix {
     return this.ports.tabs.prefix ?? ''
   }
@@ -194,6 +197,7 @@ export class HandActs<T extends KeyedTab> {
     if (!last && !carried.missed && asksToRead(input)) {
       // What it was to tell is told with it: only the last step's page stands under them all.
       const { report, state, missed } = await whole()
+      this.toldOf()
       return { report: joinedText([report, state]), state: null, missed }
     }
     if (last || carried.missed || this.ports.where !== 'app') return whole()
@@ -288,13 +292,16 @@ export class HandActs<T extends KeyedTab> {
   }
 
   /** The call's steps, run in order; what the caller read of its pages is theirs again before
-   *  each step, since a step's own reads are not the caller's. */
+   *  each step, since a step's own reads are not the caller's, but for those they are told of. */
   private async steps(input: Input): Promise<Done> {
     const { names } = this.ports.tabs
     const words = { prefix: this.prefix, ...(names === undefined ? {} : { names }) }
     const steps = planSteps(input['steps'], words, text(input, 'tab'))
     const goesOn = this.ports.begins?.()
-    const caller = this.reads.known
+    let caller = this.reads.known
+    this.toldOf = () => {
+      caller = this.reads.known
+    }
     const giveBack = () => {
       this.reads.known = new Map(caller)
     }

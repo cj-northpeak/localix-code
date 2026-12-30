@@ -165,3 +165,32 @@ test('a chat that is deleted there is gone here', () => {
   answer()
   expect(now()).toBe('s1')
 })
+
+const ELSEWHERE = { ...NOW, project: '/w/atlas', folder: '/w/atlas' }
+
+test('one made for the project before is not asked in: it goes, and one of this project comes', async () => {
+  const { over, now, talk, tell, of, answer } = window()
+  over(null)
+  tell({ kind: 'closed' })
+  tell({ ...opened(LOOK, 2), now: ELSEWHERE })
+  // Pressed while the one on its way is still of the project before.
+  talk.press('fix')
+  answer()
+  await turns()
+  expect([now(), of('prompt')]).toEqual(['null', []])
+  expect(of('session.delete')).toMatchObject([{ id: 's1' }])
+  expect(of('session.new').at(-1)).toMatchObject({ cwd: '/w/atlas' })
+  answer()
+  await turns()
+  expect([now(), of('prompt').length]).toEqual(['s2', 1])
+})
+
+test('what is written for a new chat stays as something is asked in another', async () => {
+  const { over, talk, opens, writes, written } = window()
+  over('c1')
+  opens('c1')
+  writes(NEW_CHAT_DRAFT, 'an idea for later')
+  talk.press('fix')
+  await turns()
+  expect(written(NEW_CHAT_DRAFT)).toBe('an idea for later')
+})

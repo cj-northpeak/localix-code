@@ -1,13 +1,13 @@
 /**
  * How each kind of question is answered aloud (`voice/voice-answer.ts`): what to say, and what the
- * words do. A permission takes a yes, a no, a yes for good, an answer's number or its own words; a
- * question of choices the same, step by step, and any other words as the person's own answer where it
+ * words do. A permission takes a yes, a no, a yes for good, an answer's number or all of its own words,
+ * and never a part of them; a question of choices takes a part too, step by step, and any other words as the person's own answer where it
  * takes one; a form is filled value by value. A secret is never said aloud: it is typed.
  */
 import type { Ask, FieldType, FieldValue, FormField } from '@localix-code/contracts'
 
 import type { QuestionStep } from '../lib/question-steps.ts'
-import { choiceIn, choicesIn, numberIn } from '../voice/spoken-choice.ts'
+import { choiceIn, choicesIn, numberIn, wholeChoiceIn } from '../voice/spoken-choice.ts'
 import type { SpokenStep } from '../voice/spoken-words.ts'
 import { answerIn, bare, EXPECTED, isAlways, stepIn } from '../voice/spoken-words.ts'
 import type { VoiceAnswer } from '../voice/voice-answer.ts'
@@ -31,7 +31,7 @@ export function permissionAloud(
     if (isAlways(text)) return always
     // A yes that is said is for this once.
     if (answerIn(text) === true) return once
-    return choiceIn(
+    return wholeChoiceIn(
       text,
       options.map(({ name }) => name),
     )
@@ -83,6 +83,7 @@ export function questionAloud(
   }
   const own = step.own === null ? [] : ['Or say an answer of your own']
   return {
+    step: step.field.name,
     hints: step.many
       ? [`Say the answers, then “${last ? 'send' : 'next'}”`, ...own, 'Say “skip” to pass']
       : ['Say an answer or its number', ...own, 'Say “skip” to pass'],
@@ -187,6 +188,7 @@ export function formAloud(
   const rest = ready ? ['Say “send”', 'Or a name and its value'] : ['Type the rest']
   const more = ready ? ['Or say “send”'] : ['Say “skip” to pass']
   return {
+    step: now?.name ?? '',
     hints: now === undefined ? rest : [`Say a value for “${now.title}”`, ...more],
     expects: [
       ...(now === undefined ? [] : labelsOf(now)),

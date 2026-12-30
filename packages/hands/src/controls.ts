@@ -27,6 +27,8 @@ export interface Control {
   /** What one with no name holds: a file in a list is a field with its name in it. */
   readonly says?: string
   readonly dialog?: boolean
+  /** That dialog says it keeps nobody from the rest. */
+  readonly loose?: boolean
   /** Further off than the screen below this one. */
   readonly away?: boolean
   /** Where several have the name: the words of its row, and where a link leads. */
@@ -216,9 +218,12 @@ export function named(
   op: ActOp = 'click',
 ): { readonly ref: string } | { readonly why: string; readonly none?: true } {
   const frames = eachFrame(elements)
-  const open = reachable(elements.filter((one) => frameOf(one) === undefined))
   const offers = (site: readonly Control[]) =>
     site.some((one) => answers(one, name) && fits(one, op))
+  const own = elements.filter((one) => frameOf(one) === undefined)
+  const over = reachable(own)
+  // The dialog's are meant first; one that leaves the rest in reach hides none of it.
+  const open = !offers(over) && over.some((one) => one.loose === true) ? own : over
   if (!offers(open) && open.every((one) => one.dialog !== true)) {
     const theirs = frames.map(reachable).filter(offers)
     const [first] = theirs

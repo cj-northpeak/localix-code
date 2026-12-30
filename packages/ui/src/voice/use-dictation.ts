@@ -13,7 +13,7 @@ import type { DraftState, FieldRef } from '../composer/use-draft.ts'
 import type { UiHost } from '../host.tsx'
 import { useHost } from '../host.tsx'
 import { useSlots } from '../slots.tsx'
-import { offerCaret } from '../lib/caret.ts'
+import { offerCaretIfFree } from '../lib/caret.ts'
 import { feelTouch } from '../lib/feel.ts'
 import { newPromptKey } from '../lib/prompt-key.ts'
 import type { Dictate, Dictation } from './dictation.ts'
@@ -34,6 +34,13 @@ interface Run {
 /** What becomes of a whole utterance: it is the message's, or it was taken for something else. */
 export type Said = RefObject<(text: string) => 'message' | 'taken'>
 
+/** Who a voice is for: what it says goes there first, and, where it is no message, why it ended by itself. */
+export interface Heeds {
+  readonly said: Said
+  /** True: the person is told nothing of it. */
+  readonly fell?: RefObject<(why: VoiceEnd) => boolean>
+}
+
 /** What stands around one voice: where its words go, and how it comes to its end. */
 interface Around {
   readonly host: UiHost
@@ -51,7 +58,7 @@ interface Around {
 /** Why the last one ended by itself: one that opens unasked, after each answer, does not say the same again. */
 let told: VoiceEnd | null = null
 
-function useAround(field: FieldRef, update: DraftState['update'], takes: Said): Around {
+function useAround(field: FieldRef, update: DraftState['update'], heeds: Heeds): Around {
   const host = useHost()
   const source = useVoice()?.source ?? null
   const { small } = useSlots()
@@ -59,12 +66,13 @@ function useAround(field: FieldRef, update: DraftState['update'], takes: Said): 
   says.current = small?.fell ?? sayEnd
   const [dictation] = useState(createDictation)
   const run = useRef<Run | null>(null)
+  const { said: takes, fell } = heeds
   return useMemo(() => {
     const settle = (text: string): void => {
       run.current?.microphone?.close()
       run.current = null
       const at = field.current?.spokenAt() ?? null
-      field.current?.speak(false)
+      field.current?.speak(null)
       dictation.rest()
       if (text !== '')
         update((now) => {
@@ -73,16 +81,17 @@ function useAround(field: FieldRef, update: DraftState['update'], takes: Said): 
           const said = spaced(text, before, after)
           return { ...now, text: before + said + after, caret: before.length + said.length }
         })
-      offerCaret(field.current?.node)
+      offerCaretIfFree(field.current?.node)
     }
     const fall = (why: VoiceEnd): void => {
       const unasked = isWaiting(dictation.now())
       settle(textOf(dictation.now().words))
+      if (fell?.current(why) === true) return
       if (!unasked || why !== told) says.current(why)
       told = why
     }
     return { host, source, dictation, run, field, settle, fall, takes }
-  }, [host, source, dictation, field, update, takes])
+  }, [host, source, dictation, field, update, takes, fell])
 }
 
 /** The one voice heard in the window: a person speaks to one place at a time. */
@@ -105,7 +114,7 @@ function begin(around: Around, phrases: readonly string[], alone: boolean, spare
   const mine: Run = { id: newPromptKey(), microphone: null }
   run.current = mine
   if (!alone) feelTouch('toggle')
-  field.current?.speak(true)
+  field.current?.speak(alone ? 'waits' : 'speaks')
   dictation.put({ phase: 'opening', alone })
   const listen = (): void => {
     host.post({ type: 'voice.start', id: mine.id, source, phrases })
@@ -132,9 +141,13 @@ function begin(around: Around, phrases: readonly string[], alone: boolean, spare
   )
 }
 
-function finishing({ host, dictation, run }: Around): void {
+function finishing(around: Around): void {
+  const { host, dictation, run } = around
   const mine = run.current
-  if (mine === null || dictation.now().phase !== 'listening') return
+  const { phase } = dictation.now()
+  // Nothing was said before the microphone opened, and it is not to open after its end.
+  if (phase === 'opening') return cancelling(around)
+  if (mine === null || phase !== 'listening') return
   feelTouch('toggle')
   mine.microphone?.close()
   mine.microphone = null
@@ -156,13 +169,15 @@ function keeping(around: Around): void {
 }
 
 /** What the computer says of this composer's voice, until the returned call. */
-function hearing({ host, source, dictation, run, settle, fall, takes }: Around): () => void {
+function hearing(around: Around): () => void {
+  const { host, source, dictation, run, field, settle, fall, takes } = around
   const hears: {
     readonly [A in VoiceSaid['at']]: (said: Extract<VoiceSaid, { at: A }>) => void
   } = {
     heard: ({ settled, open, level }) => {
       told = null
       dictation.hear(settled, open)
+      if (!isWaiting(dictation.now())) field.current?.speak('speaks')
       if (source === 'machine') dictation.loud(level)
     },
     finished: ({ text }) => settle(takes.current(text) === 'taken' ? '' : text),
@@ -177,14 +192,14 @@ function hearing({ host, source, dictation, run, settle, fall, takes }: Around):
   })
 }
 
-/** `phrases`: names likely to be said here, read as a voice begins; `said`: hears each whole utterance first. */
+/** `phrases`: names likely to be said here, read as a voice begins. */
 export function useDictation(
   field: FieldRef,
   update: DraftState['update'],
   phrases: () => readonly string[],
-  said: Said,
+  heeds: Heeds,
 ): Dictate {
-  const around = useAround(field, update, said)
+  const around = useAround(field, update, heeds)
   const { dictation, run, source } = around
   const likely = useRef(phrases)
   likely.current = phrases

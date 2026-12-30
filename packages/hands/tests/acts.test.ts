@@ -154,6 +154,14 @@ describe('HandActs', () => {
     expect(again.state).toBe('### Page: no visible change since the call before')
   })
 
+  test('a page a step has told of is not told again by the next one', async () => {
+    const { acts } = fake()
+    await acts.doers.open({ url: 'shop.test' })
+    const done = await acts.doers.steps({ steps: ['click w1 e2', 'read w1', 'read w1'] })
+    expect(done.report).toContain('+ - text "1 items"')
+    expect(done.state).toBe('### Page: no visible change since the call before')
+  })
+
   test("refs only a step read are not the caller's to act on in the next", async () => {
     const { acts } = fake()
     const failed = await acts.doers.steps({ steps: ['open shop.test', 'click e2'] })

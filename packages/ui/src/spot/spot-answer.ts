@@ -20,7 +20,7 @@ import type { SpotTalk } from './spot-talk.ts'
 
 const NO_TURN: Turned = { result: null, inside: null, idea: null, busy: false, said: '' }
 
-export const givesOf = (asked: SpotState['asked']) =>
+const givesOf = (asked: SpotState['asked']) =>
   asked === null || asked === 'own' ? null : DEEDS[asked].gives
 
 /** A text made of theirs goes in its place or behind it; one that is of none, where their caret is. */
@@ -74,26 +74,32 @@ const messagesOf = (session: SessionView | undefined): number =>
   session?.items.filter((item) => 'echo' in item).length ?? 0
 
 /** Whether there is more to read than the line holds: words that are long, once they are, till the
- *  next question; a text for the app; all of the talk, by a press of the person's (`whole`). */
+ *  next question; a text for the app; and where the person has unfolded it (`unfolded`). */
 export function useRead(
   session: SessionView | undefined,
   { turn, asked }: SpotState,
   { result, said }: AnswerNow,
 ) {
   const at = `${turn} ${messagesOf(session)}`
-  const [read, setRead] = useState({ at, long: false, whole: false })
-  const now = read.at === at ? read : { at, long: false, whole: false }
+  const [read, setRead] = useState({ at, long: false, unfolded: false })
+  const now = read.at === at ? read : { at, long: false, unfolded: false }
   const gives = givesOf(asked)
   const long = now.long || isLong(said) || (gives !== null && givesText(gives) && result !== null)
   useEffect(() => {
-    if (long) setRead((last) => (last.at === at ? { ...last, long } : { at, long, whole: false }))
+    if (long)
+      setRead((last) => (last.at === at ? { ...last, long } : { at, long, unfolded: false }))
   }, [at, long])
   return {
-    whole: now.whole,
-    open: now.whole || long,
-    turn: () => setRead({ ...now, long, whole: !now.whole }),
-    unfold: () => setRead({ ...now, long, whole: true }),
+    unfolded: now.unfolded,
+    open: now.unfolded || long,
+    unfold: () => setRead({ ...now, long, unfolded: true }),
   }
+}
+
+/** Whether the last answer is a text for the app, drawn as one and not among the words of the talk. */
+export const isDrawnApart = ({ asked }: SpotState, { result, clean, busy }: AnswerNow): boolean => {
+  const gives = givesOf(asked)
+  return result !== null || clean || (gives !== null && busy && givesText(gives))
 }
 
 /** The answer as the line under the field needs it. */

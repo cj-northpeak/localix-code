@@ -127,7 +127,6 @@ async function asked(root: HTMLElement, frame: SpotFrame, talk: SpotTalk): Promi
   const presses = [
     frame.nowhere && '.lx-code-actions .lx-button',
     frame.sessions && '.lx-spot-switch[aria-haspopup]',
-    frame.whole && '.lx-spot-head [aria-label="Whole Session"]',
     frame.project && '.lx-spot-project',
   ].filter((each) => typeof each === 'string')
   for (const each of presses) (await button(root, each))?.click()

@@ -1,7 +1,9 @@
 /**
  * Where a voice's words stand in the field while they are heard: at the caret, before it, drawn by
  * React into a node of its own (`voice/live-words.tsx`). They are no part of the message until they
- * are final, so nothing half-heard is kept or sent, and nothing is typed among them meanwhile.
+ * are final, so nothing half-heard is kept or sent, and nothing is typed among them meanwhile. While a
+ * voice only waits for its first word the field is the person's as ever: what they type, paste or
+ * compose there goes in, and the voice gives way to it (`voice/by-hand.ts`).
  */
 import type { Extension } from '@codemirror/state'
 import { EditorState, StateEffect, StateField } from '@codemirror/state'
@@ -11,20 +13,28 @@ import { HostWidget } from './chips.ts'
 
 export interface Spoken {
   readonly at: number
+  /** Nothing was said yet, and nobody asked for it. */
+  readonly waits: boolean
   /** The key of the node they are drawn into (`hostOf`). */
   readonly key: object
 }
 
-/** Says that a voice is heard, or no more. */
-const speaking = StateEffect.define<boolean>()
+/** A voice at the caret: it waits for the first word, or speaks. */
+export type VoiceInField = 'waits' | 'speaks'
+
+/** Says how a voice stands there; null, it is over. */
+const speaking = StateEffect.define<VoiceInField | null>()
 
 const SPOKEN = StateField.define<Spoken | null>({
   create: () => null,
   update: (spoken, transaction) => {
     let next = spoken && { ...spoken, at: transaction.changes.mapPos(spoken.at, -1) }
     for (const effect of transaction.effects)
-      if (effect.is(speaking))
-        next = effect.value ? { at: transaction.state.selection.main.to, key: {} } : null
+      if (effect.is(speaking)) {
+        const waits = effect.value === 'waits'
+        const place = next ?? { at: transaction.state.selection.main.to, key: {} }
+        next = effect.value === null ? null : { ...place, waits }
+      }
     return next
   },
   provide: (field) =>
@@ -42,13 +52,15 @@ export const spokenIn = (state: EditorState): Spoken | null => state.field(SPOKE
 
 export const SPEAKING: Extension = [
   SPOKEN,
-  EditorState.readOnly.compute([SPOKEN], (state) => spokenIn(state) !== null),
+  EditorState.readOnly.compute([SPOKEN], (state) => spokenIn(state)?.waits === false),
 ]
 
 /** The field's own part in a voice. */
 export const voiceOf = (view: EditorView) => ({
-  speak: (on: boolean): void => {
-    if ((spokenIn(view.state) !== null) !== on) view.dispatch({ effects: speaking.of(on) })
+  speak: (how: VoiceInField | null): void => {
+    const now = spokenIn(view.state)
+    const stands = now && (now.waits ? 'waits' : 'speaks')
+    if (stands !== how) view.dispatch({ effects: speaking.of(how) })
   },
   spokenAt: (): number | null => spokenIn(view.state)?.at ?? null,
 })

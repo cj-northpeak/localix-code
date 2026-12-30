@@ -101,12 +101,13 @@ function useLimits(all: readonly PlanUsage[], harness: PlanUsage['harness'] | nu
 export interface SessionScreenProps {
   readonly state: ViewState
   readonly id: SessionId
-  /** What stands in the transcript's place (the window over another app: its answer, or null,
-   *  nothing yet); none given, the transcript. */
-  readonly body?: ReactNode
+  /** The dock alone: nothing of the talk is to be read (the window over another app, before there is any). */
+  readonly bare?: boolean
+  /** What stands for the last answer in the transcript, after its rows. */
+  readonly last?: ReactNode
 }
 
-function SessionBody({ state, id, body }: SessionScreenProps) {
+function SessionBody({ state, id, bare = false, last }: SessionScreenProps) {
   const host = useHost()
   const slot = useComposerSlot()
   const draft = useWatchedDraft(host, id)
@@ -152,6 +153,7 @@ function SessionBody({ state, id, body }: SessionScreenProps) {
         session={session}
         icon={icon}
         className={arrives}
+        last={last}
         empty={<EmptyDraft workspace={state.workspace} slot={slot} quiet={!draft.empty} agent />}
       />
     )
@@ -159,7 +161,7 @@ function SessionBody({ state, id, body }: SessionScreenProps) {
     <SessionScopeProvider value={scope}>
       <DropZone slot={slot} className="lx-session">
         <SubagentsProvider session={id} all={session.subagents} items={session.items}>
-          {body === undefined ? transcript() : body}
+          {bare ? null : transcript()}
           <HostProvider value={draft.host}>
             <Dock
               workspace={state.workspace}

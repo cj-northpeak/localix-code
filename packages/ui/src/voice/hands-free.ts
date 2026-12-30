@@ -157,6 +157,23 @@ function useStops(
   return next !== ''
 }
 
+/** What is said belongs to what stood as it was begun. As another question comes, words meant for the one before are
+ *  dropped, and those of a message stay in it, unsent; a voice nobody has spoken to yet goes over to the next step. */
+function useOneQuestion(voice: Dictate, asks: VoiceAsks | null, relisten: () => void): void {
+  const [id, step] = [asks?.id, asks?.step]
+  const stood = useRef({ id, step })
+  useEffect(() => {
+    const was = stood.current
+    stood.current = { id, step }
+    if (was.id === id && was.step === step) return
+    if (voice.phase === 'idle' || voice.waits()) return
+    if (was.id === undefined) return voice.keep()
+    voice.cancel()
+    if (was.id === id) relisten()
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, step])
+}
+
 /** The question that stands, how a card puts it there, and whether the person talks by voice. */
 export interface HandsFree {
   readonly asks: VoiceAsks | null
@@ -185,6 +202,7 @@ export function useHandsFree(free: Free): HandsFree {
     owed.add(session)
     setAgain(again + 1)
   }
+  useOneQuestion(voice, asks, () => byVoice && relisten())
   const answers = (text: string): 'taken' => {
     const heard = asks?.hears(text)
     setMissed(heard === 'none' ? (asks?.id ?? null) : null)
@@ -225,6 +243,7 @@ export function useHandsFree(free: Free): HandsFree {
   const inFront = useInFront(
     place === 'over' ? null : place,
     small !== undefined || place === 'over',
+    small?.aside === true,
   )
   const listens = byVoice && inFront
   const stopped = useStops(free, { listens, busy }, () => does('stop'), sends)

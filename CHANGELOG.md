@@ -10,12 +10,15 @@
   you began on your phone too, while Localix Wing is on.
 - Wing's field has all that Localix Code's has: + for files and pictures, the model with its effort and mode, and your plan's usage. The model is the chat's, so
   Wing has no model of its own in Settings any more.
+- Any session that needs you asks in Wing, whichever app you are in, while Localix Code's window is not in front: allow a command or pick an answer right
+  there. Press − to put a question behind the session's picture and come back to it later.
+- Wing shows the whole session, and you scroll it as you do in Localix Code. An answer still opens at its beginning.
 - Wing's button in the corner of the screen can be turned off in Settings › Localix Wing. An agent at work still shows there.
 - Because Wing is part of Localix Code now, macOS asks for Accessibility once more, this time for Localix Code. Talks from the Wing of 0.22 are
   not in the list of chats, and with Localix Code quit Wing is not there either.
 - Speak a message instead of typing it. The microphone stands where Send does while nothing is written; press it, and the words come up in the field
   as you say them: soft while they may still change, then in full. Done (or Enter) puts them in the message to read over
-  and send; Escape drops them. While you speak the button shows your voice, so you see you are heard. Hold the microphone to talk only while it is held. It is the same in the app, on the web, on
+  and send; Escape drops them. While you speak the button shows your voice, so you see you are heard. Hold the microphone to talk only while it is held: it is off as you let go. It is the same in the app, on the web, on
   the phone and in VS Code, Chrome, Obsidian and Figma.
 - Your computer turns the speech into text itself. A phone and a browser send it the sound the way they send a message,
   end to end encrypted, and nothing is kept. In the extensions the computer's own microphone listens, for now on a Mac.
@@ -27,9 +30,10 @@
   Wing stays. If it folds, what you said is kept.
 - Talk to your agents with no hands. In Settings › Voice (or ⌘P, Talk by Voice) choose Talk to agents by: Voice. A pause sends what you said, and after each answer the
   microphone opens again by itself, in every chat and in Wing, whether you spoke the last message or typed it. If you were in another app when the answer came, it
-  listens as you come back. A light round the field shows it is your turn, and the field tells what you can say. Type, press a button or stay silent and it stops listening; the keyboard works as ever.
+  listens as you come back. A light round the field shows it is your turn, and the field tells what you can say. Type, paste, press a button or stay silent and it stops listening; the keyboard works as ever.
+  In Wing it also stops as you type or click in the app under it.
 - Say “stop” while your agent works, and it stops and listens to what you want instead. Or say it in one breath: “Stop, use the other file”. It is heard
-  when you talk to agents by Voice, in the chat in front of you and in Wing while its window is open; nothing else you say meanwhile is sent or kept.
+  when you talk to agents by Voice, in the chat in front of you and in Wing while its window is open; nothing else you say meanwhile is sent or kept. “No, stop” does it too.
 - Answer your agent's questions aloud: “yes”, “no” or “always” to a permission, an answer's number or its words to a question, an answer of your own, a form value by value. A line
   under the question says what to say, and the answer lights up as you say it. One short word is enough. In Wing it works while the window is folded too, and “insert” puts the text where you are.
 - Wing stays with one chat in whatever app you open it: ask it to open an app, then say the next step there. A new one begins only
@@ -38,6 +42,12 @@
 - When an answer comes, Wing unfolds by itself so you can go on, and never takes the keyboard from what you type. Rest the pointer on the folded button to unfold it.
   Hide Wing is under …, and the open window can be dragged too.
 - Wing asks you only before it sends, pays, publishes or deletes. It no longer asks about a field or a switch that only has such a word in its name.
+- Wing asks by what a press really does: a command picked in a button's menu, Return or Space after the keys moved to another button, and a
+  shortcut however it is written. If what is chosen in the app changes while the question stands, or its row is gone, nothing is pressed.
+- Wing works in web pages as you do: it presses the commands of a page's own menu, sees the dialog a page opens over itself, and a place it presses
+  in a picture of a browser in full screen is the place it saw. Chrome is read at once the first time, not after two seconds.
+- A new chat begun in Wing just as you change the project belongs to the new one, and what you had written for a new chat stays when you ask in another.
+- A permission is given aloud only by a yes, a no, “always”, a number or the whole of an answer. What you said to one question never answers the next.
 - Texts Wing writes for an app each have their own Insert, and go where you click for them. With no field there Wing says so, and is there again over the place you click.
 - Wing opens apps itself and goes back to those it was in, instead of asking the shell.
 - Reply and Comment give one text at once instead of three to choose from.

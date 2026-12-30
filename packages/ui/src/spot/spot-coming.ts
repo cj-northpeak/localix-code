@@ -5,7 +5,7 @@
  * the pointer goes, unless something was done in it.
  */
 import type { PageStore } from '../page/store.ts'
-import { handsAskNow } from './hands-ask.ts'
+import { askIn, othersAsking, SpotLater } from './spot-asked.ts'
 import { Folded } from './spot-folded.ts'
 import type { SpotPort } from './spot-port.ts'
 import type { Later } from './spot-session.ts'
@@ -26,6 +26,8 @@ interface Window {
 }
 
 export class SpotComing {
+  /** The questions the person has folded away. */
+  readonly later = new SpotLater()
   private readonly folded: Folded
   /** What it is being opened by, where the person has not asked for it. */
   private coming: SpotState['by'] = 'answer'
@@ -64,7 +66,8 @@ export class SpotComing {
 
   /** The person does something in it: whatever had opened it, it is theirs. */
   readonly stay = (): void => {
-    if (this.window.state().by !== 'person') this.window.set({ by: 'person' })
+    const { by, aside } = this.window.state()
+    if (by !== 'person' || aside) this.window.set({ by: 'person', aside: false })
   }
 
   /** The person has clicked where a text of its answer goes: it is there again, over that place. */
@@ -79,8 +82,7 @@ export class SpotComing {
   ended({ desk }: Work): void {
     // Its line stands where the window cannot open: over an app that is left alone.
     this.folded.ended()
-    const { away, works } = this.window.state()
-    if (!away && !works.some(this.asks)) this.opens('answer', desk)
+    if (!this.window.state().away && !this.asks()) this.opens('answer', desk)
   }
 
   /** A chat comes here from Localix Code's window, with the app its agent has opened. */
@@ -88,14 +90,21 @@ export class SpotComing {
     this.opens('answer', desk)
   }
 
-  private readonly asks = ({ session }: Work): boolean =>
-    handsAskNow(session) !== null ||
-    (this.store.snapshot().view.open[session]?.asks?.length ?? 0) > 0
+  /** A question stands there, unfolded. */
+  private asks(): boolean {
+    const { view } = this.store.snapshot()
+    const state = this.window.state()
+    const chats = [
+      ...state.works.map(({ session }) => session),
+      ...othersAsking(view, state).map(({ id }) => id),
+    ]
+    const later = this.later.now()
+    return chats.map((id) => askIn(view, id)).some((ask) => ask !== null && !later.includes(ask))
+  }
 
   /** Under a question nothing unfolds: that is there to be answered. */
   private rests(): void {
-    const { stage, works } = this.window.state()
-    if (stage !== 'open' && !works.some(this.asks)) this.opens('pointer', null)
+    if (this.window.state().stage !== 'open' && !this.asks()) this.opens('pointer', null)
   }
 
   private goes(): void {

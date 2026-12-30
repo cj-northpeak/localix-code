@@ -35,10 +35,16 @@ function useDrawn(place: Element | null): boolean {
   return drawn
 }
 
-/** `always`: the place is over other apps, and in front of them all as it is. */
-export function useInFront(place: Element | null, always: boolean): boolean {
-  const isFree = useCallback(() => atPage() && (place === null || !dialogOver(place)), [place])
-  const has = useSyncExternalStore(follow, isFree)
+/** The window over other apps is out of sight while Localix Code is in front. */
+const isSeen = (): boolean => typeof document === 'undefined' || !document.hidden
+
+/** `over`: the place is over other apps, and in front of them all without the keys, but for who is `aside`, at
+ *  something in the app under it. */
+export function useInFront(place: Element | null, over: boolean, aside: boolean): boolean {
+  const isFree = useCallback(() => place === null || !dialogOver(place), [place])
+  const free = useSyncExternalStore(follow, isFree)
+  const has = useSyncExternalStore(follow, atPage)
+  const seen = useSyncExternalStore(follow, isSeen)
   const drawn = useDrawn(place)
-  return always || (has && drawn)
+  return free && (over ? seen && (has || !aside) : has && drawn)
 }

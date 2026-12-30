@@ -1,8 +1,8 @@
 /**
  * The window over another app while it is open, by its face (`spot-face.ts`): the composer a chat has
  * with a few things of its own at its field (`spot-foot.tsx`); one line while the agent works (`spot-line.tsx`),
- * its question under it; and with an answer that alone, under what was asked (`spot-head.tsx`): a text
- * for the app as one (`spot-result.tsx`), all else as the chat it is. It is as tall as what it holds.
+ * its question under it; and all of the talk, from the beginning of its last answer (`spot-head.tsx` is
+ * over it), where a text for the app is drawn as one (`spot-result.tsx`). It is as tall as what it holds.
  */
 import type { SessionView, ViewState } from '@localix-code/contracts'
 import type { ReactNode } from 'react'
@@ -19,14 +19,13 @@ import { onMac } from '../workspace/key-table.ts'
 import { keyWords } from '../workspace/keys.ts'
 import { dropHandsAsk, handsAskNow, useHandsAsks } from './hands-ask.ts'
 import type { Offers } from './offers.ts'
-import { givesText } from './result.ts'
 import { First, Tells } from './spot-first.tsx'
 import { SpotFold } from './spot-fold.tsx'
 import { SpotRow, SpotTools, useOffers } from './spot-foot.tsx'
 import type { AnswerNow } from './spot-answer.ts'
-import { answeredOf, givesOf, useAnswer, useRead } from './spot-answer.ts'
+import { answeredOf, isDrawnApart, useAnswer, useRead } from './spot-answer.ts'
 import type { Face } from './spot-face.ts'
-import { answerOf, faceOf } from './spot-face.ts'
+import { faceOf, talkOf } from './spot-face.ts'
 import { spotKeys } from './spot-keys.ts'
 import type { SpotPort } from './spot-port.ts'
 import { SpotProject } from './spot-project.tsx'
@@ -92,17 +91,19 @@ function useKeys(
   )
 }
 
-/** The view with the window's chat as it is read: `whole`, or its last answer alone. */
-function useShown(view: ViewState, session: SessionView | undefined, whole: boolean): ViewState {
+/** The view with the window's chat as it is read, and whether anything is said in it; `isDrawn`, its last answer is
+ *  drawn apart. */
+function useShown(view: ViewState, session: SessionView | undefined, isDrawn: boolean) {
   const shown = useMemo(() => {
     if (session === undefined) return null
     const all = shownSession(session)
-    return whole ? all : { ...all, items: answerOf(all.items) }
-  }, [session, whole])
-  return useMemo(
+    return { ...all, items: talkOf(all.items, isDrawn) }
+  }, [session, isDrawn])
+  const state = useMemo(
     () => (shown === null ? view : { ...view, open: { ...view.open, [shown.id]: shown } }),
     [view, shown],
   )
+  return { state, says: (shown?.items.length ?? 0) > 0 }
 }
 
 function NotYet({ ready, talk }: { readonly ready: boolean; readonly talk: SpotTalk }) {
@@ -145,11 +146,9 @@ function Under(props: {
   readonly session: SessionView
   readonly offers: Offers
   readonly answer: AnswerNow
-  /** All of the talk is read, not its last answer alone. */
-  readonly whole: boolean
   readonly children: ReactNode
 }) {
-  const { open, session, offers, answer, whole, children } = props
+  const { open, session, offers, answer, children } = props
   const { state, talk, port, view } = open
   const host = useHost()
   const slots = useSlots()
@@ -167,9 +166,9 @@ function Under(props: {
   const small: Small = {
     asks,
     hints: [asks, put === null ? 'Say “thanks” to close' : 'Say “insert” to put it in'],
-    reads: whole ? 'end' : 'top',
     held: state.held,
     listens: state.by === 'person',
+    aside: state.aside,
     told: (command) => {
       const act = told[command]
       act?.()
@@ -201,14 +200,10 @@ function Under(props: {
   return <SlotsProvider value={{ ...slots, small }}>{children}</SlotsProvider>
 }
 
-/** What stands between the first line and the field: nothing while there is nothing to read, a text
- *  for the app, or (undefined) the chat itself. */
-function bodyOf(face: Face, { state }: OpenProps, answer: AnswerNow, begun: boolean) {
-  const { result, clean, busy } = answer
-  const gives = givesOf(state.asked)
-  const isComing = gives !== null && busy && givesText(gives)
-  if (face !== 'answer' || !begun || clean || (isComing && result === null)) return null
-  return result === null ? undefined : <SpotResult {...answer} result={result} />
+/** Whether there is something to read between the first line and the field. Over a question the talk
+ *  stands once the person has unfolded it. */
+function isReadIn(face: Face, unfolded: boolean, says: boolean): boolean {
+  return says && face !== 'works' && (face !== 'asks' || unfolded)
 }
 
 /** The keys go to the field as the window opens, and as the field comes back into it. */
@@ -252,12 +247,13 @@ export function SpotOpen(props: OpenProps) {
     if (opens) unfold()
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [opens])
-  const shown = useShown(view, session, read.whole)
+  const shown = useShown(view, session, isDrawnApart(state, answer))
+  const { result } = answer
   const sessions = useSessions(state, talk, view)
   useFocus(`${id} ${turn}`, session !== undefined && (face === 'fresh' || face === 'answer'))
   if (look === null) return null
   return (
-    <div className="lx-spot-open lx-arrive" data-face={face} data-whole={read.whole || undefined}>
+    <div className="lx-spot-open lx-arrive" data-face={face}>
       {session === undefined ? (
         <NotYet ready={view.connection.phase === 'ready'} talk={talk} />
       ) : (
@@ -271,11 +267,12 @@ export function SpotOpen(props: OpenProps) {
             sessions={sessions}
             ask={ask}
           />
-          <Under open={props} session={session} offers={offers} answer={answer} whole={read.whole}>
+          <Under open={props} session={session} offers={offers} answer={answer}>
             <SessionScreen
-              state={shown}
+              state={shown.state}
               id={session.id}
-              body={bodyOf(face, props, answer, session.items.length > 0)}
+              bare={!isReadIn(face, read.unfolded, shown.says || result !== null)}
+              last={result === null ? null : <SpotResult {...answer} result={result} />}
             />
           </Under>
           <Tells face={face} note={state.note} session={session} />

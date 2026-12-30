@@ -10,7 +10,6 @@ import { createContext, useContext } from 'react'
 import type { Keeper } from './home/keeper.ts'
 import type { MachinesSlot } from './machines/machine-list.ts'
 import type { AppSettings } from './home/settings-app.tsx'
-import type { ReadFrom } from './session/use-follow.ts'
 import type { Dictate } from './voice/dictation.ts'
 import type { SpokenCommand } from './voice/spoken-words.ts'
 import type { Welcomed } from './welcome/products.ts'
@@ -47,8 +46,6 @@ export interface Small {
   readonly asks: string
   /** What may be said to it, told one after another while it listens. */
   readonly hints: readonly string[]
-  /** Where the chat is read from: an answer alone from its top, all of it from its end. */
-  readonly reads: ReadFrom
   /** A line of its own between the field and the composer's tools: what can be done there, or what
    *  became of it. */
   readonly row: ReactNode
@@ -61,6 +58,8 @@ export interface Small {
   readonly held: boolean
   /** The person has opened it to speak: the microphone opens with it, for who talks by voice. */
   readonly listens: boolean
+  /** The person is at something in the app under it: only once they are back is anything listened after. */
+  readonly aside: boolean
   /** They said a word that may be for the window itself; false, there is nothing for it to do, and it is a message. */
   readonly told: (command: SpokenCommand) => boolean
   /** A voice is heard in the field, or, null, is over. */

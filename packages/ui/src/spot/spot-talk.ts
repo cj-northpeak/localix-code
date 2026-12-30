@@ -14,7 +14,6 @@ import { sessionId } from '@localix-code/contracts'
 import type { PageStore } from '../page/store.ts'
 import type { DeedId } from './deeds.ts'
 import { dropHandsAsk } from './hands-ask.ts'
-import { startsOf } from '../wing/open-now.ts'
 import { turnTalk } from '../voice/turn-talk.ts'
 import { SpotComing } from './spot-coming.ts'
 import { isWritten, SpotFresh } from './spot-fresh.ts'
@@ -91,8 +90,8 @@ export class SpotTalk {
     this.turns = new SpotTurns(store, port, wait, {
       ...window,
       used: () => {
-        this.sessions.used()
-        this.fresh.sent()
+        // The words of a new chat went with it; those that wait for one stay as another is asked.
+        if (this.sessions.used()) this.fresh.sent()
         // Localix Code goes to it too, as the person does.
         this.here.goes({ session: this.now.session })
       },
@@ -180,12 +179,7 @@ export class SpotTalk {
   }
 
   /** The next message begins a chat of its own, of the agent and the model there are. */
-  readonly anew = (): void => {
-    const { session } = this.now
-    const chat = session === null ? undefined : this.store.snapshot().view.open[session]
-    if (chat === undefined) this.begins({})
-    else this.begins({ harness: chat.harness?.id ?? null, options: startsOf(chat.options) })
-  }
+  readonly anew = (): void => this.begins(this.sessions.like(this.now.session))
 
   /** The person is in that project from now on, with a new chat. */
   readonly work = (folder: string): void => this.begins({ project: folder, folder })
@@ -195,11 +189,14 @@ export class SpotTalk {
     if (now !== null) this.turnsTo({ ...now, ...of, session: null })
   }
 
-  /** They go to another chat, over the app in front. */
+  /** They go to another chat, over the app in front; a window that is folded opens with it. */
   readonly pick = (session: string): void => {
-    const { now } = this.now
-    if (now !== null && session !== this.now.session)
-      this.turnsTo({ ...now, ...this.sessions.placed(session) })
+    const { now, session: own } = this.now
+    if (session === own) return
+    const placed = this.sessions.placed(session)
+    if (now !== null) return this.turnsTo({ ...now, ...placed })
+    this.here.goes(placed)
+    this.port.open(null, true)
   }
 
   /** They go back to the chat they wrote in before this one. */
@@ -226,8 +223,8 @@ export class SpotTalk {
   /** The person comes to Localix Code: it shows the chat they were at here, and this window goes to its place there. */
   private home(front: boolean): void {
     const { stage, session, now } = this.now
-    const leaves = this.sessions.leaves(stage === 'open' ? session : null)
-    const goes = this.here.home({ ...leaves, asked: front })
+    const open = stage === 'open' ? session : null
+    const goes = this.here.home({ ...this.sessions.leaves(open), asked: front })
     this.taken = goes?.session ?? null
     if (goes !== null) this.port.home(goes.session, this.sessions.homeOf(goes.session, now), front)
     if (stage === 'gone') this.set({ works: without(this.now.works, this.taken) })

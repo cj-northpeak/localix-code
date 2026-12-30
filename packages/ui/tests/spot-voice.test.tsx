@@ -19,10 +19,9 @@ import { SlotsProvider } from '../src/slots.tsx'
 import { spotKeys } from '../src/spot/spot-keys.ts'
 import { SpotTalk } from '../src/spot/spot-talk.ts'
 import type { Spoken } from '../src/spot/spot-voice.ts'
-import { letGo, useVoiceAround } from '../src/voice/voice-around.ts'
+import { useVoiceAround } from '../src/voice/voice-around.ts'
 import { VoiceProvider } from '../src/voice/voice-context.tsx'
 import { openPage } from './support/page.ts'
-import { QUIET } from './support/quiet-voice.ts'
 import { LOOK, machine, opened, shell, turns } from './support/spot.ts'
 
 const page = openPage()
@@ -179,17 +178,6 @@ test('the keys of an open menu are its own: Return picks there, and Escape shuts
   menu.remove()
   stop()
   expect(did).toEqual([])
-})
-
-test('let go before the microphone has opened it is off, but for who went to answer the system', () => {
-  const { voice, did } = voiced()
-  const opening = { ...QUIET, ...voice, phase: 'opening' } as const
-  letGo(opening, 400)
-  expect(did).toEqual(['cancel'])
-  letGo(opening, 5000)
-  expect(did).toEqual(['cancel'])
-  letGo({ ...opening, phase: 'listening' }, 5000)
-  expect(did).toEqual(['cancel', 'finish'])
 })
 
 const id = sessionId('s1')

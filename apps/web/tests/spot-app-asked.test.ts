@@ -141,3 +141,78 @@ test('a drop the desk knows for the Trash is asked about, whatever it is called'
   expect(said).toEqual(['Drop “note.txt” on “Next” in Safari?'])
   expect(at.of('act')).toHaveLength(1)
 })
+
+type Args = Readonly<Record<string, unknown>>
+/** The same desk, which answers some questions of its own accord. */
+const but = (at: ReturnType<typeof shell>, own: (what: string, args: Args) => unknown) => {
+  const { port, asked } = at
+  const ask = async (desk: number, what: string, args: Args = {}) => {
+    const answer = own(what, args)
+    if (answer === undefined) return port.ask(desk, what, args)
+    asked.push([what, args])
+    if (answer instanceof Error) throw answer
+    return answer
+  }
+  return { ...port, ask } as SpotShell
+}
+
+const tellsName = (what: string, { op, asked }: Args) =>
+  what === 'act' && op === 'select' && asked !== true
+    ? new Error('called: Delete Conversation')
+    : undefined
+const select = (value: string) => ({ op: 'select', ref: 'e3', epoch: '1', value }) as const
+
+test('a choice that deletes waits for the person, by the whole name of what is chosen', async () => {
+  const at = shell()
+  const no = page(but(at, tellsName), false)
+  await no.snapshot()
+  expect(no.act(select('Delete'))).rejects.toThrow('the person said no')
+  expect(at.of('act')).toEqual([])
+  // A part of the name is no way round it: the desk tells what it is called.
+  expect(no.act(select('Conversation'))).rejects.toThrow('the person said no')
+  expect(said).toEqual([
+    'Choose “Delete” in “Next” in Safari?',
+    'Choose “Delete Conversation” in “Next” in Safari?',
+  ])
+  const yes = page(but(at, tellsName), true)
+  await yes.snapshot()
+  await yes.act(select('Conversation'))
+  expect(at.of('act').at(-1)).toEqual(['act', { ...select('Delete Conversation'), asked: true }])
+})
+
+test('a key is asked about by what has the focus as it is pressed', async () => {
+  const at = shell()
+  const to = (role: string, name: string) =>
+    but(at, (what, { keys }) =>
+      what === 'keys' ? { pressed: (keys as string[]).length, at: { role, name } } : undefined,
+    )
+  const ran = () => at.of('keys').map(([, args]) => (args as Args)['keys'])
+  const app = page(to('button', 'Delete'), false)
+  await app.snapshot()
+  await app.act({ op: 'type', ref: 'e5', epoch: '1', value: 'cats' })
+  expect(app.keys(['Tab', 'Enter'], 0)).rejects.toThrow('1 of the keys is pressed already')
+  await Bun.sleep(0)
+  expect([said, ran()]).toEqual([['Press Return in Safari?'], [['Tab']]])
+  // In the next call too, though nothing was pressed by its name since.
+  expect(app.keys(['Space'], 0)).rejects.toThrow('the person said no')
+  const other = page(to('button', 'Next'), false)
+  expect(await other.keys(['Tab', 'Enter'], 0)).toBe(2)
+})
+
+test('what is chosen is still the same once they have answered', async () => {
+  const at = shell()
+  let names = ['a.txt']
+  const port = but(at, (what) => (what === 'chosen' ? { names, count: names.length } : undefined))
+  const app = appPage(
+    port,
+    SAFARI,
+    (words) => (said.push(words), (names = ['b.txt']), Promise.resolve(true)),
+    nothingKnown(),
+  )
+  const trash = { op: 'click', ref: 'menu:File › Move to Trash', epoch: 'menu' } as const
+  expect(app.act(trash)).rejects.toThrow('stale: what is chosen')
+  names = ['a.txt']
+  expect(app.keys(['Meta+Backspace'], 0)).rejects.toThrow('stale: what is chosen')
+  await Bun.sleep(0)
+  expect([at.of('press-command'), at.of('keys')]).toEqual([[], []])
+})

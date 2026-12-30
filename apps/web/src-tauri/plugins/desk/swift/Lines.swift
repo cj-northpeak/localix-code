@@ -22,9 +22,31 @@ struct Lines {
     private var all: [Line] = []
 
     static func text(of items: [Item], most: Int = most) -> String {
-        var lines = Lines()
-        for item in items { lines.add(item, 0) }
+        var lines = Lines(items)
+        // What lies over the rest is told first where not all has room: a page may have it at the end of its elements.
+        if lines.size(lines.all) > most {
+            var over: [Item] = []
+            let rest = lifted(items, &over)
+            if !over.isEmpty { lines = Lines(over + rest) }
+        }
         return lines.written(most)
+    }
+
+    private init(_ items: [Item]) {
+        for item in items { add(item, 0) }
+    }
+
+    /// The tree without its dialogs, which are put into `over`.
+    private static func lifted(_ items: [Item], _ over: inout [Item]) -> [Item] {
+        items.compactMap { item in
+            if item.role == "dialog" {
+                over.append(item)
+                return nil
+            }
+            var left = item
+            left.kids = lifted(item.kids, &over)
+            return left
+        }
     }
 
     private mutating func add(_ item: Item, _ depth: Int) {

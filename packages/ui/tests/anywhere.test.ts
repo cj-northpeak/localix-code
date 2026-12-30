@@ -51,6 +51,22 @@ test('the host is told each chord by its id, and again only as that one changes'
   ])
 })
 
+test('keys another app had are asked for again as they are chosen again', async () => {
+  const told: (string | null)[] = []
+  let isTaken = true
+  stop = takeAnywhereKeys((_, keys) => {
+    told.push(keys)
+    return isTaken ? Promise.reject(new Error('taken')) : Promise.resolve()
+  })
+  bindKey('new-anywhere', 'alt+cmd+l')
+  await turns()
+  isTaken = false
+  bindKey('new-anywhere', 'alt+cmd+l')
+  await turns()
+  bindKey('search', 'cmd+shift+p')
+  expect(told.slice(1)).toEqual(['alt+cmd+l', 'alt+cmd+l'])
+})
+
 test('the keys of Localix Wing are told while it is on, and given back as it goes off', async () => {
   const told: (readonly [string, string | null])[] = []
   stop = takeAnywhereKeys((id, keys) => Promise.resolve(told.push([id, keys])))

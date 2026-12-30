@@ -71,22 +71,27 @@ function only(labels: readonly string[], holds: (label: string) => boolean): num
 /** So short a word tells no answer from another. */
 const TELLS = 3
 
-/** Which of the answers was said; null, none for sure. */
-export function choiceIn(text: string, labels: readonly string[]): number | null {
+/** The answer said whole, or by its number: all that may give leave. */
+export function wholeChoiceIn(text: string, labels: readonly string[]): number | null {
   const said = meant(text).join(' ')
   if (said === '') return null
   const same = only(
     labels,
     (label) => bare(label) === bare(text) || meant(label).join(' ') === said,
   )
-  if (same !== null) return same
-  const row = rowIn(text, labels.length)
-  if (row !== null) return row
+  return same ?? rowIn(text, labels.length)
+}
+
+/** Which of the answers was said, by a part of its words too; null, none for sure. */
+export function choiceIn(text: string, labels: readonly string[]): number | null {
+  const whole = wholeChoiceIn(text, labels)
+  if (whole !== null) return whole
   const answer = answerIn(text)
   if (answer !== null) {
     const agrees = only(labels, (label) => answerIn(label) === answer)
     if (agrees !== null) return agrees
   }
+  const said = meant(text).join(' ')
   if (said.length < TELLS || meant(text).every((word) => AROUND.has(word))) return null
   return only(labels, (label) => ` ${bare(label)} `.includes(` ${said} `))
 }

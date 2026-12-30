@@ -26,6 +26,31 @@ struct PlaceTests {
     }
 }
 
+/// What a page draws over itself, by the way from the focus out to the page.
+struct DrawnTests {
+    private let page = Drawn.Step(role: "AXWebArea")
+    private let group = Drawn.Step(role: "AXGroup")
+    private let menu = Drawn.Step(role: "AXMenu")
+
+    @Test func theOutermostOverThePageIsTold() {
+        let dialog = Drawn.Step(role: "AXGroup", isDialog: true)
+        #expect(Drawn.outermost(of: [group, menu, group, page]) == 1)
+        #expect(Drawn.outermost(of: [group, menu, dialog, group, page, dialog]) == 2)
+        #expect(Drawn.outermost(of: [group, page]) == nil)
+        // One that is shut, and one of an app that has no page.
+        #expect(Drawn.outermost(of: [Drawn.Step(role: "AXMenu", height: 0), page]) == nil)
+        #expect(Drawn.outermost(of: [menu, Drawn.Step(role: "AXWindow")]) == nil)
+    }
+
+    @Test func aCommandOfAPagesMenuIsPressedWhileItIsSeen() {
+        let round = ["AXMenuItem", "AXMenu", "AXGroup", "AXWebArea", "AXGroup", "AXWindow"]
+        #expect(!Hand.isShut(in: round, height: 28) && Hand.isShut(in: round, height: 0))
+        // One of the system's is there only while its own window is; one with no menu round it is a window's.
+        #expect(Hand.isShut(in: ["AXMenuItem", "AXMenu", "AXButton", "AXWindow"], height: 22))
+        #expect(!Hand.isShut(in: ["AXMenuItem", "AXGroup", "AXWindow"], height: 22))
+    }
+}
+
 struct WantedTests {
     private func button(_ name: String, value: String? = nil) -> Item { Item(role: "button", name: name, value: value, ref: "e1") }
 

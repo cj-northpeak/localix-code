@@ -43,4 +43,12 @@ struct HandTests {
         #expect(some.names == ["a .txt", "b", "c"] && some.count == 9)
         #expect(Chosen() == Chosen(names: [], count: 0))
     }
+
+    /// The person is asked about a choice by its words, so that none is pressed by a part of them unsaid.
+    @Test func aChoiceThatIsPressedIsToldByItsWholeName() {
+        #expect(Hand.isToTell("Delete Conversation", wanted: "Conversation", asked: false, isCommand: false))
+        #expect(!Hand.isToTell("Copy Link", wanted: "copy  link", asked: false, isCommand: false))
+        #expect(Hand.isToTell("Delete", wanted: "Delete", asked: false, isCommand: true))
+        #expect(!Hand.isToTell("Delete", wanted: "Delete", asked: true, isCommand: true))
+    }
 }

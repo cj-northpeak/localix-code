@@ -32,6 +32,25 @@ test('a yes answers the question that stands, and other words are asked again', 
   expect([said, chat.prompts()]).toEqual([['yes'], []])
 })
 
+test('what was said to one question is no answer to the next', async () => {
+  const chat = await small(true)
+  await chat.draws('running', 'Delete it?')
+  await chat.speaks('Yes.')
+  await chat.draws('running', 'Send it?')
+  await chat.finishes('Yes.')
+  expect([said, chat.prompts()]).toEqual([[], []])
+  await chat.says('Yes.')
+  expect(said).toEqual(['yes'])
+})
+
+test('a message half said as a question comes stays a message', async () => {
+  const chat = await small(true)
+  await chat.speaks('Yes, and then')
+  await chat.draws('running', 'Delete it?')
+  await chat.finishes('Yes.')
+  expect([said, chat.prompts(), composer().draft.text]).toEqual([[], [], 'Yes, and then'])
+})
+
 test('the answers to a question are told to the voice while it stands, and not after', async () => {
   const chat = await small(true)
   expect(chat.likely()).toEqual(['yes', 'no', 'да', 'нет', 'не надо'])
@@ -76,6 +95,51 @@ test('it gives way to the hands, and is there again after the answer to a typed 
   expect(chat.starts()).toBe(2)
   const other = await small(false)
   expect(other.starts()).toBe(0)
+})
+
+const puts = (chat: Awaited<ReturnType<typeof small>>, insert: string) =>
+  act(async () =>
+    chat.field()?.dispatch({ changes: { from: 0, insert }, userEvent: 'input.paste' }),
+  )
+
+test('while it only waits the field is written in as ever, and the voice gives way', async () => {
+  const chat = await small(true)
+  expect([composer().voice.waits(), chat.field()?.state.readOnly]).toEqual([true, false])
+  await puts(chat, 'pasted')
+  expect([composer().draft.text, composer().voice.phase]).toEqual(['pasted', 'idle'])
+})
+
+test('who types elsewhere on the page keeps the keys there as the voice gives way', async () => {
+  const chat = await small(true)
+  const search = document.createElement('input')
+  document.body.append(search)
+  search.focus()
+  expect(composer().voice.waits()).toBe(true)
+  await act(async () => {
+    const event = new page.KeyboardEvent('keydown', { key: 'a', bubbles: true })
+    search.dispatchEvent(event as never)
+  })
+  expect([composer().voice.phase, document.activeElement === search]).toEqual(['idle', true])
+  expect(chat.starts()).toBe(1)
+})
+
+test('the first word has the field to itself', async () => {
+  const chat = await small(true)
+  await chat.hears('open')
+  expect([composer().voice.waits(), chat.field()?.state.readOnly]).toEqual([false, true])
+})
+
+test('a paste or an input method shuts one that waits before its words come, in a question too', async () => {
+  for (const how of ['paste', 'compositionstart', 'beforeinput', 'drop'] as const)
+    for (const asks of [false, true]) {
+      const chat = await small(true)
+      if (asks) await chat.draws('running', true)
+      expect([how, composer().voice.waits()]).toEqual([how, true])
+      await act(async () => {
+        document.body.dispatchEvent(new page.Event(how, { bubbles: true }) as never)
+      })
+      expect([how, asks, composer().voice.phase]).toEqual([how, asks, 'idle'])
+    }
 })
 
 /** Whether the page has the keys, as the person goes to another app and comes back. */
@@ -152,4 +216,47 @@ test('with the keyboard chosen it opens for a press alone, and sends nothing by 
   await act(async () => composer().voice.start())
   await act(async () => Bun.sleep(PAUSE_MS))
   expect(chat.types().at(-1)).toBe('voice.start')
+})
+
+test('over another app an answer is listened after with no keys, until they type in that app', async () => {
+  const chat = await small(true)
+  await chat.says('Fix it')
+  await goes(false)
+  await chat.draws('running')
+  await chat.draws('idle')
+  expect([chat.starts(), composer().voice.waits()]).toEqual([2, true])
+  chat.goesAside(true)
+  await chat.draws('idle')
+  expect([chat.starts(), composer().voice.phase]).toEqual([2, 'idle'])
+  // They come to the window: it was owed to them.
+  await goes(true)
+  expect([chat.starts(), composer().voice.waits()]).toEqual([3, true])
+})
+
+test('who speaks may type or point in the app under the window', async () => {
+  const chat = await small(true)
+  await chat.hears('put it')
+  await goes(false)
+  chat.goesAside(true)
+  await chat.draws('idle')
+  expect(composer().voice.phase).toBe('listening')
+  await goes(true)
+})
+
+const acts = () =>
+  act(async () => {
+    document.body.dispatchEvent(new page.Event('click', { bubbles: true }) as never)
+    await Bun.sleep(5)
+  })
+
+test('under a dialog of the small window nothing is listened after either', async () => {
+  const chat = await small(true)
+  const dialog = document.createElement('div')
+  dialog.setAttribute('aria-modal', 'true')
+  document.body.append(dialog)
+  await acts()
+  expect([chat.starts(), composer().voice.phase]).toEqual([1, 'idle'])
+  dialog.remove()
+  await acts()
+  expect([chat.starts(), composer().voice.waits()]).toEqual([2, true])
 })

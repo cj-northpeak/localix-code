@@ -26,18 +26,19 @@ interface AgainPorts {
 }
 
 export function again({ outline, act, reopen, changed }: AgainPorts) {
-  const now = async ({ role, name, of }: Read) => {
+  const now = async ({ role, name, of }: Read, isAgreed: boolean) => {
     if (name === '') return null
     const { elements, epoch } = await outline({ named: name })
     const alike = elements.filter((one) => one.role === role && one.name === name)
-    const found = alike.length > 1 ? alike.filter((one) => one.of === of) : alike
+    // What the person agreed to is of the very row they were told of, though one alone has such a button by now.
+    const found = isAgreed || alike.length > 1 ? alike.filter((one) => one.of === of) : alike
     const [one] = found
     return one === undefined || found.length > 1 ? null : { ref: one.ref, epoch }
   }
-  const late = async (control: Read) => {
+  const late = async (control: Read, isAgreed: boolean) => {
     const end = Date.now() + LATE_MS
     for (;;) {
-      const found = await now(control)
+      const found = await now(control, isAgreed)
       const left = end - Date.now()
       if (found !== null || left <= 0) return found
       await changed(Math.min(left, ANYWAY_MS))
@@ -50,7 +51,9 @@ export function again({ outline, act, reopen, changed }: AgainPorts) {
     } catch (error) {
       // Where a drag lets go is a ref too, of the same old outline.
       if (!isStale(error) || one.op === 'drag') throw error
-      const found = (await now(control)) ?? ((await reopen()) ? await late(control) : null)
+      const isAgreed = one.asked === true
+      const found =
+        (await now(control, isAgreed)) ?? ((await reopen()) ? await late(control, isAgreed) : null)
       if (found === null || (!anywhere && bookOf(found.epoch) !== bookOf(one.epoch))) throw error
       return act({ ...one, ...found })
     }

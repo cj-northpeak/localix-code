@@ -6,7 +6,7 @@ import { describe, expect, test } from 'bun:test'
 
 import type { Item, SessionId, SessionRow } from '@localix-code/contracts'
 
-import { answerOf, askedIn, faceOf, isLong, projectsOf, saysOf } from '../src/spot/spot-face.ts'
+import { askedIn, faceOf, isLong, projectsOf, saysOf, talkOf } from '../src/spot/spot-face.ts'
 
 const user = (words: string) =>
   ({ kind: 'user', echo: 'confirmed', parts: [{ kind: 'text', text: words }] }) as unknown as Item
@@ -61,9 +61,21 @@ describe('the line', () => {
 })
 
 describe('the answer', () => {
-  test('it is the last one alone, its steps with it for what they changed', () => {
-    const items = [user('a'), text('Old.'), user('b'), tool('Edit'), text('Done.')]
-    expect(answerOf(items)).toEqual(items.slice(3))
+  test('it stands in the whole talk, every question and step in its place', () => {
+    const items = [text('Hello.'), user('a'), text('Old.'), user('b'), tool('Edit'), text('Done.')]
+    expect(talkOf(items, false)).toEqual(items)
+  })
+
+  test('the question a talk began with is not said twice: the head says it, until there is another', () => {
+    const items = [user('a'), tool('Edit'), text('Done.')]
+    expect(talkOf(items, false)).toEqual(items.slice(1))
+    expect(talkOf([...items, user('b')], false)).toEqual([...items, user('b')])
+  })
+
+  test('a text for the app is drawn as one, so its words are not among the rest', () => {
+    const items = [user('a'), text('Old.'), user('Fix'), text('1| the cat')]
+    expect(talkOf(items, true)).toEqual(items.slice(0, 3))
+    expect(talkOf([user('Fix'), text('1| the cat')], true)).toEqual([])
   })
 
   test('the head says what was asked, the app’s chip left out', () => {

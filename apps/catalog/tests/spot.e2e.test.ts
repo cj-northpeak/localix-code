@@ -25,6 +25,15 @@ test('a question stands in the field’s place at once, under the line that can 
   await expect(page.getByRole('button', { name: 'Don’t' })).toBeVisible()
 })
 
+test('over a question the talk is a press on the line away', async ({ page }) => {
+  await opened(page, 'asks')
+  const said = page.locator('.lx-log').getByText('Everything is filled in')
+  await expect(said).toHaveCount(0)
+  await page.getByTitle('Show the session').click()
+  await expect(said).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Don’t' })).toBeVisible()
+})
+
 test('at work the window is one line, and typing gives it its field back', async ({ page }) => {
   await opened(page, 'working')
   const field = page.locator('.lx-composer-input')
@@ -35,9 +44,39 @@ test('at work the window is one line, and typing gives it its field back', async
   await expect(field).toHaveText('and the address')
 })
 
-test('a long answer opens at its top, and all of the talk behind what was asked', async ({
+test('all of the talk is there to scroll, and an answer is read from its beginning', async ({
   page,
 }) => {
+  await opened(page, 'whole')
+  const first = page.getByText('it registers the company as an employer')
+  const starts = page.locator('.lx-scroller')
+  const top = await starts.evaluate((node) => node.scrollTop)
+  expect(top).toBeGreaterThan(0)
+  await expect(page.getByText('And what do they need', { exact: false }).last()).toBeInViewport()
+  await expect(first).not.toBeInViewport()
+  await starts.hover()
+  await page.mouse.wheel(0, -1000)
+  await expect(first).toBeInViewport()
+})
+
+for (const state of ['whole-short', 'whole-fixed'])
+  test(`what was said before stands over the last answer: ${state}`, async ({ page }) => {
+    await opened(page, state)
+    await expect(page.getByText('it registers the company as an employer')).toBeInViewport()
+    await expect(page.locator('.lx-composer-input')).toBeVisible()
+  })
+
+test('a chat that is in no app asks here, and is answered by a press', async ({ page }) => {
+  await opened(page, 'other-runs')
+  const ask = page.getByRole('region', { name: /asks you$/ })
+  await expect(ask.getByText('Yes, proceed')).toBeVisible()
+  await ask.getByRole('button', { name: 'Fold' }).click()
+  await expect(ask).toHaveCount(0)
+  await page.getByRole('button', { name: /: Asks you$/ }).click()
+  await expect(ask).toBeVisible()
+})
+
+test('a long answer opens at its top', async ({ page }) => {
   await opened(page, 'long')
   const scroller = page.locator('.lx-scroller')
   await expect(scroller).toBeVisible()
@@ -48,8 +87,6 @@ test('a long answer opens at its top, and all of the talk behind what was asked'
   ])
   expect(sizes[0]).toBe(0)
   expect(sizes[1]).toBeGreaterThan(sizes[2] ?? 0)
-  await page.getByRole('button', { name: 'Whole Session' }).click()
-  await expect(page.locator('.lx-spot-open')).toHaveAttribute('data-whole', 'true')
 })
 
 test('another project is chosen in the window, and the next question is of it', async ({

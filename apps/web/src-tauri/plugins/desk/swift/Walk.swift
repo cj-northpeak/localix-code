@@ -12,6 +12,8 @@ struct Walk {
     private let mute: Bool
     private var limit = Limit(.milliseconds(2500), 6000)
     private var told = 0
+    /// An app may name one element under several others: it is told where it was met first.
+    private var met: Set<Node> = []
     /// So many controls are told of: a page that is read has room for no more, and one that is looked for may be the last.
     private let most: Int
     /// Words that are looked for: the walk is over once it has met them.
@@ -25,6 +27,8 @@ struct Walk {
     /// All of a window, after one the app has opened over it, which is to be answered first.
     mutating func whole(_ root: Node, of app: Node) {
         if let over = app.node(kAXFocusedWindowAttribute), over != root, over.flag(kAXModalAttribute) == true { window(over, over: true) }
+        // What a page has drawn over itself may stand at the end of all its elements.
+        if let over = Drawn.over(in: root.owner) { items += item(over, Sight(clip: root.frame, dialog: false, inPage: true)).map { [$0] } ?? [] }
         window(root, over: false)
     }
 
@@ -56,6 +60,8 @@ struct Walk {
         /// What of the screen it is seen through.
         var clip: CGRect?
         var dialog: Bool
+        /// That dialog says it keeps nobody from the rest.
+        var isLoose = false
         /// It stands in a page, and not in what a browser shows round one.
         var inPage = false
         var deep = 0
@@ -85,16 +91,20 @@ struct Walk {
     }
 
     private mutating func item(_ node: Node, _ sight: Sight) -> Item? {
-        guard !found, sight.deep < 80, told < most, limit.spend(), let facts = Facts(node), !Kids.frame.contains(facts.role),
+        guard !found, sight.deep < 80, told < most, limit.spend(), met.insert(node).inserted, let facts = Facts(node), !Kids.frame.contains(facts.role),
               !Self.buttons.contains(facts.subrole ?? "") else { return nil }
         // A menu in an open one tells of its commands before it is opened, and stands nowhere.
         if facts.role == kAXMenuRole, let frame = facts.frame, frame.height <= 1 { return nil }
         var sight = sight
         sight.deep += 1
         sight.inPage = sight.inPage || facts.role == "AXWebArea"
-        sight.dialog = sight.dialog || covers(facts, inPage: sight.inPage)
+        if !sight.dialog, covers(facts, inPage: sight.inPage) {
+            (sight.dialog, sight.isLoose) = (true, sight.inPage && facts.node.flag(kAXModalAttribute) != true)
+        }
+        // It lies over what it stands in, and is not cut by that.
+        if sight.inPage, facts.isDialog || facts.role == kAXMenuRole { sight.clip = page?.frame ?? sight.clip }
         var item = Item(role: Self.role(of: facts), name: facts.label)
-        (item.away, item.dialog) = (!sight.shows(facts.frame), sight.dialog)
+        (item.away, item.dialog, item.isLoose) = (!sight.shows(facts.frame), sight.dialog, sight.isLoose)
         if facts.role == "AXWebArea", page == nil { page = node }
         fill(&item, facts)
         if let wanted { found = wanted.isSaid(by: item) || (facts.role == "AXWebArea" && Self.says(wanted, page: node)) }

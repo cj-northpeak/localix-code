@@ -1,13 +1,14 @@
 /**
  * The pages: one that comes up gets the whole state (`snapshot`) and then the ops after it, and
  * the route it last showed; one that goes away is only forgotten (S22: closing a page never
- * cancels a turn or closes a session). Routes are remembered for the next run (`persist`).
+ * cancels a turn or closes a session), and with it the voice that was heard in it. Routes are remembered for the next run (`persist`).
  */
 import type { Route, ViewId } from '@localix-code/contracts'
 
 import { openSession } from './open.ts'
 import type { Tx } from './tx.ts'
 import { post } from './tx.ts'
+import { voicesLeft } from './voice.ts'
 
 export function remember(tx: Tx, view: ViewId, route: Route): void {
   tx.state = { ...tx.state, routes: { ...tx.state.routes, [view]: route } }
@@ -35,6 +36,7 @@ export function onViewClosed(tx: Tx, view: ViewId, returns: boolean): void {
     views: tx.state.views.filter((open) => open !== view),
     routes: returns ? tx.state.routes : routes,
   }
+  voicesLeft(tx, view)
 }
 
 export function onRoute(tx: Tx, view: ViewId, route: Route): void {

@@ -28,3 +28,10 @@ test('a noisy room is a room after a while, and a voice in it is still one', () 
 test('who speaks from the first moment is heard from the first gap between their words', () => {
   expect(hears([0.7, 0.7, 0.2, 0.7, ...quiet(3)])[0]).toBe('0')
 })
+
+test('one word said from the first moment goes, once it is quiet after it', () => {
+  const went = hears([0.7, 0.7, 0.7, 0.7, 0.7, ...quiet(30)])
+  expect([went.slice(0, 6), went.length]).toEqual([['0', '1', '2', '3', '4', '5'], 25])
+  // One that fades out does too.
+  expect(hears([0.7, 0.65, 0.58, 0.5, 0.42, 0.3, ...quiet(30)])[0]).toBe('0')
+})

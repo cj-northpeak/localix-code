@@ -63,14 +63,13 @@ export function First(props: {
     )
   // A question the agent did not take is in none of its turns, and still waits over the field.
   const words = titleOf(session) || look.spot.app.name
-  const talked = { asked: words, whole: read.whole, turn: read.turn }
   return (
     <SpotHead
       state={state}
       talk={talk}
       port={port}
       busy={answer.busy}
-      talked={session.items.length === 0 && face === 'fresh' ? null : talked}
+      asked={session.items.length === 0 && face === 'fresh' ? null : words}
       sessions={sessions}
       others={others}
       ask={ask}

@@ -41,7 +41,7 @@ struct Hand: Sendable {
         switch op {
         case "hover": await Pointer.move(to: try await point(of: node))
         case "type": return try await type(value, into: facts)
-        case "select": return try await select(value, in: facts)
+        case "select": return try await select(value, in: facts, asked: asked)
         case "click": try await click(facts)
         case "double":
             if await opens(node) { return nil }
@@ -95,8 +95,14 @@ struct Hand: Sendable {
 
     private static func isShut(_ command: Node) -> Bool {
         if Window.hasMenu(of: command.owner) { return false }
-        // One that a window draws itself is of no menu of the system's, and needs none open.
-        let round = command.upwards().compactMap { $0.string(kAXRoleAttribute) }
+        return isShut(in: command.upwards().compactMap { $0.string(kAXRoleAttribute) }, height: command.frame?.height ?? 0)
+    }
+
+    /// With no menu of the system's open: `round`, the roles it stands in, outwards.
+    static func isShut(in round: [String], height: CGFloat) -> Bool {
+        // A page draws its menus itself, and one that it has shut takes no place.
+        if round.contains("AXWebArea") { return height <= 1 }
+        // So may a window, with no menu round the command.
         return round.contains(kAXMenuRole) || !round.contains(kAXWindowRole)
     }
 
@@ -130,7 +136,7 @@ struct Hand: Sendable {
             try await toggle(facts, text)
             return nil
         }
-        if facts.role == kAXPopUpButtonRole { return try await select(text, in: facts) }
+        if facts.role == kAXPopUpButtonRole { return try await select(text, in: facts, asked: false) }
         let was = await off { Was(node) }
         if was.isNumber { return try await number(text, in: node) }
         if was.isDate {

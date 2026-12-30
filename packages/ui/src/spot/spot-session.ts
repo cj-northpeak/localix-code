@@ -8,6 +8,7 @@ import type { ChatStart, SessionId } from '@localix-code/contracts'
 import { harnessId, sessionId } from '@localix-code/contracts'
 
 import type { PageStore } from '../page/store.ts'
+import { startsOf } from '../wing/open-now.ts'
 import { isWritten } from './spot-fresh.ts'
 import type { SpotNow } from './spot-port.ts'
 
@@ -83,6 +84,13 @@ export class SpotSessions {
     return known === undefined || known.cwd === '' ? null : known.cwd
   }
 
+  /** What a new chat is made of to be of the same agent and model as that one; nothing known of it, nothing. */
+  like(id: SessionId | null): Partial<SpotNow> {
+    const chat = id === null ? undefined : this.store.snapshot().view.open[id]
+    if (chat === undefined) return {}
+    return { harness: chat.harness?.id ?? null, options: startsOf(chat.options) }
+  }
+
   /** A chat with the project it is in. */
   placed(session: string): Partial<SpotNow> & { readonly session: string } {
     const folder = this.folderOf(session)
@@ -131,12 +139,13 @@ export class SpotSessions {
     this.store.host.post({ type: 'route', route: { kind: 'session', session: id } })
   }
 
-  /** Something is asked in it: it is a chat from now, and the next one is another. */
-  used(): void {
-    if (this.talk !== null || this.spare === null) return
+  /** Something is asked in it: it is a chat from now, and the next one is another. Whether it was a new one. */
+  used(): boolean {
+    if (this.talk !== null || this.spare === null) return false
     this.talk = this.spare
     this.wasOpen = true
     this.spare = null
+    return true
   }
 
   leave(): void {
@@ -174,10 +183,13 @@ export class SpotSessions {
     if (this.asked !== null && Date.now() - this.asked < MADE_MS) return
     const of = madeOf(this.wanted)
     if (this.spare !== null && this.made === of) return
+    const had = this.spare !== null
     this.drop()
     this.made = of
     this.asked = Date.now()
     askFor(this.store, this.wanted)
+    // Nothing is asked in one that is gone.
+    if (had) this.changed()
   }
 
   private heard(): void {
@@ -191,9 +203,11 @@ export class SpotSessions {
     const came = this.asked !== null && 'session' in route ? route.session : null
     if (came !== null && !this.known.has(came) && view.open[came]) {
       this.known.add(came)
-      this.spare = came
       this.asked = null
-      this.changed()
+      this.spare = came
+      // One of what was open before is nobody's: another is made in its place.
+      if (this.wanted === null || this.made === madeOf(this.wanted)) this.changed()
+      else this.drop()
     }
     this.make()
   }

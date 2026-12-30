@@ -19,7 +19,7 @@ const NO_ITEMS = [] as const
 
 export function AskAloud(props: { readonly session: SessionId; readonly children: ReactNode }) {
   const said: Said = useRef(() => 'taken')
-  const voice = useDictation(useRef<MessageField>(null), NOTHING, NO_NAMES, said)
+  const voice = useDictation(useRef<MessageField>(null), NOTHING, NO_NAMES, { said })
   const free = useHandsFree({
     session: props.session,
     items: NO_ITEMS,

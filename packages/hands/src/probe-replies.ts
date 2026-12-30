@@ -34,6 +34,7 @@ function control(value: unknown): Control {
     name: str(value, 'name'),
     ...(typeof value['says'] === 'string' ? { says: value['says'] } : {}),
     ...(value['dialog'] === true ? { dialog: true } : {}),
+    ...(value['loose'] === true ? { loose: true } : {}),
     ...(value['away'] === true ? { away: true } : {}),
     ...(typeof value['of'] === 'string' ? { of: value['of'] } : {}),
     ...(typeof value['to'] === 'string' ? { to: value['to'] } : {}),

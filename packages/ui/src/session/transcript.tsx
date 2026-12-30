@@ -20,7 +20,7 @@ import { Fragment, useEffect, useMemo, useRef } from 'react'
 import { Icon } from '../icons/icon.tsx'
 import { liveError } from '../lib/live-error.ts'
 import type { Row } from '../lib/rows.ts'
-import { lastAnswer } from '../lib/rows.ts'
+import { answerStart, lastAnswer } from '../lib/rows.ts'
 import type { RowsMemo } from '../lib/rows-memo.ts'
 import { rowsAfter } from '../lib/rows-memo.ts'
 import { RUNNING } from '../lib/session-facts.ts'
@@ -72,6 +72,9 @@ function useRows(
     return memo.current.rows
   }, [items, launches, anchors])
 }
+
+/** The row of what stands for the last answer. */
+const LAST = 'last'
 
 /** Where the last turn's summary goes: after every row. */
 const END = 'end'
@@ -190,14 +193,69 @@ function Jump({ away, jump }: { readonly away: boolean; readonly jump: () => voi
   )
 }
 
+/** The rows, each finished turn's changes after it. */
+function Rows(props: {
+  readonly rows: readonly Row[]
+  readonly changes: ReadonlyMap<string, TurnChanges>
+  /** The live failure, said over the composer and not here. */
+  readonly failure: ItemId | undefined
+  readonly settled: ReadonlySet<ItemId>
+  readonly answer: ItemId | null
+}) {
+  const { rows, changes, failure, settled, answer } = props
+  return (
+    <>
+      {rows.map((row) => (
+        <Fragment key={row.id}>
+          {placed(changes.get(row.id))}
+          {row.id === failure ? null : (
+            <RowView row={row} fresh={!settled.has(row.id)} last={row.id === answer} />
+          )}
+        </Fragment>
+      ))}
+      {placed(changes.get(END))}
+    </>
+  )
+}
+
+/** What stands under the last row: what the turn is at, and how it ended. */
+function End(props: {
+  readonly session: SessionView
+  readonly icon: string | null
+  readonly said: boolean
+}) {
+  const { turn, asks, harness, usage } = props.session
+  return (
+    <>
+      <TurnLine turn={turn} asking={asks.length > 0} />
+      <TurnFooter
+        state={turn.state}
+        since={turn.since}
+        icon={props.icon}
+        name={harness?.name ?? ''}
+        tokens={usage?.lastTurn ?? null}
+        said={props.said}
+      />
+    </>
+  )
+}
+
+/** The row the chat rests at; undefined, its end. */
+const restsAt = (isSmall: boolean, last: ReactNode, rows: readonly Row[]): string | undefined => {
+  if (!isSmall) return undefined
+  return last === null ? answerStart(rows) : LAST
+}
+
 export function Transcript(props: {
   readonly session: SessionView
   readonly icon: string | null
   readonly className?: string | undefined
   /** What a chat with nothing said shows in its middle (a new chat's own start). */
   readonly empty: ReactNode
+  /** What stands for the last answer, after every row (a small window's text for an app). */
+  readonly last?: ReactNode
 }) {
-  const { session, icon, className } = props
+  const { session, icon, className, last = null } = props
   const { small } = useSlots()
   const scroller = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
@@ -216,13 +274,18 @@ export function Transcript(props: {
   const settled = useSettledIds(session)
   const follow = useFollow(scroller, content, session.id, {
     firstId: rows[0]?.id,
-    from: small?.reads ?? 'end',
+    start: restsAt(small !== undefined, last, all),
   })
   const running = RUNNING[session.turn.state]
   const changes = useMemo(() => summariesByPlace(items, running), [items, running])
   // The live failure is said over the composer, with what can be done about it.
   const failure = liveError(items, !running && session.asks.length === 0)
-  const face = emptyFace(all.length, session.history, session.open, running)
+  const face = emptyFace(
+    all.length + (last === null ? 0 : 1),
+    session.history,
+    session.open,
+    running,
+  )
   const activity = useActivityHost(session.id)
   return (
     <ActivityProvider value={activity}>
@@ -238,28 +301,15 @@ export function Transcript(props: {
               count={rows.length}
             />
             {face.ask ? props.empty : null}
-            {rows.map((row) => (
-              <Fragment key={row.id}>
-                {placed(changes.get(row.id))}
-                {row.id === failure?.id ? null : (
-                  <RowView row={row} fresh={!settled.has(row.id)} last={row.id === answer} />
-                )}
-              </Fragment>
-            ))}
-            {placed(changes.get(END))}
-            {small ? null : (
-              <>
-                <TurnLine turn={session.turn} asking={session.asks.length > 0} />
-                <TurnFooter
-                  state={session.turn.state}
-                  since={session.turn.since}
-                  icon={icon}
-                  name={session.harness?.name ?? ''}
-                  tokens={session.usage?.lastTurn ?? null}
-                  said={all.length > 0}
-                />
-              </>
-            )}
+            <Rows
+              rows={rows}
+              changes={changes}
+              failure={failure?.id}
+              settled={settled}
+              answer={answer}
+            />
+            {last === null ? null : <div data-row-id={LAST}>{last}</div>}
+            {small ? null : <End session={session} icon={icon} said={all.length > 0} />}
           </div>
         </div>
         <Jump away={follow.away} jump={follow.jump} />

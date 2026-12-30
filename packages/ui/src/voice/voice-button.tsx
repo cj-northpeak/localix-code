@@ -1,10 +1,8 @@
 /**
- * The composer's microphone, the same in every host: a press begins to listen. Held, it listens for
- * as long as it is held. While the computer knows no language yet it asks which to bring first; where
+ * The composer's microphone, the same in every host: a press begins to listen, and goes on after it. Held, it
+ * listens for as long as it is held, and not after that though it had not opened yet. While the computer knows no language yet it asks which to bring first; where
  * a message cannot be spoken at all, it is not there.
  */
-import { useRef } from 'react'
-
 import { IconButton } from '../controls/button.tsx'
 import { VoiceDialog } from './voice-step.tsx'
 import type { Dictate } from './dictation.ts'
@@ -13,6 +11,26 @@ import { useVoice } from './voice-context.tsx'
 /** Held longer than this, it is held on purpose. */
 const HOLD_MS = 350
 
+/** Calls `over` as the press that begins with `down` ends one that was held, or is taken away by the system. The button
+ *  gives its place to the wave: the hand's leaving is heard by the window. */
+function followHold(down: Pick<PointerEvent, 'pointerId' | 'timeStamp'>, over: () => void): void {
+  const ends = new AbortController()
+  const { signal } = ends
+  const follow = (how: 'pointerup' | 'pointercancel', least: number): void =>
+    window.addEventListener(
+      how,
+      (event) => {
+        if (event.pointerId !== down.pointerId) return
+        ends.abort()
+        if (event.timeStamp - down.timeStamp > least) over()
+      },
+      { signal },
+    )
+  follow('pointerup', HOLD_MS)
+  // No press at all by then, however short.
+  follow('pointercancel', -1)
+}
+
 export function VoiceButton(props: {
   readonly voice: Dictate
   /** What it says when pointed at, where there is more to say than its name. */
@@ -20,7 +38,6 @@ export function VoiceButton(props: {
 }) {
   const { start, finish, asks, asked } = props.voice
   const here = useVoice()
-  const down = useRef<number | null>(null)
   if (here === null) return null
   const knows = here.view.languages.length > 0
   return (
@@ -31,14 +48,7 @@ export function VoiceButton(props: {
         {...(props.title === undefined ? {} : { title: props.title })}
         onPointerDown={(event) => {
           if (!knows || event.button !== 0) return
-          down.current = event.timeStamp
-          // The button gives its place to the wave: the hand's leaving is heard by the window.
-          const up = (left: PointerEvent): void => {
-            const held = down.current !== null && left.timeStamp - down.current > HOLD_MS
-            down.current = null
-            if (held) finish()
-          }
-          window.addEventListener('pointerup', up, { once: true })
+          followHold(event, finish)
           start()
         }}
         onClick={(event) => {

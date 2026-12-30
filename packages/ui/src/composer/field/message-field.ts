@@ -18,6 +18,7 @@ import { MARK } from '../draft-text.ts'
 import { usableDrag } from '../drop-data.ts'
 import { chipsAtFirst, chipsIn, chipsOf, hostOf, messageOf, placing } from './chips.ts'
 import { copiedAs, COPYING, keptIn } from './clip.ts'
+import type { VoiceInField } from './spoken.ts'
 import { SPEAKING, spokenIn, voiceOf } from './spoken.ts'
 import { awaitedIn, awaiting, came, WAY } from './way.ts'
 
@@ -54,8 +55,8 @@ export interface MessageField {
   /** Where the file `id` is awaited; null when it is not. */
   readonly awaitedAt: (id: string) => number | null
   readonly expect: (ids: readonly string[]) => void
-  /** A voice is heard at the caret, or no more. */
-  readonly speak: (on: boolean) => void
+  /** A voice waits or is heard at the caret; null, no more. */
+  readonly speak: (how: VoiceInField | null) => void
   /** Where its words stand; null while none is heard. */
   readonly spokenAt: () => number | null
   readonly present: (face: FieldFace) => void

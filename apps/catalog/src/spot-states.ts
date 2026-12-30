@@ -6,6 +6,8 @@ import type { VOICES } from '@localix-code/fixtures'
 import type { Look, SpotTold } from '@localix-code/ui'
 
 import { blank, chosen, FIXED, form, picture, POST, REPLY, SAYS, typed } from './spot-looks.ts'
+import type { Other } from './spot-others.ts'
+import { OTHERS } from './spot-others.ts'
 import { SETTINGS } from './spot-settings.ts'
 
 export interface SpotFrame {
@@ -36,8 +38,10 @@ export interface SpotFrame {
   readonly byVoice?: true
   /** The agent took a picture on its way. */
   readonly steps?: true
-  /** All of the talk is unfolded. */
-  readonly whole?: true
+  /** A chat of Localix Code that is in no app asks: that story's own question. */
+  readonly other?: Other
+  /** What was asked and answered in the chat before. */
+  readonly talked?: readonly (readonly [string, string])[]
   /** That picture is pressed. */
   readonly enlarges?: true
   /** The projects are open to choose from. */
@@ -66,6 +70,15 @@ export const opened = (at: Look, desk = 1): SpotTold => ({
   look: at,
   now: NOW,
 })
+
+/** What was said in a chat before. */
+const TALKED = [
+  ['Who is this form for?', 'For the tax office: it registers the company as an employer.'],
+  [
+    'Which papers does it want?',
+    'Three of them:\n\n- the certificate of the company\n- the lease of its office\n- a passport of each director',
+  ],
+] as const
 
 /** Two apps left while their agents work: the first one's goes on, the second one's is done since. */
 const LEFT = {
@@ -165,12 +178,26 @@ export const STATES: Readonly<Record<string, SpotFrame>> = {
     answer: [SAYS, SAYS, SAYS, SAYS].join('\n\n'),
   },
   whole: {
-    label: 'All of the talk',
+    label: 'All of the talk, scrolled from its last answer',
     told: opened(form),
-    press: 'Summarize',
-    answer: SAYS,
+    own: 'And what do they need from us by Friday?',
+    answer: [SAYS, SAYS].join('\n\n'),
     steps: true,
-    whole: true,
+    talked: TALKED,
+  },
+  'whole-short': {
+    label: 'A short answer, under what was said before',
+    told: opened(form),
+    own: 'Is the address right?',
+    answer: 'It is: the same one as on the last invoice.',
+    talked: TALKED,
+  },
+  'whole-fixed': {
+    label: 'A text for the app, under what was said before',
+    told: opened(typed),
+    press: 'Fix',
+    answer: FIXED,
+    talked: TALKED,
   },
   project: { label: 'Another project', told: opened(typed), project: true },
   reply: { label: 'A reply', told: opened(blank), press: 'Reply', answer: REPLY },
@@ -246,7 +273,6 @@ export const STATES: Readonly<Record<string, SpotFrame>> = {
     press: 'Summarize',
     answer: SAYS,
     steps: true,
-    whole: true,
     enlarges: true,
   },
   runs: {
@@ -280,6 +306,16 @@ export const STATES: Readonly<Record<string, SpotFrame>> = {
     ...LEFT,
     next: blank,
     asks: 'press',
+  },
+  'other-questions': OTHERS.questions,
+  'other-runs': OTHERS.runs,
+  'other-link': OTHERS.link,
+  'other-works': { ...LEFT, ...OTHERS.works },
+  'other-open': {
+    ...OTHERS.open,
+    told: opened(form),
+    press: 'Summarize',
+    answer: SAYS,
   },
   'refused-reads': { label: 'No leave to read yet', told: { kind: 'refused', why: 'reads' } },
   'refused-closed': { label: 'Left alone', told: { kind: 'refused', why: 'closed' } },

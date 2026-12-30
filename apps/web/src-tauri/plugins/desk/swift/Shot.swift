@@ -67,6 +67,10 @@ enum Shot {
         let shape = SCStreamConfiguration()
         shape.width = Int(frame.width * scale)
         shape.height = Int(frame.height * scale)
+        shape.ignoreShadowsSingleWindow = true
+        // Windows that hang on this one stand out of its frame, as the toolbar of a browser in full screen does. Drawn with it
+        // they shrink the picture until all is in, and every place in it stands elsewhere.
+        if #available(macOS 14.2, *) { shape.includeChildWindows = false }
         shape.showsCursor = false
         let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: shape)
         let place = field.map { $0.offsetBy(dx: -frame.minX, dy: -frame.minY).scaled(by: scale) }

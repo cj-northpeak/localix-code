@@ -96,21 +96,46 @@ function afterStop(said: string): string | null {
   return afterStop(rest) ?? rest
 }
 
-/** Nothing but a word that stops. */
-export const isStop = (text: string): boolean => afterStop(bare(text)) === ''
+/** What people say right before a command, or after it: no part of what is to be done. */
+const INTERJECTIONS = wordsOf(
+  'no|oh|hey|ok|okay|please|well|so|um|uh|hmm|hm|ah',
+  'нет|ой|эй|ну|так|ок|окей|пожалуйста|а|ах|эм|хм|все|ні',
+)
+
+const PAUSE = /[.,!?;:—–…-]/u
+
+/** `text` from after the interjections it begins with; `parted`: with a pause between them and it, or with none of them. */
+function begun(text: string): { readonly said: string; readonly parted: boolean } {
+  const [all = '', word = '', gap = ''] = /^([\p{L}’']+)([^\p{L}\p{N}’']+)/u.exec(text) ?? []
+  if (!INTERJECTIONS.has(bare(word))) return { said: text, parted: true }
+  const next = begun(text.slice(all.length))
+  const isLast = next.said.length === text.length - all.length
+  return isLast ? { said: next.said, parted: PAUSE.test(gap) } : next
+}
+
+const isInterjection = (text: string): boolean =>
+  bare(text)
+    .split(' ')
+    .every((word) => word === '' || INTERJECTIONS.has(word))
 
 /** Said to a question: not an answer to it, but an end to the work it is asked for. */
 export const isHalt = (text: string): boolean => isAmong(text, HALTS)
 
 /** Said to an agent at work. "Stop, use the other file" stops it, and what comes after the pause is the next message; with no
- *  pause to part them ("stop the server") it stops too, and the message is all of it. Null, it was no stop. */
+ *  pause to part them ("stop the server") it stops too, and the message is all of it. Interjections may stand before the word;
+ *  with no pause after them it is to be said by itself ("no stop signs" is no command). Null, it was no stop. */
 export function stopIn(text: string): { readonly rest: string } | null {
-  const rest = afterStop(bare(text))
+  const { said, parted } = begun(text.trim())
+  const rest = afterStop(bare(said))
   if (rest === null) return null
-  if (rest === '') return { rest: '' }
-  const cut = /^[^.,!?;:—–…-]*[.,!?;:—–…-]+\s*/u.exec(text.trim())?.[0] ?? ''
-  return { rest: isStop(cut) ? text.trim().slice(cut.length) : text.trim() }
+  if (isInterjection(rest)) return { rest: '' }
+  const cut = /^[^.,!?;:—–…-]*[.,!?;:—–…-]+\s*/u.exec(said)?.[0] ?? ''
+  if (afterStop(bare(cut)) === '') return { rest: said.slice(cut.length) }
+  return parted ? { rest: said } : null
 }
+
+/** Nothing but a word that stops. */
+export const isStop = (text: string): boolean => stopIn(text)?.rest === ''
 
 /** Short answers as they are most often said: told to the computer ahead, it hears one word better. */
 export const EXPECTED = {

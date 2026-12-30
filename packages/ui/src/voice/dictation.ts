@@ -39,6 +39,7 @@ export interface Dictate {
   readonly phase: VoicePhase
   /** `alone`: it opens by itself; `spares`: for long, so a page sends what is said and no silence. */
   readonly start: (alone?: boolean, spares?: boolean) => void
+  /** What was said goes on to its last words; before the microphone has opened that is nothing, and it is dropped. */
   readonly finish: () => void
   readonly cancel: () => void
   /** Ends it at once, and what was heard until then stays in the message. */

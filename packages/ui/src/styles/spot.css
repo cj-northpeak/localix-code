@@ -89,11 +89,6 @@ html:not([data-card]) .lx-spot::after {
   display: none;
 }
 
-/* An answer alone: its steps are behind the press on what was asked. */
-.lx-spot-open:not([data-whole]) .lx-row:has(> .lx-activity-chain, > .lx-activity-line) {
-  display: none;
-}
-
 .lx-spot-line {
   display: flex;
   align-items: center;
@@ -150,16 +145,17 @@ html:not([data-card]) .lx-spot::after {
 
 .lx-spot-open .lx-log {
   min-height: 0;
-  padding-block-end: var(--lx-space-2);
-}
-
-/* What goes on under the field's row fades there, and the last line stands clear of it. */
-.lx-spot-open[data-face='answer'] .lx-scroller {
-  mask-image: linear-gradient(to top, transparent, black var(--lx-space-4));
-}
-
-.lx-spot-open[data-face='answer'] .lx-log {
   padding-block-end: var(--lx-space-4);
+}
+
+/* What goes on under the first line or the field's row fades there, and its first and last lines stand clear of it. */
+.lx-spot-open .lx-scroller {
+  mask-image: linear-gradient(
+    to top,
+    transparent,
+    black var(--lx-space-4) calc(100% - var(--lx-space-4)),
+    transparent
+  );
 }
 
 .lx-spot .lx-dock {
@@ -526,6 +522,11 @@ html:not([data-card]) .lx-spot::after {
   border-block-end: 1px solid var(--lx-line-soft);
 }
 
+/* A chat's title is longer than an app's name, and only its project stands behind it. */
+.lx-spot-ask .lx-spot-app {
+  max-width: 75%;
+}
+
 .lx-spot-ask + .lx-spot-folded {
   border-block-start: 1px solid var(--lx-line-soft);
 }
@@ -612,16 +613,8 @@ button.lx-spot-switch:active,
   padding-inline: var(--lx-space-2) 0;
 }
 
-/* A text for the app, as tall as it is up to a height it scrolls from. */
-.lx-spot-result {
-  max-height: var(--lx-spot-most);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
 .lx-spot-text {
   margin: 0;
-  padding: var(--lx-space-4) var(--lx-space-5);
   font-size: var(--lx-text-lg);
   line-height: var(--lx-leading-title);
   white-space: pre-wrap;

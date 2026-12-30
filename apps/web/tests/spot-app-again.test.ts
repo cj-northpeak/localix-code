@@ -96,3 +96,24 @@ test('over another app of the person’s a panel opens once they have said so', 
   expect(await press(true)).toEqual({})
   expect(words).toEqual(Array(2).fill('Open the menu bar’s panel here?'))
 })
+
+const send = (of: string) => ({ ref: 'e21', role: 'button', name: 'Send', of })
+
+test('one agreed to for a row is not pressed in another that has the same button', async () => {
+  const at = redrawn('app')
+  at.now.elements = [send('Ada'), { ...send('Bob'), ref: 'e22' }]
+  const mail = appPage(
+    at.port,
+    SAFARI,
+    () => {
+      // Ada's row has gone meanwhile, and Bob's stands alone.
+      at.now.elements = [{ ...send('Bob'), ref: 'e30' }]
+      return Promise.resolve(true)
+    },
+    nothingKnown(),
+  )
+  await mail.snapshot()
+  expect(mail.act({ op: 'click', ref: 'e21', epoch: '1.1' })).rejects.toThrow('stale')
+  await Bun.sleep(1700)
+  expect(at.acts()).toEqual(['e21'])
+})

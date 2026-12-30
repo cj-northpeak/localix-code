@@ -8,16 +8,6 @@ import { useEffect, useRef } from 'react'
 import { useSlots } from '../slots.tsx'
 import type { Dictate } from './dictation.ts'
 
-/** A microphone that has not opened for so long waits for the person: the system asks them whether it may. */
-const ASKS_MS = 1000
-
-/** The key was let go, held for `ms`. Before the microphone has opened nothing was said yet; but who let go to
- *  answer the system speaks after that, and ends it as any other voice. */
-export function letGo({ phase, finish, cancel }: Dictate, ms: number): void {
-  if (phase === 'listening') finish()
-  else if (phase === 'opening' && ms < ASKS_MS) cancel()
-}
-
 export function useVoiceAround(voice: Dictate, covered: boolean): void {
   const { small } = useSlots()
   const now = useRef(voice)
@@ -33,10 +23,11 @@ export function useVoiceAround(voice: Dictate, covered: boolean): void {
     if (covered) now.current.keep()
   }, [covered])
   const held = small?.held === true && !covered
-  const holds = useRef<number | null>(null)
+  const was = useRef(false)
   useEffect(() => {
     if (held) now.current.start()
-    else if (holds.current !== null) letGo(now.current, Date.now() - holds.current)
-    holds.current = held ? Date.now() : null
+    // Also where the microphone has not opened by then: nothing listens on after the key.
+    else if (was.current) now.current.finish()
+    was.current = held
   }, [held])
 }

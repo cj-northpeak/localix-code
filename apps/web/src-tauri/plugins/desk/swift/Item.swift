@@ -13,6 +13,8 @@ struct Item: Equatable, Sendable {
     var away = false
     /// It is in a question that lies over the window.
     var dialog = false
+    /// That question says of itself that it keeps nobody from the rest.
+    var isLoose = false
     var kids: [Item] = []
 
     /// What a person sets or presses, or picks of several.
@@ -118,6 +120,8 @@ struct Element: Encodable, Equatable, Sendable {
     let ref: String
     var role, name: String
     var dialog: Bool?
+    /// That dialog lies over the rest and leaves it in reach.
+    var loose: Bool?
     var away: Bool?
     /// Where several have the name, or it has none: the words of its row, or those before it.
     var of: String?
@@ -186,7 +190,7 @@ struct Element: Encodable, Equatable, Sendable {
     init?(_ item: Item) {
         guard let ref = item.ref, let role = item.role else { return nil }
         (self.ref, self.role, name) = (ref, role, item.name)
-        (dialog, away) = (item.dialog ? true : nil, item.away ? true : nil)
+        (dialog, loose, away) = (item.dialog ? true : nil, item.dialog && item.isLoose ? true : nil, item.away ? true : nil)
         guard item.name.isEmpty, Self.fields.contains(role), let value = item.value?.tidy, !value.isEmpty else { return }
         says = value.first(80)
     }
