@@ -14,6 +14,8 @@ struct Shown: Equatable, Sendable {
     let window: CGWindowID
     let frame: CGRect
     let width, height: Int
+    /// What of the screen the picture shows, where a menu that hangs out of the window is in it too.
+    var area: CGRect?
 }
 
 /// A picture of a window, a JPEG, and what of the screen it shows.
@@ -31,7 +33,8 @@ extension Shown {
         guard (at.width, at.height) == (width, height) else { throw Words("stale: that is a place of an older picture: take a `screenshot` again") }
         guard at.x >= 0, at.y >= 0, at.x < Double(width), at.y < Double(height) else { throw Words("the picture is \(width)x\(height), and that place is outside of it") }
         guard now == frame else { throw Words("stale: the window has moved or changed its size since the picture: take a `screenshot` again") }
-        return CGPoint(x: frame.minX + at.x * frame.width / Double(width), y: frame.minY + at.y * frame.height / Double(height))
+        let all = area ?? frame
+        return CGPoint(x: all.minX + at.x * all.width / Double(width), y: all.minY + at.y * all.height / Double(height))
     }
 }
 
@@ -47,6 +50,8 @@ extension Outline {
     /// The innermost one that can be pressed or set, from what stands on top there outwards.
     static func control(at point: CGPoint, in root: Node, _ app: Node, mute: Bool, _ refs: inout Refs) throws(Words) -> Element? {
         var found: AXUIElement?
+        let whose = Window.teller(of: app.owner, at: point)
+        let (isMenu, app) = (whose != app.owner, whose == app.owner ? app : Node(app: whose))
         let error = app.there { AXUIElementCopyElementAtPosition(app.raw, Float(point.x), Float(point.y), &found) }
         guard error == .success, let found else {
             guard error == .noValue else { throw Words("the app does not say what stands there: name a control") }
@@ -54,7 +59,7 @@ extension Outline {
         }
         let line = Node(found).upwards()
         // The picture was of this window: what another shows there was not in it.
-        guard root == app || line.contains(root) || line[0].node(kAXWindowAttribute) == root else { throw Words("covered: another window of the app lies over it") }
+        guard isMenu || root == app || line.contains(root) || line[0].node(kAXWindowAttribute) == root else { throw Words("covered: another window of the app lies over it") }
         var element: Element?
         for node in line {
             guard let facts = Facts(node), ![kAXWindowRole, kAXSheetRole, "AXWebArea"].contains(facts.role) else { break }

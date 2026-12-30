@@ -43,6 +43,7 @@ extension Front {
     /// `quiet`: the person is elsewhere, and is not to notice.
     private struct Manner: Decodable { var quiet: Bool? }
     private struct AgainAsk: Decodable { let any: Bool }
+    private struct PictureAsk: Decodable { var place: Where? }
     private struct AroundAsk: Decodable { var most: Int? }
 
     private func answer(_ what: String, _ args: Data, _ seen: Seen) async throws(Words) -> Data {
@@ -85,8 +86,13 @@ extension Front {
             guard ask.to == "view" else { return try Self.written(try await pane.scroll(ask.to, by: hand(seen, quiet: quiet))) }
             guard let node else { throw Words("to bring a control into view, its ref is needed") }
             return try Self.written(try await pane.show(node, by: hand(seen, quiet: quiet)))
+        case "seek": return try Self.written(try await seek(try Self.read(SeekAsk.self, args), in: seen, by: hand(seen, quiet: quiet)))
         case "chosen": return try Self.written(await chosen(seen))
-        case "picture": return try Self.written(try await picture(of: Bar.owners()))
+        case "picture":
+            if try Self.read(PictureAsk.self, args).place == .system { return try Self.written(try await picture(of: Bar.owners())) }
+            guard Access.sees else { throw Words("sees") }
+            guard let taken = await taken(marked: false) else { throw Words("unseen") }
+            return try Self.written(Pictured(taken))
         case "commands":
             let path = try Self.read(CommandsAsk.self, args).path
             let came = await off { () -> Result<Commands, Words> in
@@ -119,11 +125,11 @@ extension Front {
         // What the picture shows is known by where the window stood then.
         var point: CGPoint?
         if owners == nil, let at = ask.at { point = try await self.point(at) }
-        let (known, root, app) = (owners == nil ? refs : over, seen.root, (node: Node(app: seen.id), id: seen.app.bundleIdentifier ?? ""))
+        let (known, dock, root, app) = (owners == nil ? refs : over, isDockTold, seen.root, (node: Node(app: seen.id), id: seen.app.bundleIdentifier ?? ""))
         let (came, after) = await off { [point] () -> (Result<Outline, Words>, Refs) in
             var refs = known
             do throws(Words) {
-                if let owners { return (.success(Outline(of: owners, ask, &refs)), refs) }
+                if let owners { return (.success(Outline(of: owners, ask, dock: dock, &refs)), refs) }
                 if let point { return (.success(try Outline(at: point, in: root, app, mute: mute, &refs)), refs) }
                 return (.success(try Outline(of: root, app, ask, mute: mute, &refs)), refs)
             } catch { return (.failure(error), refs) }
@@ -140,11 +146,18 @@ extension Front {
     /// Where on the screen a place of the last picture is.
     private func point(_ at: At) async throws(Words) -> CGPoint {
         guard let shown else { throw Shown.none }
-        return try shown.point(at, now: await off { Window.frame(of: shown.window) })
+        let point = try shown.point(at, now: await off { Window.frame(of: shown.window) })
+        guard let (stood, id) = stood.map({ ($0, seen?.id ?? 0) }) else { return point }
+        let came = await off { () -> Result<Void, Words> in
+            do throws(Words) { return .success(try stood.check(point, in: id)) } catch { return .failure(error) }
+        }
+        try came.get()
+        return point
     }
 
     /// Does what changes the app, and goes on in the window that it brings.
     private func worked<T: Sendable>(_ seen: Seen, _ quiet: Bool, _ work: @MainActor (Hand) async throws(Words) -> T) async throws(Words) -> T {
+        leavesEdge()
         // What was meant for the app before is not done in this one.
         if isUnread { throw Words("moved: \(Look.App(seen.app).name) has come in front, and is what is worked in now: read it first") }
         await leads(seen, quiet: quiet)
@@ -172,8 +185,7 @@ extension Front {
         }
         guard let ref = ask.ref else {
             guard ask.op == "insert" else { throw Words("to \(ask.op.first(20)) a control, its ref is needed") }
-            try await hand.insert(ask.value ?? "", oneLine: oneLine)
-            return nil
+            return try await hand.insert(ask.value ?? "", oneLine: oneLine)
         }
         return try await act(ask, on: ref, of: refs, hand)
     }

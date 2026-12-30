@@ -75,12 +75,14 @@ struct Chord: Equatable, Sendable {
 
     /// Pressed and let go, in that app alone.
     func press(in app: pid_t) {
+        // An open menu has all the keys, and may be of a program that draws a part of the app's window.
+        let whose = Window.menus(of: app, among: Window.shown()).first?.owner ?? app
         let source = CGEventSource(stateID: .privateState)
         for down in [true, false] {
             let event = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: down)
             event?.flags = held
             if let text { event?.keyboardSetUnicodeString(stringLength: text.utf16.count, unicodeString: Array(text.utf16)) }
-            event?.postToPid(app)
+            event?.postToPid(whose)
         }
     }
 }

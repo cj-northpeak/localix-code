@@ -32,8 +32,12 @@ final class Front {
     private var picture: Task<Picture, Error>?
     /// Where the last picture that was shown was taken: a place in it can be pressed.
     private(set) var shown: Shown?
+    /// What stood in it then.
+    private(set) var stood: Stood?
     /// The controls of what the system shows over every app that an outline has named.
     var over = Refs("")
+    /// The Dock was brought by the pointer, and is told of in every outline of the system's place until something is done elsewhere.
+    var isDockTold = false
     /// Each app that is worked in, heard until its window is left.
     private var ears: [pid_t: Quiet] = [:]
     /// Which text is read: another one, or none, has another, and so has every other window there ever was: what an outline of
@@ -148,30 +152,38 @@ final class Front {
 
     private static let nothing = Result<Data, Words>.success(Data("null".utf8))
 
-    /// Takes the picture of the window it was read in, the one begun with the read first.
+    /// Takes the picture of the window it was read in, the one begun with the read first; the field that is written in is outlined.
     func shot(_ told: @escaping @MainActor (Data?) -> Void) {
         guard here != nil || seen != nil, Access.sees else { return told(nil) }
+        Task { told(await taken(marked: true)?.data) }
+    }
+
+    /// The window that is worked in, as it looks now; `marked`, with its field outlined. None, it was left meanwhile, or cannot be seen.
+    func taken(marked: Bool) async -> Picture? {
         let asked = turn
-        Task {
-            // What was done may have opened another window, and the one begun with the read is not of it.
-            let seen = try? await followed(asked)
-            guard asked == turn else { return told(nil) }
-            let (begun, field) = (picture, seen?.moved == true ? nil : here?.source.field)
-            picture = nil
-            guard let app = seen?.moved == true ? seen?.app : here?.app ?? seen?.app else { return told(nil) }
-            let isDesktop = await seen?.isDesktop() == true
-            var taking = begun
-            if taking == nil {
-                let (place, window) = await (field?.place ?? seen?.place, off { seen?.root.frame })
-                taking = isDesktop ? Reading.desktop(of: app, round: place) : Reading.picture(of: app, at: place, in: window)
-            }
-            let taken = try? await taking?.value
-            guard asked == turn, let taken else { return told(nil) }
-            if !isDesktop { await pictured(taken.shown.frame, asked) }
-            guard asked == turn else { return told(nil) }
-            shown = taken.shown
-            told(taken.data)
+        // What was done may have opened another window, and the one begun with the read is not of it.
+        let seen = try? await followed(asked)
+        guard asked == turn else { return nil }
+        let (begun, field) = (picture, seen?.moved == true || !marked ? nil : here?.source.field)
+        picture = nil
+        guard let app = seen?.moved == true ? seen?.app : here?.app ?? seen?.app else { return nil }
+        let isDesktop = await seen?.isDesktop() == true
+        let root = seen?.root
+        async let standing = off { isDesktop ? nil : root.map { Stood(in: $0) } }
+        var taking = marked ? begun : nil
+        if !marked { begun?.cancel() }
+        if taking == nil {
+            let (place, window) = await (field?.place ?? seen?.place, off { root?.frame })
+            taking = isDesktop ? Reading.desktop(of: app, round: place) : Reading.picture(of: app, at: marked ? place : nil, in: window)
         }
+        let taken = try? await taking?.value
+        let stands = await standing
+        guard asked == turn, let taken else { return nil }
+        if !isDesktop { await pictured(taken.shown.frame, asked) }
+        guard asked == turn else { return nil }
+        // Of another window than the one that was walked nothing is known.
+        (shown, stood) = (taken.shown, root == self.seen?.root ? stands : nil)
+        return taken
     }
 
     /// Puts the text; what was read is forgotten at once, but not the window that was looked at. `told` why it was copied instead.
@@ -201,8 +213,16 @@ final class Front {
         }
     }
 
+    /// The pointer goes back, and the Dock in.
+    func leavesEdge() {
+        guard isDockTold else { return }
+        isDockTold = false
+        Rest.isOver()
+    }
+
     func forget() {
         spend()
+        leavesEdge()
         (seen, led, from, isUnread) = (nil, nil, nil, false)
         (refs, over, shown) = (Refs(""), Refs("\(turn).over"), nil)
         for ear in ears.values { ear.stop() }

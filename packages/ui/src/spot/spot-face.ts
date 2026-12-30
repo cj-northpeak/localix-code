@@ -6,6 +6,8 @@
 import type { Item, SessionRow } from '@localix-code/contracts'
 
 import { basename, dirname, isTemporary } from '../lib/paths.ts'
+import { serverTool } from '../lib/tool-words.ts'
+import { windowTitle } from '../lib/window-face.ts'
 
 /** `works` is one line; the others are as tall as what they hold. */
 export type Face = 'fresh' | 'works' | 'asks' | 'answer'
@@ -38,11 +40,12 @@ const plain = (line: string): string =>
     .replaceAll(/[*_`~]+/g, '')
     .trim()
 
-/** What came last in the turn: a step by its title, words by their last line; null, nothing yet. */
+/** What came last in the turn: a step by its title, a tool's by a name a person would give it, words by their last line; null, nothing yet. */
 export function saysOf(items: readonly Item[]): string | null {
   const last = items.slice(lastAsked(items) + 1).findLast((item) => 'tool' in item || isSaid(item))
   if (last === undefined) return null
-  if ('tool' in last) return last.title
+  if ('tool' in last)
+    return windowTitle(last.title, last.input) ?? serverTool(last.title)?.name ?? last.title
   if (!('markdown' in last)) return null
   // A rule, a bare bullet or the end of a code block says nothing.
   return (

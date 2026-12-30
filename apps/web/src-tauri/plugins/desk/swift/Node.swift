@@ -142,7 +142,14 @@ struct Node: Hashable, @unchecked Sendable {
     }
 
     /// `other` is this one, or stands in it.
-    func holds(_ other: Node) -> Bool { other.upwards().contains(self) }
+    func holds(_ other: Node) -> Bool {
+        var (next, left) = (Optional(other), 64)
+        while let node = next, left > 0 {
+            if node == self { return true }
+            (next, left) = (node.node(kAXParentAttribute), left - 1)
+        }
+        return false
+    }
 
     // What it lets be done
 

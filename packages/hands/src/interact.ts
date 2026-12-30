@@ -126,7 +126,7 @@ async function done(call: Call, act: ControlAct): Promise<string> {
   let value = act.value
   if (act.to !== undefined) {
     const over = await find(call, act.to, act.op)
-    if ('why' in over) throw new Missed(act.to.trim(), over.why)
+    if ('why' in over) throw new Missed(from.ref, over.why)
     value = over.ref
   }
   const probe: ProbeAct = { op: act.op, ...from, ...(value === undefined ? {} : { value }) }
@@ -180,6 +180,7 @@ async function scrolled(call: Call, to: string): Promise<string> {
   if (way === undefined) return `Scrolled to ${at}.`
   if (!stand.moved)
     return `Nothing moved: this is the ${way === 'up' || way === 'top' ? 'top' : 'end'}.`
+  if (stand.of === 0) return `Scrolled ${way}.`
   return `Scrolled ${way}: now at screen ${(stand.at + 1).toFixed(1)} of ${stand.of.toFixed(1)}.`
 }
 
@@ -210,10 +211,15 @@ async function wholeText({ page, input }: Call): Promise<string | null> {
 }
 
 /** The page as the agent reads it now, and its snapshot's epoch. */
-async function state({ page, input }: Call): Promise<{ state: string; epoch: string | null }> {
-  const within = words(input['within'])
+async function state(call: Call): Promise<{ state: string; epoch: string | null }> {
+  const pane = words(call.input['within'])
   try {
-    const seen: Snapshot = await page.snapshot(within === '' ? undefined : { within })
+    // A part may be told by its name, as a control to press is.
+    const isNamed = pane !== '' && controlRef(pane) === null
+    const found = isNamed ? await byName(call.page, pane, 'hover') : { ref: pane }
+    if ('why' in found) throw new Error(found.why)
+    const within = found.ref === '' ? undefined : found.ref
+    const seen: Snapshot = await call.page.snapshot(within === undefined ? undefined : { within })
     return { state: outlineText(seen), epoch: seen.epoch }
   } catch (error) {
     return { state: `### Page\nThe page could not be read: ${message(error)}`, epoch: null }
@@ -270,7 +276,8 @@ async function typed(call: Call): Promise<boolean> {
   try {
     if (text !== '') {
       await page.type(text)
-      report.push(`Typed ${Array.from(text).length} characters.`)
+      const came = page.came?.() ?? null
+      report.push(`Typed ${Array.from(text).length} characters.${came === null ? '' : ` ${came}`}`)
     }
     if (keys.length > 0) {
       const delay = Math.min(num(input['key_delay_ms']) ?? DEFAULT_KEY_DELAY_MS, MAX_KEY_DELAY_MS)

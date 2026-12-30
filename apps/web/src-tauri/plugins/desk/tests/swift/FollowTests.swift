@@ -39,6 +39,10 @@ struct FollowTests {
         #expect(others.next(front: 9, [old], from: nil, touches: 3) == 9)
         #expect(others.next(front: 9, [old], from: 9, touches: 4) == 9)
         for stays in [nil, 5, getpid()] { #expect(others.next(front: stays, [new], from: nil, touches: 3) == nil) }
+        // It was in front before, and a control of an app behind it was pressed.
+        others.front = 9
+        #expect(others.next(front: 9, [old], from: nil, touches: 3) == nil && others.next(front: 9, [new, old], from: nil, touches: 3) == 9)
+        others.front = 5
         // Away from the talk they may swipe to another app with no click at all.
         others.isQuiet = true
         #expect(others.next(front: 9, [new, old], from: nil, touches: 3) == 9 && others.next(front: 9, [old], from: 9, touches: 4) == 9)
@@ -73,6 +77,17 @@ struct SightTests {
         #expect(Shot.window(among: [over, meant], field: nil, window: all)?.id == 2)
         #expect(Shot.window(among: [over, meant], field: CGRect(x: 610, y: 310, width: 20, height: 20), window: all)?.id == 1)
         #expect(Shot.window(among: [over], field: nil, window: all)?.id == 1)
+    }
+
+    @Test func aMenuIsSeenWithTheWindowItIsOpenOver() {
+        let menu = Int(CGWindowLevelForKey(.popUpMenuWindow))
+        let on = { (id: UInt32, owner: pid_t, layer: Int, x: CGFloat) in
+            Window(id: id, owner: owner, layer: layer, frame: CGRect(x: x, y: 0, width: 100, height: 100))
+        }
+        let one = on(1, 5, 0, 0)
+        // Its own, wherever it hangs; one of a program that draws a part of it; not one of another app, nor one elsewhere.
+        let all = [on(2, 5, menu, 150), on(3, 6, menu, 90), on(4, 7, menu, 90), on(5, 6, menu, 300), one, on(6, 7, 0, 20)]
+        #expect(Window.menus(of: 5, among: all).map(\.id) == [2, 3])
     }
 
     @Test func theDesktopIsPicturedWithNoWindowOfAnyApp() {

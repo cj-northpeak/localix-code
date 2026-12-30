@@ -53,12 +53,12 @@ export function wordFor({ ask, allowed, known, isSettings, readAs }: WordPorts) 
       const onto = readAs(value, epoch)
       return isSettings() || asksDrop(calledOf(onto)) ? allowedDrop(control, onto) : null
     }
-    const { role } = control
+    const { role, leads = false } = control
     // Rows of a list are only chosen; what would be pressed among them the desk tells by its name.
     if (op === 'select' && !LISTS.has(role)) return agreedChoice(control, value)
     const rule = isSettings() ? asksInSettings : asksFirst
     // One with no name may say what it is in other words.
-    if (!rule({ op, role, name: control.name || (control.says ?? '') })) return null
+    if (!rule({ op, role, name: control.name || (control.says ?? ''), leads })) return null
     const does = TURNED.has(role) ? 'Change' : 'Press'
     return allowed(`${does} ${calledOf(control)}`, does, () => ofWhat(control))
   }

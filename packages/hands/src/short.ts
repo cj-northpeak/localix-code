@@ -5,7 +5,7 @@
  * size, a terminal) is not in it, nor `list`, the tool's own call.
  */
 import type { KeyPrefix, TabWords } from './keys.ts'
-import { CHROMES, isTabWord, tabKey } from './keys.ts'
+import { CHROMES, tabKey, tabWords } from './keys.ts'
 import { distance, words } from './short-words.ts'
 
 type Action = Record<string, unknown>
@@ -75,6 +75,13 @@ function places(given: Given): string | string[] {
   return out.length === 1 ? (out[0] ?? '') : out
 }
 
+/** A corner of the screen, which only the system's own place has, is two words and one place. */
+function cornerOf({ tab, words: said }: Given): string | null {
+  const corner = said.join(' ')
+  const isCorner = /^(top|bottom) (left|right)$/i.test(corner)
+  return isCorner && tab?.toLowerCase() === 'system' ? corner : null
+}
+
 /** A verb that does one thing to the controls it names. */
 const pointer = (name: string, field: string, says: string): Verb => ({
   synopsis: `${name} [TAB] REF…`,
@@ -106,7 +113,10 @@ const VERBS: Readonly<Record<string, Verb>> = {
   click: pointer('click', 'click', 'click controls in order'),
   double: pointer('double', 'double_click', 'double-click'),
   right: pointer('right', 'right_click', 'right-click'),
-  hover: pointer('hover', 'hover', 'rest the pointer: a menu that opens on hover'),
+  hover: {
+    ...pointer('hover', 'hover', 'rest the pointer: a menu that opens on hover'),
+    build: (g) => action('interact', g, { hover: cornerOf(g) ?? places(g) }),
+  },
   drag: {
     synopsis: 'drag [TAB] REF REF',
     says: 'drag the first onto the second',
@@ -228,8 +238,11 @@ function read(name: string, row: Verb, rest: readonly string[], tabs: TabWords):
   const usage = (why: string) => new Error(`${name}: ${why}: ${row.synopsis}`)
   const { flags, kept, literal } = split(row, rest, usage)
   const [first = ''] = kept
-  const named = row.tab && isTabWord(first, tabs) && literal > 0 && kept.length > row.needs
-  const tab = named ? (kept.shift() ?? null) : null
+  const count = row.tab ? tabWords(kept.slice(0, literal), tabs) : 0
+  const isTab = count > 0 && kept.length - count >= row.needs
+  // Half of an app's name may be a tab too, and is not meant.
+  if (count > 1 && !isTab) throw usage('needs more')
+  const tab = isTab ? kept.splice(0, count).join(' ') : null
   if (kept.length < row.needs) throw usage('needs more')
   const isWord = /^[a-z]{3,}$/.test(first) && !KEYS.has(first)
   if (name === 'press' && tab === null && kept.length > 1 && isWord) {

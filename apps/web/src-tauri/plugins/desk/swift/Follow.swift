@@ -25,6 +25,8 @@ struct Before<Window: Equatable & Sendable>: Sendable {
 struct Others: Sendable {
     /// The app worked in.
     let app: pid_t
+    /// The one that was in front, which may be another: a control is pressed wherever its app stands.
+    var front: pid_t?
     let windows: Set<CGWindowID>
     let running: Set<pid_t>
     /// How many keys and clicks there had been, those it was done with too.
@@ -39,8 +41,10 @@ struct Others: Sendable {
         guard let front, front != app, front != getpid() else { return nil }
         if front == from { return front }
         let isUntouched = touches == self.touches
-        if isUntouched, !isQuiet { return front }
         let isNew = shown.first { $0.owner == front && $0.layer == 0 }.map { !windows.contains($0.id) } == true
+        // It stood there all the while.
+        if front == self.front, !isNew { return nil }
+        if isUntouched, !isQuiet { return front }
         return isNew && (isUntouched || !isQuiet) ? front : nil
     }
 }
@@ -87,7 +91,7 @@ extension Front {
             Before(at: root, front: app.node(kAXFocusedWindowAttribute), all: app.nodes(kAXWindowsAttribute, most: 100), quiet: quiet)
         }
         let others = quiet && !seen.app.isActive ? nil : Others(
-            app: seen.id, windows: Set(await off { Window.shown().map(\.id) }),
+            app: seen.id, front: NSWorkspace.shared.frontmostApplication?.processIdentifier, windows: Set(await off { Window.shown().map(\.id) }),
             running: Set(NSWorkspace.shared.runningApplications.map(\.processIdentifier)), touches: Paste.touches(), isQuiet: quiet
         )
         led = Led(before: before, others: others)
@@ -126,7 +130,7 @@ extension Front {
                     $0.activationPolicy == .regular && !others.running.contains($0.processIdentifier) && !$0.isTerminated
                 }
                 let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
-                guard starting || last.app.isHidden || (front != others.app && front != getpid()) else { return true }
+                guard starting || last.app.isHidden || (front != others.app && front != others.front && front != getpid()) else { return true }
                 await goesOver(last.turn)
                 return seen?.id != last.id
             }

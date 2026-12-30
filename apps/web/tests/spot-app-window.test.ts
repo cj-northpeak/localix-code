@@ -266,3 +266,53 @@ test('the system’s own place is a tab, where an icon opens, any other press wa
   expect(shot.text).toContain('Screenshot of the page (300x400).')
   expect(shot.text).not.toContain('A place in it')
 })
+
+test('the pointer rests at an edge of the screen, in the system’s own place alone', async () => {
+  const at = shell()
+  const tools = appWindow(at.port, 's1', placesOf())
+  const done = await tools.call({ action: 'steps', steps: ['hover system bottom'] })
+  expect(done.text).toContain('system: Pointed at "bottom"')
+  expect(at.of('act')[0]?.[1]).toMatchObject({ op: 'hover', value: 'bottom', place: 'system' })
+  const pressed = await tools.call({ action: 'interact', tab: 'system', click: 'top right' })
+  expect([pressed.isError, pressed.text.includes('only rests')]).toEqual([true, true])
+  expect(at.of('act')).toHaveLength(1)
+  const app = await tools.call({ action: 'interact', tab: 'app', hover: 'bottom' })
+  expect(app.text).toContain('no control is named "bottom"')
+})
+
+test('a picture is of the window alone, with nothing drawn on it', async () => {
+  const at = shell()
+  const done = await appWindow(at.port, 's1', placesOf()).call({ action: 'screenshot' })
+  expect(done.images).toHaveLength(1)
+  expect(at.of('picture')).toEqual([['picture', { place: 'app' }]])
+})
+
+test('a refusal says why, and only the head of a long window', async () => {
+  const at = shell()
+  const long = Array.from({ length: 200 }, (_, n) => `- button "Of many ${n}" [ref=e${n + 20}]`)
+  const port = {
+    ...at.port,
+    ask: async (desk: number, what: string, args?: Asked) => {
+      const reply = await at.port.ask(desk, what, args)
+      return what === 'outline' ? { ...(reply as object), outline: long.join('\n') } : reply
+    },
+  }
+  const tools = appWindow(port, 's1', placesOf())
+  const missed = await tools.call({ action: 'interact', click: 'Nowhere' })
+  expect(missed.text).toContain('no control is named "Nowhere"')
+  expect(missed.text.length).toBeLessThan(2200)
+  expect(missed.text).toMatch(/… \d+ more lines: `read` tells them/)
+  // It has not read the rest, which it is told as it asks.
+  expect((await tools.call({ action: 'interact' })).text).toContain('Of many 199')
+  const again = await tools.call({ action: 'interact', click: 'Nowhere' })
+  expect(again.text).toContain('no visible change')
+})
+
+test('a text of no control is looked for in the lists that draw only what is near', async () => {
+  const at = shell()
+  const app = page(at.port, true)
+  expect(await app.seek({ text: 'all the' })).toEqual({ found: 'folded', screens: 0 })
+  expect(at.of('seek')).toEqual([])
+  await app.seek({ text: 'Item 8432', ref: 'e4', epoch: '1' })
+  expect(at.of('seek')).toEqual([['seek', { text: 'Item 8432', ref: 'e4', epoch: '1' }]])
+})

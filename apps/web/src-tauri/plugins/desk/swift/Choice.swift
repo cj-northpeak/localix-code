@@ -35,7 +35,7 @@ extension Hand {
             let isCommand = [kAXButtonRole, kAXMenuItemRole, "AXLink"].contains(role)
             if isCommand, Self.isToTell(one.words, wanted: wanted, asked: asked, isCommand: true) { throw Self.called(one) }
             if await does(kAXPressAction, one.node) { return nil }
-            await Pointer.click(at: try await point(of: one.node))
+            try await press(one.node)
         }
         return nil
     }

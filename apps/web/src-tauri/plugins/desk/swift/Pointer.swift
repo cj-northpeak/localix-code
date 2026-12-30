@@ -9,16 +9,15 @@ enum Pointer {
 
     static var place: CGPoint { CGEvent(source: nil)?.location ?? .zero }
 
-    /// `times` presses at a point.
-    static func click(at point: CGPoint, _ button: CGMouseButton = .left, times: Int = 1) async {
-        let before = place
+    /// `times` presses at a point, once the pointer is there; then it is given `back`.
+    static func press(at point: CGPoint, _ button: CGMouseButton = .left, times: Int = 1, back before: CGPoint) async {
         let (down, up): (CGEventType, CGEventType) = button == .right ? (.rightMouseDown, .rightMouseUp) : (.leftMouseDown, .leftMouseUp)
-        await move(to: point)
         for time in 1 ... times {
             post(down, point, button, time)
             post(up, point, button, time)
         }
-        await giveBack(before, from: point)
+        await rests()
+        giveBack(before, from: point)
     }
 
     /// It stays there: what shows under a pointer goes with it.
@@ -40,30 +39,39 @@ enum Pointer {
         // What it is dropped on has a moment to see it.
         try? await Task.sleep(for: rest * 3)
         post(.leftMouseUp, to)
-        await giveBack(before, from: to)
+        await rests()
+        giveBack(before, from: to)
     }
 
-    /// Turns the wheel over a point, by so many points of the screen: down, where that is more than none.
-    static func wheel(at point: CGPoint, by down: Double) async {
-        let before = place
-        await move(to: point)
+    /// Turns the wheel under the pointer, by so many points of the screen: down, where that is more than none.
+    static func wheel(at point: CGPoint, by down: Double) {
         let by = Int32(max(-1_000_000, min(1_000_000, -down)))
         let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: by, wheel2: 0, wheel3: 0)
         event?.location = point
         event?.post(tap: .cghidEventTap)
-        await giveBack(before, from: point)
     }
 
-    private static func post(_ type: CGEventType, _ point: CGPoint, _ button: CGMouseButton = .left, _ time: Int = 1) {
+    /// Goes on against an edge of the screen, as a hand does: what hides there comes by that, and not by one move to it.
+    static func push(to point: CGPoint, by step: CGVector) async {
+        for _ in 0 ..< 12 {
+            post(.mouseMoved, point, by: step)
+            try? await Task.sleep(for: Self.step)
+        }
+    }
+
+    private static func post(_ type: CGEventType, _ point: CGPoint, _ button: CGMouseButton = .left, _ time: Int = 1, by step: CGVector = .zero) {
         let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: button)
         if type != .mouseMoved { event?.setIntegerValueField(.mouseEventClickState, value: Int64(time)) }
+        event?.setDoubleValueField(.mouseEventDeltaX, value: step.dx)
+        event?.setDoubleValueField(.mouseEventDeltaY, value: step.dy)
         event?.flags = []
         event?.post(tap: .cghidEventTap)
     }
 
+    private static func rests() async { try? await Task.sleep(for: rest) }
+
     /// The person may have it again already, and then it is left where they took it.
-    private static func giveBack(_ before: CGPoint, from point: CGPoint) async {
-        try? await Task.sleep(for: rest)
+    static func giveBack(_ before: CGPoint, from point: CGPoint) {
         let now = place
         guard abs(now.x - point.x) < 2, abs(now.y - point.y) < 2 else { return }
         CGWarpMouseCursorPosition(before)

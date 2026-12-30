@@ -30,10 +30,11 @@ function desks(comes: string | null = null) {
     return Promise.resolve({ epoch: '1.1', title: name, url: '', outline, elements })
   }
   const moved: number[] = []
+  const names = { go: 'notes' }
   const tools = appWindow({ ask, warn: () => undefined } as unknown as SpotShell, 's1', {
     under: () => apps,
     go: (app) => {
-      if (app !== 'notes') return Promise.reject(new Error(`no app is called ${app}`))
+      if (app !== names.go) return Promise.reject(new Error(`no app is called ${app}`))
       apps.push(NOTES)
       return Promise.resolve(NOTES)
     },
@@ -44,7 +45,7 @@ function desks(comes: string | null = null) {
     },
   })
   const call = async (input: Readonly<Record<string, unknown>>) => (await tools.call(input)).text
-  return { call, did, moved }
+  return { call, did, moved, names }
 }
 
 test('an app is opened by its name, and what is done next is done there', async () => {
@@ -62,6 +63,14 @@ test('the app before is still a tab by its name, in one call with the other', as
   const steps = ['open notes', 'click "Of Notes"', 'click safari "Of Safari"']
   await at.call({ action: 'steps', steps })
   expect(at.did).toEqual(['2 e1', '1 e1'])
+})
+
+test('an app is a tab by the name it was asked for by too', async () => {
+  const at = desks()
+  at.names.go = 'My Notes'
+  const steps = ['open My Notes', 'click My Notes "Of Notes"', 'click my notes "Of Notes"']
+  await at.call({ action: 'steps', steps })
+  expect(at.did).toEqual(['2 e1', '2 e1'])
 })
 
 test('one that is not there, or was never opened, is an error with what there is', async () => {

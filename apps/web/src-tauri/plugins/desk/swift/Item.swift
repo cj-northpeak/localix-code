@@ -15,6 +15,8 @@ struct Item: Equatable, Sendable {
     var dialog = false
     /// That question says of itself that it keeps nobody from the rest.
     var isLoose = false
+    /// It is a button as wide as a list, which leads on to what it names.
+    var leads = false
     var kids: [Item] = []
 
     /// What a person sets or presses, or picks of several.
@@ -123,6 +125,8 @@ struct Element: Encodable, Equatable, Sendable {
     /// That dialog lies over the rest and leaves it in reach.
     var loose: Bool?
     var away: Bool?
+    /// It is a line that leads on, and does nothing by itself.
+    var leads: Bool?
     /// Where several have the name, or it has none: the words of its row, or those before it.
     var of: String?
     /// What stands in a field that has no name to go by: a file's name is one, on a Mac.
@@ -191,6 +195,7 @@ struct Element: Encodable, Equatable, Sendable {
         guard let ref = item.ref, let role = item.role else { return nil }
         (self.ref, self.role, name) = (ref, role, item.name)
         (dialog, loose, away) = (item.dialog ? true : nil, item.dialog && item.isLoose ? true : nil, item.away ? true : nil)
+        leads = item.leads ? true : nil
         guard item.name.isEmpty, Self.fields.contains(role), let value = item.value?.tidy, !value.isEmpty else { return }
         says = value.first(80)
     }

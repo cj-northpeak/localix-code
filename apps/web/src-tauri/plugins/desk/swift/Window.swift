@@ -31,8 +31,23 @@ struct Window: Equatable, Sendable {
     }
 
     /// The app has a menu open.
-    static func hasMenu(of app: pid_t) -> Bool {
-        shown().contains { $0.owner == app && $0.layer == Int(CGWindowLevelForKey(.popUpMenuWindow)) }
+    static func hasMenu(of app: pid_t) -> Bool { !menus(of: app, among: shown()).isEmpty }
+
+    /// Who knows what of an app stands at a place: the app itself, or whose the menu over it is.
+    static func teller(of app: pid_t, at point: CGPoint) -> pid_t {
+        menus(of: app, among: shown()).first { $0.frame.contains(point) }?.owner ?? app
+    }
+
+    /// The menus an app has open. A part of its window may be drawn by a program of its own, whose the menu is then: one with no
+    /// window beside it.
+    static func menus(of app: pid_t, among all: [Window]) -> [Window] {
+        let menus = all.filter { $0.layer == Int(CGWindowLevelForKey(.popUpMenuWindow)) && !$0.isClear }
+        if menus.isEmpty { return [] }
+        let windows = all.filter { $0.layer == 0 }
+        return menus.filter { menu in
+            menu.owner == app || menu.owner != getpid() && !windows.contains { $0.owner == menu.owner }
+                && windows.contains { $0.owner == app && $0.frame.intersects(menu.frame) }
+        }
     }
 }
 

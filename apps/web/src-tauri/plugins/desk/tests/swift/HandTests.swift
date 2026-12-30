@@ -27,6 +27,15 @@ struct HandTests {
         #expect(stuck == 0.2)
     }
 
+    /// The buttons of a calculator take no text, and what a page draws may.
+    @Test func aTextGoesOnlyWhereAFieldMayTakeIt() {
+        #expect(Hand.takesText(in: ["AXTextArea", "AXWindow"], settable: false))
+        #expect(Hand.takesText(in: ["AXGroup", "AXWebArea", "AXWindow"], settable: false))
+        #expect(Hand.takesText(in: ["AXCell"], settable: true))
+        #expect(!Hand.takesText(in: ["AXGroup", "AXWindow"], settable: false))
+        #expect(!Hand.takesText(in: ["AXButton", "AXWindow"], settable: false))
+    }
+
     /// What a field shows is no proof: the file's address is.
     @Test func aFileIsCalledByItsAddress() {
         let file = URL(fileURLWithPath: "/tmp/one/note.txt")
@@ -50,5 +59,49 @@ struct HandTests {
         #expect(!Hand.isToTell("Copy Link", wanted: "copy  link", asked: false, isCommand: false))
         #expect(Hand.isToTell("Delete", wanted: "Delete", asked: false, isCommand: true))
         #expect(!Hand.isToTell("Delete", wanted: "Delete", asked: true, isCommand: true))
+    }
+
+    /// A phone number is shown in brackets, and that is what was asked for.
+    @Test func whatAFieldShowsIsToldFromWhatItWasGiven() {
+        #expect(Hand.Showing("line one\nline two", of: "line one\nline two\n") == .it)
+        let phone = Hand.Showing("(912) 345-6789", of: "9123456789")
+        #expect(phone.isTaken && phone.said == "It shows \"(912) 345-6789\".")
+        #expect(Hand.Showing("ABC-1", of: "abc1").isTaken)
+        for (shown, text) in [("1234", "12345"), ("", "abc"), ("12", "21"), ("!", "?")] { #expect(!Hand.Showing(shown, of: text).isTaken, "\(shown)") }
+    }
+
+    @Test func whatLiesOverAControlTakesThePressOfAPersonWhereThePageSaysSo() {
+        let (page, box) = ([Hand.Step(role: "AXWebArea"), Hand.Step(role: "AXWindow")], Hand.Step(role: "AXGroup"))
+        #expect(Hand.isCover([box] + page, of: [box, box] + page, isDressed: false))
+        // Its own drawing of a box, or the hint in a field.
+        #expect(!Hand.isCover([box] + page, of: [box, box] + page, isDressed: true))
+        // An app says what is drawn there, and not what a press goes to.
+        #expect(!Hand.isCover([Hand.Step(role: "AXStaticText"), Hand.Step(role: "AXWindow")], of: [box, Hand.Step(role: "AXWindow")], isDressed: false))
+        // A question over it is another thing.
+        let sheet = [box, Hand.Step(role: "AXSheet", isDialog: true), Hand.Step(role: "AXWindow")]
+        #expect(Hand.isCover(sheet, of: [box, Hand.Step(role: "AXWindow")], isDressed: true) && !Hand.isCover(sheet, of: sheet, isDressed: true))
+    }
+
+    @Test func aNumberHasItsPlaceOnTheTrack() {
+        let flat = CGRect(x: 100, y: 10, width: 120, height: 20), tall = CGRect(x: 0, y: 100, width: 20, height: 120)
+        #expect(Hand.place(of: 73, from: 0, to: 100, on: flat) == CGPoint(x: 183, y: 20))
+        // Up is more.
+        #expect(Hand.place(of: 0, from: 0, to: 1, on: tall) == CGPoint(x: 10, y: 210) && Hand.place(of: 5, from: 0, to: 1, on: tall) == CGPoint(x: 10, y: 110))
+        #expect(Hand.place(of: 5, from: 1, to: 1, on: flat) == nil && Hand.place(of: 0, from: 0, to: 1, on: .zero) == nil)
+    }
+
+    @Test func aDateIsTypedInTheOrderOfItsParts() throws {
+        let date = try #require(Hand.date("2027-02-08T18:05"))
+        let day = try #require(Parts(widths: [21, 20, 38]))
+        #expect(day.typed(date, isDayFirst: true) == ["08", "02", "2027"] && day.typed(date, isDayFirst: false) == ["02", "08", "2027"])
+        #expect(day.shown(date) == "2027-02-08")
+        #expect(Parts(widths: [38, 20, 21])?.typed(date, isDayFirst: false) == ["2027", "02", "08"])
+        #expect(Parts(widths: [16, 17, 31, 17, 17])?.typed(date, isDayFirst: true) == ["08", "02", "2027", "18", "05"])
+        let clock = try #require(Parts(widths: [17, 17, 20]))
+        #expect(!clock.hasDay && clock.typed(date, isDayFirst: true) == ["06", "05", "p"] && clock.shown(date) == "18:05")
+        #expect(Parts(widths: [17, 17])?.typed(try #require(Hand.date("00:30")), isDayFirst: true) == ["00", "30"])
+        // A day of summer told by the clock of winter, and the other way round, is the same day.
+        #expect(day.shown(date.addingTimeInterval(3600 - 18 * 3600 - 300)) == "2027-02-08" && day.shown(date.addingTimeInterval(-19 * 3600 - 300)) == "2027-02-08")
+        #expect(Parts(widths: []) == nil && Parts(widths: [17]) == nil)
     }
 }

@@ -17,12 +17,12 @@ const docs: DocsConfig = {
     {
       title: 'Apps and extensions',
       blurb: 'Each place you can open Localix Code, with what it needs and what it can do.',
-      pages: ['mac', 'web', 'phone', 'vscode', 'obsidian', 'figma', 'chrome'],
+      pages: ['mac', 'wing', 'web', 'phone', 'vscode', 'obsidian', 'figma', 'chrome'],
     },
     {
       title: 'Your work',
       blurb: 'Projects, work sessions and what you open beside an agent.',
-      pages: ['projects', 'terminals', 'files', 'board', 'browser', 'emulators'],
+      pages: ['projects', 'terminals', 'files', 'board', 'browser', 'emulators', 'voice'],
     },
     {
       title: 'Access and security',

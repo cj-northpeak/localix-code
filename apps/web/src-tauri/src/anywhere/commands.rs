@@ -18,7 +18,7 @@ const GONE: &str = "the window is no longer open";
 const MENU_MS: u64 = 15_000;
 
 /// The questions of the desk that a page may ask, and whether the app needs its keys for it.
-const ASKED: [(&str, bool); 13] = [
+const ASKED: [(&str, bool); 14] = [
     ("again", false),
     ("where", false),
     ("icon", false),
@@ -29,6 +29,7 @@ const ASKED: [(&str, bool); 13] = [
     ("chosen", false),
     ("shut", false),
     ("scroll", false),
+    ("seek", false),
     ("act", true),
     ("keys", true),
     ("press-command", true),

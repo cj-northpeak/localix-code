@@ -35,8 +35,26 @@ struct NamedTests {
     }
 
     @Test func oneThatRunsIsMeantBeforeOneThatIsInstalled() throws {
-        #expect(try meant("Visual Studio Code").process == 7 && meant("cod").process == 7)
+        #expect(try meant("Visual Studio Code").process == 7 && meant("visual").process == 7)
         #expect(try meant("Notes").process == nil)
+    }
+
+    /// `open Dock` once started Docker Desktop.
+    @Test func nothingIsStartedByAGuess() throws {
+        let docker = app("Docker Desktop", id: "com.electron.dockerdesktop")
+        let all = installed + [docker, app("Google Chrome", id: "com.google.Chrome")]
+        let meant = { (words: String, running: [Named]) throws(Words) in try Named.meant(by: words, running: running) { all } }
+        for running in [[], [app("Docker Desktop", id: "com.electron.dockerdesktop", process: 9)]] {
+            #expect(throws: Words("the Dock is no app to open: `hover system bottom` brings it, or `left` or `right` where it stands there")) {
+                try meant("Dock", running)
+            }
+        }
+        #expect(try meant("docker", []) == docker)
+        #expect(throws: Words("there is no app called \"Docke\" on this Mac; the closest: Docker Desktop: name one of them whole")) { try meant("Docke", []) }
+        #expect(throws: Words("there is no app called \"Chrome\" on this Mac; the closest: Google Chrome: name one of them whole")) { try meant("Chrome", []) }
+        // One that runs is only gone to.
+        #expect(try meant("chrome", [app("Google Chrome", id: "com.google.Chrome", process: 4)]).process == 4)
+        #expect(throws: Words("there is no app called \"Calender\" on this Mac; the closest: Календарь: name one of them whole")) { try meant("Calender", []) }
     }
 
     @Test func anExactNameIsMeantBeforeAPartOfAnother() throws {
@@ -49,7 +67,9 @@ struct NamedTests {
     }
 
     @Test func severalAreNamedAndNoneIsSaid() {
-        #expect(throws: Words("several apps are called so: Notes, Notes Export; name one of them whole")) { try meant("note") }
+        #expect(throws: Words("several apps are called so: Word Count, Word Processor; name one of them whole")) {
+            try Named.meant(by: "word", running: []) { [app("Word Count", id: "a.count"), app("Word Processor", id: "a.word")] }
+        }
         #expect(throws: Words("there is no app called \"Foo\" on this Mac")) { try meant("Foo") }
         #expect(throws: Words("an app is opened by its name")) { try meant(" .app") }
         // Two of one name are told apart by their ids.

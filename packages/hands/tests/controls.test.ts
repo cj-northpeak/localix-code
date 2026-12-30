@@ -215,3 +215,22 @@ test('a dialog that leaves the rest in reach hides none of it', () => {
   // One it has itself is the one that is meant.
   expect(named(docked, 'Close')).toEqual({ ref: 'e9' })
 })
+
+test('a control with no name is meant by what it is, where one alone is that', () => {
+  const search = { ref: 'e8', role: 'searchbox', name: '' }
+  const all = [...elements, search]
+  for (const name of ['Search', 'search field', 'searchbox', 'Search box']) {
+    expect(named(all, name, 'type')).toEqual({ ref: 'e8' })
+  }
+  // Words that only say it are no field, and a control of that name is meant before it.
+  expect(named([...all, { ref: 'e9', role: 'text', name: 'Search' }], 'Search', 'type')).toEqual({
+    ref: 'e8',
+  })
+  const button = { ref: 'e7', role: 'button', name: 'Search' }
+  expect(named([...all, button], 'Search')).toEqual({ ref: 'e7' })
+  expect(named([...all, { ...search, ref: 'e9' }], 'Search', 'type')).toMatchObject({ none: true })
+  // With a name of its own the outline's word is as good, to write in; a press is not guessed at.
+  const slider = { ref: 'e7', role: 'slider', name: 'Volume' }
+  expect(named([...elements, slider], 'slider', 'type')).toEqual({ ref: 'e7' })
+  expect(named([...elements, slider], 'slider')).toMatchObject({ none: true })
+})

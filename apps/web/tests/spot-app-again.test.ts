@@ -94,7 +94,7 @@ test('over another app of the person’s a panel opens once they have said so', 
   }
   expect(press(false)).rejects.toThrow('the person said no')
   expect(await press(true)).toEqual({})
-  expect(words).toEqual(Array(2).fill('Open the menu bar’s panel here?'))
+  expect(words).toEqual(Array(2).fill('Open “Clock” here?'))
 })
 
 const send = (of: string) => ({ ref: 'e21', role: 'button', name: 'Send', of })
@@ -116,4 +116,24 @@ test('one agreed to for a row is not pressed in another that has the same button
   expect(mail.act({ op: 'click', ref: 'e21', epoch: '1.1' })).rejects.toThrow('stale')
   await Bun.sleep(1700)
   expect(at.acts()).toEqual(['e21'])
+})
+
+const field = (ref: string) => ({ ref, role: 'searchbox', name: '' })
+
+test('a field with no name is found again by what it is and which of them it was', async () => {
+  const at = redrawn('app')
+  const press = async (before: readonly Asked[], after: readonly Asked[]) => {
+    at.now.elements = before
+    at.now.look = 1
+    const app = appPage(at.port, SAFARI, () => Promise.resolve(true), nothingKnown())
+    await app.snapshot()
+    at.now.elements = after
+    at.now.look = 2
+    return app.act({ op: 'type', ref: 'e2', epoch: '1.1', value: 'x' })
+  }
+  await press([field('e2')], [field('e7')])
+  await press([field('e1'), field('e2')], [field('e5'), field('e6')])
+  expect(at.acts().filter((ref) => ref !== 'e2')).toEqual(['e7', 'e6'])
+  // There are more of them now, and nobody knows which it is.
+  expect(press([field('e2')], [field('e5'), field('e6')])).rejects.toThrow('stale')
 })

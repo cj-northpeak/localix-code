@@ -34,7 +34,8 @@ struct Bar: Sendable {
     private static let patience: Float = 0.25
     private static let time = Duration.milliseconds(1200)
 
-    init(_ owners: [Owner], _ refs: inout Refs) {
+    /// `dock`: it is told of too, while it is out.
+    init(_ owners: [Owner], dock: Bool = false, _ refs: inout Refs) {
         let (icons, floats) = (Self.icons(of: owners), Self.floats(Window.shown()))
         var (open, whose) = ([Item](), [pid_t]())
         for (at, owner) in owners.enumerated() where !icons[at].isEmpty || owner.isNotices {
@@ -50,7 +51,8 @@ struct Bar: Sendable {
             .sorted { ($0.1.frame?.minX ?? 0) < ($1.1.frame?.minX ?? 0) }
             .map { owner, icon in Self.item(icon, of: owner, &refs) }
         self.open = whose
-        items = open + (line.isEmpty ? [] : [Item(role: "toolbar", name: "Menu bar", kids: line)])
+        let out = dock ? Dock().flatMap { $0.isOut(on: Front.screens()) ? $0.item(&refs) : nil } : nil
+        items = open + (out.map { [$0] } ?? []) + (line.isEmpty ? [] : [Item(role: "toolbar", name: "Menu bar", kids: line)])
     }
 
     /// The icons of each, asked side by side: most have none, and there are many to ask.
@@ -117,9 +119,10 @@ struct Bar: Sendable {
 @available(macOS 13, *)
 extension Outline {
     /// Of what the system shows over every app.
-    init(of owners: [Bar.Owner], _ ask: Ask, _ refs: inout Refs) {
+    /// `dock`: the agent has asked for it; by its name an item is found whenever it is out.
+    init(of owners: [Bar.Owner], _ ask: Ask, dock: Bool, _ refs: inout Refs) {
         if ask.named == nil { refs.begin() } else { refs.goOn() }
-        let bar = Bar(owners, &refs)
+        let bar = Bar(owners, dock: dock || ask.named != nil, &refs)
         self.init(bar.items, title: "macOS", url: "app://system", named: ask.named, epoch: refs.epoch)
     }
 }

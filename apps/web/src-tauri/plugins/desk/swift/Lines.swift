@@ -65,7 +65,7 @@ struct Lines {
         if !name.isEmpty { line += " \"\(name.first(isWords ? words : Self.name))\"" }
         for state in item.states where !isWords { line += " [\(state)]" }
         if let ref = item.ref, !Self.said.contains(role) { line += " [ref=\(ref)]" }
-        if !isWords, let value = item.value?.tidy, !value.isEmpty, value != name { line += ": \(value.first(Self.name))" }
+        if !isWords, let value = item.value, !value.tidy.isEmpty, value.tidy != name { line += ": \(value.shown.first(Self.name))" }
         return line
     }
 

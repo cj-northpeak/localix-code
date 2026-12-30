@@ -1,8 +1,10 @@
 /**
  * Readable titles and one-line subjects for `window` MCP tool calls (`open`, `interact`,
  * `screenshot`, `steps`, `list`, `close`, `guide`) so remote viewers see what the agent is doing
- * in the browser, files, or terminals without opening raw JSON.
+ * in the browser, files, or terminals without opening raw JSON. Its `app` tool's are in
+ * `app-face.ts`.
  */
+import { appSubject, appTitle, isAppTool } from './app-face.ts'
 
 type Input = Readonly<Record<string, unknown>>
 
@@ -151,8 +153,14 @@ function windowCall(title: string, input: string | null) {
   return record && action ? { record, action } : null
 }
 
+/** The input of a call of the `app` tool; null for another tool's. */
+const appCall = (title: string, input: string | null): Input | null =>
+  isAppTool(title.trim()) ? (parseInput(input) ?? {}) : null
+
 /** One-line subject for a `window` tool call, or null if the call is not one. */
 export function windowSubject(title: string, input: string | null): string | null {
+  const app = appCall(title, input)
+  if (app !== null) return appSubject(app)
   const call = windowCall(title, input)
   return call ? SUBJECTS[call.action](call.record) : null
 }
@@ -166,6 +174,8 @@ export function windowSummary(title: string, input: string | null): string | nul
 
 /** Friendly action title for a `window` tool call when its own title is generic; else null. */
 export function windowTitle(title: string, input: string | null): string | null {
+  const app = appCall(title, input)
+  if (app !== null) return appTitle(app)
   const call = windowCall(title, input)
   return call ? TITLES[call.action](call.record) : null
 }

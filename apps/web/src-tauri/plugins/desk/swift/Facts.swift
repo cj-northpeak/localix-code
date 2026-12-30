@@ -76,8 +76,14 @@ struct Facts: Sendable {
         guard !isSecret, isText || isToggle || Self.set.contains(role) || Self.dates.contains(role) else { return nil }
         let told = node.value(kAXValueAttribute)
         if isToggle { return Self.state(of: told) }
-        if let date = told as? Date { return Self.clock.string(from: date) }
+        if let date = told as? Date { return shown(date) }
         return Self.words(told) ?? (isText ? "" : nil)
+    }
+
+    /// No more of it than the field shows, where that can be told: a page has fields for a day alone and for a time alone.
+    private func shown(_ date: Date) -> String {
+        let parts = role == "AXDateTimeArea" ? Hand.parts(of: node) : []
+        return Parts(widths: parts.map { $0.frame?.width ?? 0 })?.shown(date) ?? Self.clock.string(from: date)
     }
 
     /// A date as the person's own clock has it, which is how one is set too.
@@ -111,6 +117,13 @@ extension String {
         let hidden: Set<Unicode.Scalar> = ["\u{200b}", "\u{200e}", "\u{200f}", "\u{feff}", "\u{2060}", "\u{fffc}"]
         return String(String.UnicodeScalarView(unicodeScalars.filter { !hidden.contains($0) }))
             .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+
+    /// On one line too, where the end of a line and a tab are told from a space: what was typed is read by it.
+    var shown: String {
+        split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map { line in
+            line.split(separator: "\t", omittingEmptySubsequences: false).map { String($0).tidy }.joined(separator: "⇥")
+        }.joined(separator: "⏎")
     }
 
     /// The first `most` UTF-16 units, and no half of a letter.

@@ -1239,7 +1239,16 @@ the person opens it, and off means nothing of it is there: no key taken or liste
 - **What the system shows over every app** (`system-page.ts`) is a second place its agent can name: the menu
   bar's icons and what they have open, Notification Centre and Control Centre. An icon of the bar is opened with no
   question, since that only shows something, but over another app than the one it was asked in only once the person says yes; a press in what it opened is asked as in any app: "Press “Clear All” in macOS?". A
-  question about a permission or a password is the person's alone, and a password manager's icon is not even told of.
+  question about a permission or a password is the person's alone, and a password manager's icon is not even told of. The Dock comes as a person brings it: the pointer
+  rests at an edge or a corner of the screen (`hover system bottom`, `plugins/desk/swift/Edge.swift`), and what is in it is told of while it is out. The pointer stays there for the next step, since the Dock goes
+  in as it leaves, then goes back to where the person had it, after 20 s at the latest. An item is pressed as an icon of the bar is.
+- **What its agent is told is what happened** (`plugins/desk/swift/Press.swift`, `Reach.swift`, `Stood.swift`). A control is pressed only where the person could press it: what another thing covers
+  is refused by the name of what lies over it, and one that goes from under the pointer is gone after three times, then told as moved. A place in a picture is pressed while what stood there in it
+  stands there still. "Not done" is said only of what is known to have failed; a thing done whose effect is not seen is told as that. A field that writes a text its own way, a phone number in brackets, has taken it, and the answer says what it shows.
+- **A press does all that a person's does.** A row of a sidebar is pressed and not only chosen; a pop-up opens with its app in front, and the keys go to its menu whoever draws it. A date is typed into
+  its parts, a number steps with the arrow keys where the app rounds what it is told. A ref holds as long as its control lives; one the app has drawn anew is found again by its role, its name and which of several it was.
+- **A row that is drawn only near what is in sight is found all the same** (`Seek.swift`): the list is turned to its beginning, and one in order is opened where the row would stand. It takes 8 seconds at most and then says that it did not look to the end. In Chrome such a list is not found yet.
+- **No app is opened by a guess** (`Named.swift`): a whole name, or whole first words that are one app's alone; else the answer has the closest names.
 - **A question stands in the field's place at once** (`hands-asked.tsx`, the chat's own `asks.tsx`), under
   the line that has Stop: "Press “Submit” in Safari?", with Don’t and the act. Escape is Don’t. No answer to it is heard in its first half second (`lib/meant.ts`): it comes up where
   another button may have stood, under a press already on its way.

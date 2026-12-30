@@ -48,6 +48,19 @@ describe('the line', () => {
     expect(saysOf([user('a'), text('First.\n\n- **Two** files `a.ts`')])).toBe('Two files a.ts')
   })
 
+  test('a step of a server’s tool is said by a name, never by its tool’s own', () => {
+    const uses = (input: unknown) =>
+      ({ ...tool('mcp__window__app'), input: JSON.stringify(input) }) as unknown as Item
+    expect(
+      saysOf([user('a'), uses({ action: 'steps', steps: ['open Calculator', 'click 3'] })]),
+    ).toBe('Use Calculator')
+    expect(saysOf([user('a'), uses({ action: 'open', app: 'Notes' })])).toBe('Use Notes')
+    expect(saysOf([user('a'), uses({ action: 'steps', steps: ['press Enter'] })])).toBe(
+      'Use an app',
+    )
+    expect(saysOf([user('a'), tool('mcp__tracker__create_issue')])).toBe('Create issue')
+  })
+
   test('a thought is not said, nor what was said to an older question', () => {
     expect(saysOf([user('a'), text('Old.'), user('b')])).toBeNull()
     expect(saysOf([user('a'), thought('hm')])).toBeNull()

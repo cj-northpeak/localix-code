@@ -21,7 +21,7 @@ struct OutlineTests {
         ])
         #expect(lines([form]) == """
         - form "Mail"
-          - textbox "Subject" [focused] [ref=e4]: Re: trip
+          - textbox "Subject" [focused] [ref=e4]: Re:⏎trip
           - checkbox "Urgent" [checked] [disabled] [ref=e5]
           - textbox "Password" [ref=e6]
           - text "Sent today"
@@ -166,7 +166,20 @@ struct OutlineTests {
         #expect(Item.role("AXScrollArea", nil) == nil)
     }
 
-    @Test func aRefHoldsForTwoOutlinesAndKeepsItsName() throws {
+    /// What was typed is read by it.
+    @Test func theEndOfALineAndATabAreToldFromASpace() {
+        let field = Item(role: "textbox", name: "Notes", value: "one  two\nthree\tfour \n", ref: "e1")
+        #expect(Lines.line(field, "textbox") == "textbox \"Notes\" [ref=e1]: one two⏎three⇥four⏎")
+        #expect(Lines.line(Item(role: "textbox", value: "\n", ref: "e1"), "textbox") == "textbox [ref=e1]")
+    }
+
+    @Test func aButtonAsWideAsAListLeadsOn() {
+        #expect(Walk.isLine(CGRect(x: 0, y: 0, width: 460, height: 42)) && !Walk.isLine(CGRect(x: 0, y: 0, width: 132, height: 24)))
+        #expect(Element(Item(role: "button", name: "About", ref: "e1", leads: true))?.leads == true)
+        #expect(Element(Item(role: "button", name: "Erase", ref: "e1"))?.leads == nil)
+    }
+
+    @Test func aRefHoldsForAsLongAsItsWindowAndKeepsItsName() throws {
         let (one, other) = (Node(app: 1), Node(app: 2))
         var refs = Refs("7")
         refs.begin()
@@ -181,11 +194,11 @@ struct OutlineTests {
             _ = refs.ref(for: Node(app: id))
         }
         #expect(try refs.node(ref, first) == one)
-        refs.begin()
-        #expect(throws: Words.self) { try refs.node(ref, first) }
-        refs.begin()
-        // It was out of sight for two of them, and is called as before.
-        #expect(refs.ref(for: one) == ref)
-        #expect(throws: Words("no control has the ref e99")) { try refs.node("e99", nil) }
+        // A question that lay over the window was read since: what stands under it is there still.
+        for _ in 0 ..< 3 { refs.begin() }
+        #expect(try refs.node(ref, first) == one && refs.ref(for: one) == ref)
+        #expect(throws: Words("stale: no control has the ref e99")) { try refs.node("e99", nil) }
+        // Another opening of the window has names of its own.
+        #expect(throws: Words("stale: the window was opened again since: read it")) { try refs.node(ref, "6.1") }
     }
 }

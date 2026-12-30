@@ -22,6 +22,7 @@ export class AppTabs {
   /** The tab used last, and the app the session was in then: asked in another one, that is meant. */
   private last: string | null = null
   private at: string | null = null
+  private readonly said = new Map<string, string>()
 
   /** `apps`: where the session is and has been, where it is now last; none, the person has taken it back. */
   constructor(
@@ -62,8 +63,9 @@ export class AppTabs {
     return { key: this.last }
   }
 
-  /** The session has gone to `now`, which is the tab used last. */
-  goes({ name }: { readonly name: string }): KeyedTab {
+  /** The session has gone to `now`, which is the tab used last. `said`: as it was asked for, which names it too. */
+  goes({ name }: { readonly name: string }, said?: string): KeyedTab {
+    if (said !== undefined) this.said.set(said.trim().toLowerCase(), name)
     this.at = this.last = name
     return { key: name }
   }
@@ -82,7 +84,9 @@ export class AppTabs {
   private named(wanted: string, now: AppUnder): string {
     if (isNamed(wanted, SYSTEM)) return SYSTEM
     if (isNamed(wanted, APP)) return now.name
-    const app = this.apps().find(({ name }) => isNamed(name, wanted))
+    const called = this.said.get(wanted.toLowerCase())
+    const isIt = (sought: string) => this.apps().find(({ name }) => isNamed(name, sought))
+    const app = isIt(wanted) ?? (called === undefined ? undefined : isIt(called))
     if (app !== undefined) return app.name
     throw new Error(
       `there is no tab \`${wanted}\`: the tabs are ${this.names.join(', ')}. \`open\` an app by its name`,

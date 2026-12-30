@@ -1,5 +1,6 @@
 // Which app is meant by a name: what it is called for a person, its file's name or its bundle's id, in any case. One that runs is
-// meant before one that is only installed, and a whole name before a part of one.
+// meant before one that is only installed, and a whole name before words of one. Nothing is started by a guess: one that does not
+// run is meant by its whole name, or by the words it begins with where no other app begins so.
 import AppKit
 
 @available(macOS 13, *)
@@ -29,19 +30,43 @@ struct Named: Equatable, Sendable {
     static func meant(by words: String, running: [Named], installed: () -> [Named]) throws(Words) -> Named {
         let said = plain(words)
         guard !said.isEmpty else { throw Words("an app is opened by its name") }
-        let fits: [(Named) -> Bool] = [
-            { plain($0.id) == said || $0.names.contains { plain($0) == said } },
-            { $0.names.contains { plain($0).hasPrefix(said) } },
-            { $0.names.contains { plain($0).contains(said) } },
-        ]
-        var there: [Named]?
-        for fit in fits {
-            if let one = try only(running.filter(fit)) { return one }
-            let all = there ?? installed()
-            there = all
-            if let one = try only(all.filter(fit)) { return one }
+        let isIt = { (app: Named) in plain(app.id) == said || app.names.contains { plain($0) == said } }
+        let begins = { (app: Named) in app.names.contains { parts(plain($0)).starts(with: parts(said)) } }
+        let has = { (app: Named) in app.names.contains { " \(parts(plain($0)).joined(separator: " ")) ".contains(" \(parts(said).joined(separator: " ")) ") } }
+        if let one = try only(running.filter(isIt)) { return one }
+        let there = installed()
+        if let one = try only(there.filter(isIt)) { return one }
+        // The Dock is an app of the system's with no window, and no name of another's.
+        if said == "dock" { throw Words("the Dock is no app to open: `hover system bottom` brings it, or `left` or `right` where it stands there") }
+        for fitting in [running.filter(begins), there.filter(begins), running.filter(has)] {
+            if let one = try only(fitting) { return one }
         }
-        throw Words("there is no app called \"\(words.tidy.first(60))\" on this Mac")
+        let near = near(said, among: running + there)
+        let instead = near.isEmpty ? "" : "; the closest: \(near.joined(separator: ", ")): name one of them whole"
+        throw Words("there is no app called \"\(words.tidy.first(60))\" on this Mac\(instead)")
+    }
+
+    /// The names that have the word in them, or are a letter or two from it.
+    private static func near(_ said: String, among all: [Named]) -> [String] {
+        var known = Set<String>()
+        let close = all.filter { app in
+            app.names.contains { name in
+                let name = plain(name)
+                return name.contains(said) || (said.count > 3 && (said.contains(name) || far(name, said) <= 2))
+            }
+        }
+        return Array(close.map(\.name).filter { known.insert($0).inserted }.prefix(5))
+    }
+
+    /// How many letters are to be changed to make one of the other.
+    private static func far(_ one: String, _ other: String) -> Int {
+        let steps = Array(other).difference(from: Array(one))
+        return max(steps.insertions.count, steps.removals.count)
+    }
+
+    /// The words of a name: a sign between two is none of them.
+    private static func parts(_ name: String) -> [String] {
+        name.split { !($0.isLetter || $0.isNumber) }.map(String.init)
     }
 
     private static func plain(_ name: String) -> String {

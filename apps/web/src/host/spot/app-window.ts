@@ -47,18 +47,11 @@ const isSystem = ({ key }: KeyedTab): boolean => key === SYSTEM
 
 const never = (what: string) => () => Promise.reject(new Error(what))
 
-/** The picture's size, which the agent is told with it. */
-async function sizeOf(mime: string, data: string) {
-  const bytes = Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0))
-  const { width, height } = await createImageBitmap(new Blob([bytes], { type: mime }))
-  return { width, height }
-}
-
 const picture = fields({ data: string, width: number, height: number })
 
-/** What the system has open over every app, as it looks. */
-async function pictureOf(shell: SpotShell, desk: number) {
-  const seen = await shell.ask(desk, 'picture', { place: SYSTEM }).catch((error: unknown) => {
+/** The app's window, or what the system has open over every app, as it looks. */
+async function pictureOf(shell: SpotShell, desk: number, place: 'app' | typeof SYSTEM) {
+  const seen = await shell.ask(desk, 'picture', { place }).catch((error: unknown) => {
     const why = error instanceof Error ? error.message : String(error)
     if (why === 'sees') shell.allow('sees')
     throw new Error(why === 'sees' || why === 'unseen' ? UNSEEN[why] : why, { cause: error })
@@ -107,7 +100,7 @@ export function appWindow(shell: SpotShell, chat: string, places: Places): Windo
         },
         get: tabs.get,
         forOpen: async (_key, _beside, name = '') => ({
-          tab: tabs.goes(await places.go(name)),
+          tab: tabs.goes(await places.go(name), name),
           made: null,
         }),
         close: never('the app is the person’s to close'),
@@ -118,14 +111,11 @@ export function appWindow(shell: SpotShell, chat: string, places: Places): Windo
       shoot: async (tab) => {
         const { desk } = tabs.under(tab)
         // Its places are none to press: the outline names all there is.
-        if (isSystem(tab)) return { ...(await pictureOf(shell, desk)), lies: null }
-        const shot = await shell.shot(desk)
-        if (!('data' in shot)) throw new Error(UNSEEN[shot.kind])
-        const { mime: mimeType, data } = shot
-        const size = await sizeOf(mimeType, data)
-        tabs.of(tab).picture = size
+        if (isSystem(tab)) return { ...(await pictureOf(shell, desk, SYSTEM)), lies: null }
+        const { picture: shown, width, height } = await pictureOf(shell, desk, 'app')
+        tabs.of(tab).picture = { width, height }
         // Its places are the desk's to find: it knows where the window stood as it was taken.
-        return { picture: { mimeType, data }, ...size, lies: { x: 0, y: 0, scale: 1 } }
+        return { picture: shown, width, height, lies: { x: 0, y: 0, scale: 1 } }
       },
       begins: () => {
         const was = places.under().length

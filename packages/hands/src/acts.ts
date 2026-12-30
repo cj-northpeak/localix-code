@@ -96,6 +96,16 @@ const text = (input: Input, key: string): string | null => {
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : null
 }
 
+/** So much of an app's window stands under an act that was refused: what it says itself is what helps. */
+const REFUSED = 1500
+
+/** The first lines of a window, and the way to the rest. */
+function headOf(state: string): string {
+  const cut = state.lastIndexOf('\n', REFUSED)
+  const left = state.slice(cut + 1).split('\n').length
+  return `${state.slice(0, cut)}\n… ${left} more lines: \`read\` tells them`
+}
+
 const joinedText = (parts: readonly (string | null)[]): string =>
   parts.filter((part) => part !== null && part !== '').join('\n\n')
 
@@ -258,6 +268,11 @@ export class HandActs<T extends KeyedTab> {
       return page
     }
     const { said, seen } = known?.seen?.after(page) ?? { said: page, seen: Seen.read(page) }
+    if (done.missed && this.ports.where === 'app' && said.length > REFUSED) {
+      // What it has read whole stays that, since this is not all of it.
+      this.reads.known.set(tab.key, { ...this.of(tab), issued: done.epoch })
+      return headOf(said)
+    }
     this.reads.known.set(tab.key, { seen, issued: done.epoch, lies: known?.lies ?? null })
     return said
   }

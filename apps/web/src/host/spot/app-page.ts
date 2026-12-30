@@ -6,7 +6,14 @@
  * last picture is the control that stands under it (`app-place.ts`).
  */
 import type { Acted, PagePort, ProbeAct, Snapshot } from '@localix-code/hands'
-import { named as namedIn, readSnapshot, readStand, readWaited } from '@localix-code/hands'
+import {
+  named as namedIn,
+  readSnapshot,
+  readSought,
+  readStand,
+  readWaited,
+  readActed,
+} from '@localix-code/hands'
 import type { MenuCommand } from '@localix-code/ui'
 
 import type { SpotShell } from '../platform/tauri-spot.ts'
@@ -34,25 +41,29 @@ const menuOf = (app: string, items: readonly MenuCommand[]): Snapshot => ({
     .map((item) => ({ ref: `${MENU}${pathOf(item)}`, role: 'menuitem', name: pathOf(item) })),
 })
 
-/** Brings a control into sight by its name, or says whether the text is in the app at all. */
+/** Brings a control into sight by its name; else looks for the text in the lists that draw only what is near;
+ *  and says whether it is in the app at all. */
 function seeker(
-  scroll: (args: Args) => Promise<unknown>,
+  ask: (what: string, args: Args) => Promise<unknown>,
   outline: Outline,
   whole: () => Promise<string>,
 ): PagePort['seek'] {
-  return async ({ text }) => {
-    const here = await outline({ named: text })
+  return async ({ text, ...place }) => {
+    const here = await outline({
+      named: text,
+      ...(place.ref === undefined ? {} : { within: place.ref }),
+    })
     const sought = text.toLowerCase()
     const control = here.elements.find(({ name, says = '' }) =>
       `${name}\n${says}`.toLowerCase().includes(sought),
     )
     if (control !== undefined) {
       const view = { to: 'view', ref: control.ref, epoch: here.epoch }
-      const { at } = readStand(await scroll(view))
+      const { at } = readStand(await ask('scroll', view))
       return { found: 'here', screens: at }
     }
-    const said = (await whole()).toLowerCase().includes(sought)
-    return { found: said ? 'folded' : 'none', screens: 0 }
+    if ((await whole()).toLowerCase().includes(sought)) return { found: 'folded', screens: 0 }
+    return readSought(await ask('seek', { text, ...place }))
   }
 }
 
@@ -101,9 +112,9 @@ export function appPage(shell: SpotShell, under: AppUnder, asks: Asks, known: Kn
     },
     act: acted,
     scroll: async (to) => readStand(await ask('scroll', { ...to })),
-    seek: seeker((args) => ask('scroll', args), outline, wholeText),
+    seek: seeker(ask, outline, wholeText),
     type: async (text) => {
-      await ask('act', { op: 'insert', value: text })
+      came = readActed(await ask('act', { op: 'insert', value: text })).adds ?? null
     },
     keys: async (keys, delay) => {
       const done = await pressKeys(keys, delay)

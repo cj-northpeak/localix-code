@@ -1,5 +1,5 @@
 // A thing dragged onto another. Whether what it was let go over took it nobody tells, and one that does not lets it slide back:
-// so what stands in the window is looked at before and after.
+// so what stands in the window is looked at before and after, and where nothing of it has changed that is said, and no more.
 import AppKit
 import ApplicationServices
 import CoreGraphics
@@ -49,8 +49,12 @@ extension Hand {
         }
     }
 
-    func drag(_ node: Node, to: Node, asked: Bool) async throws(Words) {
-        if await off({ isTrash(to) }) { return try await trash(node, to, asked: asked) }
+    /// What it says is what the agent is to know beside that it was let go there.
+    func drag(_ node: Node, to: Node, asked: Bool) async throws(Words) -> String? {
+        if await off({ isTrash(to) }) {
+            try await trash(node, to, asked: asked)
+            return nil
+        }
         let (held, under) = await off { (Self.grip(of: node), Self.grip(of: to)) }
         _ = try await point(of: held)
         let end = try await point(of: under)
@@ -59,9 +63,8 @@ extension Hand {
         let app = app
         let was = await off { Lay(of: node, to, in: app) }
         await Pointer.drag(from: start, to: end)
-        guard await Paste.until(within: Self.lands, { await off { Lay(of: node, to, in: app) } != was }) else {
-            throw Words("it was dragged there and let go, and nothing in the window has changed by it: most likely it was not taken. Do it another way, by a command of the menu")
-        }
+        if await Paste.until(within: Self.lands, { await off { Lay(of: node, to, in: app) } != was }) { return nil }
+        return "It was let go there, and nothing in the window is seen to have changed by it: look whether it was taken."
     }
 }
 
@@ -72,12 +75,13 @@ struct Lay: Equatable, Sendable {
     /// One that is gone has none.
     private struct Thing: Equatable, Sendable {
         let frame: CGRect?
-        let value: String?
+        let name, value: String?
         let kids: Int
         let expanded: Bool?
 
         init(_ node: Node?) {
             frame = node?.frame
+            name = node.flatMap { Facts($0)?.name }
             value = node.flatMap { Facts.words($0.value(kAXValueAttribute)) }
             kids = node.map { $0.nodes(kAXChildrenAttribute, most: 2000).count } ?? 0
             expanded = node?.flag(kAXExpandedAttribute)

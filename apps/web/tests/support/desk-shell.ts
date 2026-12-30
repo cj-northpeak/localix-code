@@ -64,6 +64,7 @@ export function shell(over: readonly object[] = [], chosen: readonly string[] = 
     around: { shown: true, ms: 0 },
     keys: { pressed: 1 },
     scroll: { moved: true, at: 2, of: 5 },
+    seek: { found: 'none', screens: 0 },
     'press-command': {},
     chosen: { names: chosen.slice(0, 3), count: chosen.length },
     picture: { data: 'AA==', width: 300, height: 400 },

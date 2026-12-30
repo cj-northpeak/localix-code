@@ -24,6 +24,8 @@
 - The effort you pick stays. A new session starts with the effort, mode and other settings you chose last for that agent, on any device, and a session you
   come back to keeps its own, after a restart and after a change of model too.
 - A session begun before levels were kept no longer comes back at Default: it takes the effort you chose last for its agent.
+- While your agent works in an app, Wing and the chat name it: “Use Calculator”. Before, they showed the tool's own name.
+- Text typed where no field takes it, as in Calculator, is no longer told to the agent as typed: it hears that nothing was, and presses the buttons.
 - Every message in the queue can be edited. Before, one with a terminal, changes, a session or a page attached had no Edit; now what was attached comes back
   into the field with the words. A message that could not be sent comes back whole the same way.
 - A command such as /mcp works with a page or a file open beside the session: what is open no longer goes with a command by itself, which made it plain
@@ -90,8 +92,8 @@
   menu when it looked in the wrong one. It no longer reads an app's sidebar again after every step.
 - When something Wing does opens another app, such as a file opened from the Finder, it goes on in that app, and its
   questions name it. It never goes on by itself into a terminal, a password manager or System Settings.
-- Wing changes a file's name for real, sets a slider as near as it goes and says where it stands, and says so when a
-  thing it dragged was not taken. Escape closes a menu it opened, and it finds a line at the foot of a long list.
+- Wing changes a file's name for real, sets a slider as near as it goes and says where it stands, and says so when
+  nothing is seen to have come of a thing it dragged. Escape closes a menu it opened, and it finds a line at the foot of a long list.
 - Dragging a file to the Trash in a Finder window's sidebar puts it there, once you agree.
 - A menu Wing opens with a right click stays open until something in it is chosen. If it shuts while you answer a
   question, it is opened again and the same command is pressed.
@@ -101,6 +103,15 @@
   app without taking the keyboard from you.
 - What the menu bar opens stays open while your agent works in it, comes back after you answer its question, and
   is closed again with Escape. The agent can take a picture of it.
+- Wing brings the Dock the way you do, by resting the pointer at the edge of the screen, and can press what is in it or open its menus. The pointer
+  goes back to where you had it.
+- What Wing's agent says it did is what happened. A row in a sidebar opens where it was only selected, a pop-up in System Settings opens its menu and closes with Escape, a button under
+  something else is not pressed through it, and a double press follows a button that slides away. A phone number put in brackets, a field in capitals and a drag that
+  worked no longer count as failed.
+- Wing sets a slider to the very number, fills a date or a time in a web page in any order your language writes it, and in Safari finds a row in a list of thousands.
+- Wing understands an app whose name is two words, and opens none by a guess: “Dock” no longer started Docker. It no longer asks before a row that only leads
+  to another page, such as About in System Settings.
+- Pictures Wing takes of an app show its open menus too, and a place in a picture is pressed only while the same thing still stands there.
 - Wing's window changes its height smoothly, and a tall one no longer leaves an empty strip above it.
 - A project opened inside another, a repository in a folder of repositories for one, keeps its sessions
   to itself. The outer project listed them too, so they stayed in the sidebar as you switched between

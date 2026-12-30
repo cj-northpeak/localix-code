@@ -22,8 +22,19 @@ export interface TabWords {
 /** Chrome's tabs for a caller with no scope. */
 export const CHROMES: TabWords = { prefix: '' }
 
+/** An app's name has no more words than this. */
+const NAME_WORDS = 6
+
+/** How many of the first of `words` name a tab: of the names that fit the longest, so that an app called
+ *  System Settings is not the tab `system`; 0, none does. */
+export function tabWords(words: readonly string[], tabs: TabWords): number {
+  for (let count = Math.min(words.length, NAME_WORDS); count > 0; count--)
+    if (isTabWord(words.slice(0, count).join(' '), tabs)) return count
+  return 0
+}
+
 /** Whether `word` is a tab's key, never a ref (`e12`): with `prefix` or bare, so that a bare key
  *  under a prefix is still taken as a tab and refused by its name. */
-export const isTabWord = (word: string, { prefix, names }: TabWords): boolean =>
+const isTabWord = (word: string, { prefix, names }: TabWords): boolean =>
   names?.some((name) => name.toLowerCase() === word.toLowerCase()) ??
   /^[a-df-z]\d+$/.test(word.startsWith(prefix) ? word.slice(prefix.length) : word)

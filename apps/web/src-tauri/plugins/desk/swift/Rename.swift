@@ -63,7 +63,7 @@ extension Hand {
         }
         // A press on the name of one that is chosen would begin to change it by itself.
         if await isAlone() { return }
-        await Pointer.click(at: try await point(of: node))
+        try await press(node)
         guard await Paste.until(within: .seconds(1), isAlone) else { throw Words("the file cannot be chosen by itself") }
     }
 

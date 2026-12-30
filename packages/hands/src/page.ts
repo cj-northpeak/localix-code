@@ -41,7 +41,8 @@ export interface Acted {
   readonly adds?: string
 }
 
-/** Where a pane stands after a scroll, in screens of it: how many are above, how many it holds. */
+/** Where a pane stands after a scroll, in screens of it: how many are above, how many it holds; 0, a list that draws only
+ *  what is near, of which nobody knows. */
 export interface Stand {
   readonly moved: boolean
   readonly at: number
@@ -82,7 +83,7 @@ export interface PagePort {
   readonly type: (text: string) => Promise<void>
   /** How many of `keys` were pressed. */
   readonly keys: (keys: readonly string[], delayMs: number) => Promise<number>
-  /** What the last of them came to beside, in a sentence, where the page tells it. */
+  /** What the last text or keys came to beside, in a sentence, where the page tells it. */
   readonly came?: () => string | null
   readonly waitFor: (text: string, mostMs: number) => Promise<{ shown: boolean; ms: number }>
   /** Until something in the page has changed, or for so long; absent where a page does not tell. */

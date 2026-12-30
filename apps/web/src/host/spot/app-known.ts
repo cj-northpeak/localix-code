@@ -21,7 +21,30 @@ export interface AppUnder {
 }
 
 /** A control as it was read: what a press on it is of. */
-export type Read = Pick<Control, 'role' | 'name' | 'of' | 'says'>
+export type Read = Pick<Control, 'role' | 'name' | 'of' | 'says' | 'leads'> & {
+  /** Where several have its role and name, or it has no name: which of them it was, and of how many. */
+  readonly nth?: Nth
+}
+
+export interface Nth {
+  readonly at: number
+  readonly among: number
+}
+
+/** Which each control in sight is of those that are called the same. */
+export function counted(elements: readonly Control[]): ReadonlyMap<string, Nth> {
+  const alike = new Map<string, string[]>()
+  for (const { ref, role, name, away } of elements) {
+    if (away === true) continue
+    const key = `${role} ${name}`
+    alike.set(key, [...(alike.get(key) ?? []), ref])
+  }
+  return new Map(
+    [...alike.values()].flatMap((refs) =>
+      refs.map((ref, at) => [ref, { at, among: refs.length }] as const),
+    ),
+  )
+}
 
 /** So many of the desk's looks are remembered: a ref of an older one is nobody's. */
 const BOOKS = 4
@@ -38,7 +61,11 @@ class Controls {
     const book = bookOf(epoch)
     const refs = this.books.get(book) ?? new Map<string, Read>()
     this.books.set(book, refs)
-    for (const control of elements) refs.set(control.ref, control)
+    const nths = counted(elements)
+    for (const control of elements) {
+      const nth = nths.get(control.ref) ?? refs.get(control.ref)?.nth
+      refs.set(control.ref, { ...control, ...(nth === undefined ? {} : { nth }) })
+    }
     const [oldest] = this.books.keys()
     if (this.books.size > BOOKS && oldest !== undefined) this.books.delete(oldest)
   }
@@ -69,7 +96,14 @@ export interface Known {
   /** The person lets it press places of the picture that no control tells of. */
   isLetIn: boolean
   /** The icon of the menu bar it pressed last, which opened what is acted in after; null, none yet. */
-  opener: Read | null
+  opener: Opener | null
+  /** The edge of the screen the pointer was rested at last. */
+  edge: string | null
+}
+
+interface Opener {
+  readonly control: Read
+  readonly op: ProbeAct['op']
 }
 
 export const nothingKnown = (): Known => ({
@@ -80,6 +114,7 @@ export const nothingKnown = (): Known => ({
   picture: null,
   isLetIn: false,
   opener: null,
+  edge: null,
 })
 
 const opens = fields({ menu: boolean })

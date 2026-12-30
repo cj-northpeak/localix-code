@@ -29,6 +29,8 @@ export interface Control {
   readonly dialog?: boolean
   /** That dialog says it keeps nobody from the rest. */
   readonly loose?: boolean
+  /** It is a whole line that leads on to what it names, and does nothing by itself. */
+  readonly leads?: boolean
   /** Further off than the screen below this one. */
   readonly away?: boolean
   /** Where several have the name: the words of its row, and where a link leads. */
@@ -198,6 +200,13 @@ function called(open: readonly Control[], name: string, op: ActOp): readonly Con
   return op === 'type' ? short : narrowed(short, (one) => one.role === 'row')
 }
 
+/** Whether a control has no name and is what the word says it is: a search box is called "search" by all, and by an
+ *  app that never named it. */
+const isBare = ({ name, role }: Control, sought: string): boolean => {
+  const word = plain(sought).replace(/ ?(field|box|bar)$/, '')
+  return name === '' && word !== '' && (role === word || role === `${word}box`)
+}
+
 /** What parts a menu command's path, whose last part is its own name. */
 const STEP = ' › '
 const lastOf = (name: string): string => name.split(STEP).at(-1) ?? name
@@ -236,9 +245,34 @@ export function named(
     }
   }
   const found = called(open, name, op)
+  const bare = found.some((one) => fits(one, op))
+    ? null
+    : alone(open, op, (one) => isBare(one, name))
+  if (bare !== null) return bare
   if (found.length > 0) return chosen(found, name, op)
+  // A field by the outline's own word for it: "searchbox", "slider". What is pressed is not guessed at.
+  const field = op === 'type' ? alone(open, op, (one) => one.role === plain(name)) : null
+  if (field !== null) return field
+  return missing([...open, ...frames.flat()], name)
+}
+
+/** The one control of them that is so and takes the act; null, none is or several are. */
+function alone(
+  all: readonly Control[],
+  op: ActOp,
+  isIt: (one: Control) => boolean,
+): { readonly ref: string } | null {
+  const [one, ...others] = all.filter((each) => isIt(each) && fits(each, op))
+  return one === undefined || others.length > 0 ? null : { ref: one.ref }
+}
+
+/** No control has that name: the ones that come near. */
+function missing(
+  all: readonly Control[],
+  name: string,
+): { readonly why: string; readonly none: true } {
   const lower = name.toLowerCase()
-  const near = [...open, ...frames.flat()]
+  const near = all
     .filter((element) => isNear(element.name === '' ? shortName(element) : element.name, lower))
     .slice(0, 5)
     .map(
@@ -283,7 +317,7 @@ const DONE: Readonly<Record<ActOp, (at: string, act: ControlAct) => string>> = {
   type: (at) => `Filled ${at}.`,
   select: (at, act) => `Selected "${act.value ?? ''}" in ${at}.`,
   upload: (at, act) => `Gave ${at} ${(act.value ?? '').split('\n').join(', ')}.`,
-  hover: (at) => `Pointed at ${at}.`,
+  hover: (at) => `Pointed ${at.startsWith('at ') ? '' : 'at '}${at}.`,
   click: (at) => `Clicked ${at}.`,
   double: (at) => `Double-clicked ${at}.`,
   context: (at) => `Right-clicked ${at}.`,

@@ -151,3 +151,17 @@ test('what gives another program a leave is told by its name', () => {
   for (const name of ['Clock', 'Wi‑Fi', 'Clear All', 'Reply', 'Shallow'])
     expect([name, isLeave(name)]).toEqual([name, false])
 })
+
+const settingsLine = (name: string, leads?: boolean) =>
+  asksInSettings({ op: 'click', role: 'button', name, ...(leads === undefined ? {} : { leads }) })
+
+test('a line of the settings that only leads on is not asked about, unless its name is grave', () => {
+  expect([settingsLine('About', true), settingsLine('About')]).toEqual([false, true])
+  expect(settingsLine('Transfer or Reset', true)).toBe(true)
+  expect(asksInSettings({ op: 'click', role: 'switch', name: 'Wi-Fi', leads: true })).toBe(true)
+})
+
+test('a press on an icon only opens it, whatever it is called', () => {
+  expect(asksFirst({ op: 'click', role: 'icon', name: 'Trash' })).toBe(false)
+  expect(asksFirst({ op: 'click', role: 'menuitem', name: 'Empty Trash' })).toBe(true)
+})

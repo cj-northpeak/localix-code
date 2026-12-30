@@ -93,6 +93,43 @@ describe('stepOf', () => {
   })
 })
 
+const corner = (line: string) => stepOf(line, { prefix: '', names: ['app', 'system'] })
+
+describe('a step in the apps of a Mac', () => {
+  test('an app of several words is a tab, the longest name that fits before a shorter one', () => {
+    const names = ['app', 'system', 'Activity Monitor', 'System Settings', 'System Settings Helper']
+    const step = (line: string) => stepOf(line, { prefix: '', names })
+    const click = { action: 'interact', tab: 'Activity Monitor', click: 'CPU' }
+    expect(step('click Activity Monitor CPU')).toEqual(click)
+    expect(step("click 'activity monitor' CPU")).toEqual({ ...click, tab: 'activity monitor' })
+    expect(step('hover Activity Monitor at 10,20')).toEqual({
+      action: 'interact',
+      tab: 'Activity Monitor',
+      hover: 'at 10,20',
+    })
+    expect(step('click System Settings General')['tab']).toBe('System Settings')
+    expect(step('click System Settings Helper General')['tab']).toBe('System Settings Helper')
+    expect(step('click system Clock')).toEqual({
+      action: 'interact',
+      tab: 'system',
+      click: 'Clock',
+    })
+    expect(step('read System Settings')).toEqual({ action: 'interact', tab: 'System Settings' })
+    // What it is to press is not said: the menu bar is not meant by half of a name.
+    expect(() => step('click System Settings')).toThrow('click: needs more')
+    expect(step('wait -- Activity Monitor')).toEqual({
+      action: 'interact',
+      wait_for: 'Activity Monitor',
+    })
+  })
+
+  test('a corner of the screen is one place', () => {
+    expect(corner('hover system bottom right')['hover']).toBe('bottom right')
+    expect(corner('hover system bottom')['hover']).toBe('bottom')
+    expect(corner('hover app bottom right')['hover']).toEqual(['bottom', 'right'])
+  })
+})
+
 describe('a step under a prefix', () => {
   test('takes a tab keyed with it first, and a bare key too, to be refused by name', () => {
     expect(stepOf('wait c:w3 ready', { prefix: 'c:' })).toEqual({

@@ -82,8 +82,13 @@ export function planSteps(
     )
   }
   let here = tab
+  // An app that a step opens is a tab by its name for the steps after it.
+  let known = tabs
   return given.map((one: unknown, at) => {
-    const step = planned(one, at, at === given.length - 1, tabs)
+    const step = planned(one, at, at === given.length - 1, known)
+    const opens = step['action'] === 'open' ? (step['app'] ?? step['url']) : undefined
+    if (known.names !== undefined && typeof opens === 'string')
+      known = { ...known, names: [...known.names, opens] }
     if (typeof step['tab'] === 'string') here = step['tab']
     else if (step['action'] === 'open') here = null
     else if (here !== null && step['action'] !== 'guide') return { ...step, tab: here }

@@ -41,6 +41,9 @@ struct Walk {
         return isDrawn && facts.node.actions.contains(kAXPressAction) ? "button" : Item.role(facts.role, facts.subrole)
     }
 
+    /// A push button is as large as its words; one that is a whole line of a list opens what the line is of.
+    static func isLine(_ frame: CGRect) -> Bool { frame.width >= 300 && (32 ... 72).contains(frame.height) }
+
     /// The parts of a window's own frame: to close it is no use of it.
     private static let buttons: Set = [
         kAXCloseButtonSubrole, kAXMinimizeButtonSubrole, kAXZoomButtonSubrole, kAXFullScreenButtonSubrole,
@@ -104,6 +107,7 @@ struct Walk {
         // It lies over what it stands in, and is not cut by that.
         if sight.inPage, facts.isDialog || facts.role == kAXMenuRole { sight.clip = page?.frame ?? sight.clip }
         var item = Item(role: Self.role(of: facts), name: facts.label)
+        item.leads = facts.role == kAXButtonRole && facts.frame.map(Self.isLine) == true
         (item.away, item.dialog, item.isLoose) = (!sight.shows(facts.frame), sight.dialog, sight.isLoose)
         if facts.role == "AXWebArea", page == nil { page = node }
         fill(&item, facts)

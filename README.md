@@ -44,7 +44,8 @@
 | **A session per task** | Each task gets its own chat beside its terminals, files, diffs and board cards. Run several at once; pending questions and active work surface in one place. |
 | **Every device** | Start on the Mac, continue from a browser or your phone. Turn on Remote Access once and your signed-in devices reach your machines over end-to-end encryption. |
 | **Emulators in a tab** | An iPhone simulator, an Android emulator or a virtual machine that [twin](https://localix.ai/twin) runs on your computer opens beside the chat: its screen is live, you click and type in it, and your agent checks its work there. What a new one needs comes by itself, once you say yes. |
-| **In any app on the Mac** | Localix Wing is Localix Code's small window over any app: press <kbd>⌥</kbd><kbd>Space</kbd>, or hold the keys and say what you want. The chat you have open goes on there, with its project, model and agent: it fixes, translates or answers the text in front of you, fills in a form or does what you ask, in one app after another. <kbd>⌥</kbd><kbd>⇧</kbd><kbd>Space</kbd> brings it back to the large window. It asks only before it sends, pays, publishes or deletes, and can be talked to with no hands at all. It comes with Localix Code: press Open Wing at the foot of the sidebar to start. |
+| **In any app on the Mac** | [Localix Wing](https://localix.ai/code/docs/wing) is a small window over any app: press <kbd>⌥</kbd><kbd>Space</kbd>, or hold the keys and speak. The agent you already work with goes on there with your project and model, and it can use the app: press, type, fill in a form, go on to the next one. It asks before it sends, pays, publishes or deletes. |
+| **By voice** | [Speak](https://localix.ai/code/docs/voice) a message anywhere you can type one. Your own computer turns it into text, in 78 languages. |
 | **All your computers** | Add each computer that runs your agents and switch between them in one window. Each keeps its own projects, sessions and terminals. |
 | **Free and open** | MIT-licensed, from a small lab without investors. |
 
@@ -52,6 +53,17 @@
   <img src="assets/devices-dark.jpg" width="860" alt="Localix Code on the Mac: an iPhone and an Android phone side by side, both on a coffee shop's checkout with the promo code taken off, beside the chat where the agent added it"><br>
   <sub>The agent's change on an iPhone and an Android phone, <a href="https://localix.ai/code/docs/emulators">beside the chat</a></sub>
 </p>
+
+## Your agent in every app
+
+<p align="center">
+  <img src="assets/wing-dark.jpg" width="860" alt="A Mac's desktop: a note with a trip's costs, Calculator showing 130, and Localix Wing in the corner with the agent's answer, 130 each"><br>
+  <sub>Asked what a trip comes to for each of four, the agent pressed the keys in Calculator and wrote it in the note. The presses are real, its words were written for the picture.</sub>
+</p>
+
+A desktop agent usually starts from nothing: it sees the screen and presses. Localix Wing is a window of Localix Code, so the agent in it has your project, its files, Git, a terminal and the chat so far, and your Mac's apps besides. It can find a mistake on a page, fix it in the code, run the tests and look at the page again, all in one chat. Open the chat large on the Mac, or answer it from your phone.
+
+It works with Claude Code, Codex, Antigravity or any ACP agent, on the plan you already have. [How Wing works](https://localix.ai/code/docs/wing)
 
 ## Quick start
 

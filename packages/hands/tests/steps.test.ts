@@ -54,6 +54,18 @@ describe('planSteps', () => {
     expect(planSteps(['click e6'])).toEqual([{ action: 'interact', click: 'e6' }])
   })
 
+  test('an app that a step opens is a tab for those after it', () => {
+    const app = { prefix: '', names: ['app', 'system'] } as const
+    const given = ['open Activity Monitor', 'click Activity Monitor CPU']
+    expect(planSteps(given, app)[1]).toEqual({
+      action: 'interact',
+      tab: 'Activity Monitor',
+      click: 'CPU',
+    })
+    const named = planSteps([{ action: 'open', app: 'System Settings' }, given[1] ?? ''], app)
+    expect(named[1]?.['tab']).toBeUndefined()
+  })
+
   test('refuses what is wrong before any step runs', () => {
     expect(() => planSteps([])).toThrow('`steps` is a list of steps')
     expect(() => planSteps(Array.from({ length: 17 }, () => 'click e1'))).toThrow(

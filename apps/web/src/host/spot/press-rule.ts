@@ -62,6 +62,7 @@ const SETS = new Set([
   'treeitem',
   'heading',
   'text',
+  'icon',
 ])
 
 const PRESSES: ReadonlySet<ActOp> = new Set<ActOp>(['click', 'double'])
@@ -93,11 +94,15 @@ export interface Pressed {
   readonly op: ActOp
   readonly role: string
   readonly name: string
+  /** It is a line that leads on to what it names (`Control`). */
+  readonly leads?: boolean
 }
 
 /** Whether the person is asked before it in the system's settings. */
-export function asksInSettings({ op, role, name }: Pressed): boolean {
+export function asksInSettings({ op, role, name, leads = false }: Pressed): boolean {
   if (LOOKS.has(op) || !TURNS.has(role)) return false
+  // What stands behind it is asked about there.
+  if (role === 'button' && leads) return isGrave(name)
   return role !== 'button' || isGrave(name) || !LEAVES.test(name.trim())
 }
 

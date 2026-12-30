@@ -76,6 +76,15 @@ const landing: LandingContent = {
         link: { label: 'The Mac app', href: `${DOCS}/mac` },
       },
       {
+        name: 'Any Mac app',
+        shape: 'over',
+        relayed: false,
+        sends: 'Split this bill',
+        answer: '130 each',
+        text: 'Press ⌥Space in the app you are in. The same agent reads it, presses and types there, and asks before it sends.',
+        link: { label: 'Localix Wing', href: `${DOCS}/wing` },
+      },
+      {
         name: 'VS Code',
         shape: 'code',
         relayed: false,

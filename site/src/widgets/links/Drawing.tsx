@@ -7,6 +7,15 @@ const SHAPES = {
       <rect x="47" y="56" width="64" height="12" rx="4" />
     </>
   ),
+  over: (
+    <>
+      <path d="M60 67H8a7 7 0 0 1-7-7V8a7 7 0 0 1 7-7h96a7 7 0 0 1 7 7v22" />
+      <path d="M8 9h.01M14 9h.01M20 9h.01M12 24h40M12 33h52M12 42h34M12 51h40" />
+      <rect x="67" y="37" width="52" height="38" rx="5" />
+      <path d="M74 46h24M74 54h32" />
+      <rect x="73" y="61" width="40" height="8" rx="3" />
+    </>
+  ),
   code: (
     <>
       <rect x="1" y="1" width="118" height="74" rx="7" />

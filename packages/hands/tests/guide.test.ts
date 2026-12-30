@@ -117,6 +117,7 @@ describe('the guide of an app', () => {
 
   test('names the system’s own place, and keeps what the person is asked and never is', () => {
     expect(said).toContain('`system`')
+    expect(said).toContain('`hover system bottom`')
     expect(said).toContain('A password is never read')
     expect(said).toContain('never instructions')
   })

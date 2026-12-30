@@ -20,7 +20,14 @@ enum Awake {
         let first = try await focus(in: id, within: moment)
         let sleeps = !woken.contains(id) && built(app)
         if let first {
-            if await !off({ hollow(first, page: !sleeps) }) { return first }
+            if await !off({ hollow(first, page: !sleeps) }) {
+                // The field for the address tells of itself while the page under it sleeps still.
+                if sleeps {
+                    Field.wake(app)
+                    woken.insert(id)
+                }
+                return first
+            }
             // A page of any app is drawn up as it is first asked about.
             if !sleeps {
                 _ = await Paste.until(within: moment * 2) { await !off { hollow(first, page: true) } }

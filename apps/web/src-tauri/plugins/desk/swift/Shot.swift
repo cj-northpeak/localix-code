@@ -23,8 +23,11 @@ enum Shot {
     static func taken(of app: pid_t, field: CGRect?, window: CGRect? = nil) async throws -> Picture {
         guard CGPreflightScreenCaptureAccess() else { throw Refusal.leave }
         guard let running = NSRunningApplication(processIdentifier: app), !Field.closed(running) else { throw Refusal.none }
-        guard let one = Self.window(among: Window.shown().filter { $0.owner == app }, field: field, window: window) else { throw Refusal.none }
-        return try await taken(of: one, field: field)
+        let all = Window.shown()
+        let own = all.filter { $0.owner == app }
+        guard let one = Self.window(among: own, field: field, window: window) else { throw Refusal.none }
+        let menus = Window.menus(of: app, among: all)
+        return try await menus.isEmpty ? taken(of: one, field: field) : taken(of: one, under: menus)
     }
 
     /// That window, whatever lies over it.
@@ -34,6 +37,17 @@ enum Shot {
         let seen = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
         guard let shown = seen.windows.first(where: { $0.windowID == id }) else { throw Refusal.none }
         return try await taken(SCContentFilter(desktopIndependentWindow: shown), of: one, field: field)
+    }
+
+    /// The window with the menus that are open over it, which are windows of their own and may hang out of it.
+    private static func taken(of one: Window, under menus: [Window]) async throws -> Picture {
+        let seen = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+        let area = menus.reduce(one.frame) { $0.union($1.frame) }
+        let parts = Set(menus.map(\.id) + [one.id])
+        // One that stands on two screens is taken alone.
+        guard let screen = seen.displays.first(where: { $0.frame.contains(area) }) else { return try await taken(of: one) }
+        let filter = SCContentFilter(display: screen, including: seen.windows.filter { parts.contains($0.windowID) })
+        return try await taken(filter, of: one, field: nil, area: area, from: area.offsetBy(dx: -screen.frame.minX, dy: -screen.frame.minY))
     }
 
     /// The desktop as a person sees it once all windows are away: what lies on it and the picture behind, and of no app's window
@@ -61,13 +75,14 @@ enum Shot {
         all.filter { $0.layer <= Int(CGWindowLevelForKey(.desktopWindow)) && $0.frame.intersects(icons.frame) }
     }
 
-    private static func taken(_ filter: SCContentFilter, of one: Window, field: CGRect?) async throws -> Picture {
-        let frame = one.frame
+    private static func taken(_ filter: SCContentFilter, of one: Window, field: CGRect?, area: CGRect? = nil, from part: CGRect? = nil) async throws -> Picture {
+        let frame = area ?? one.frame
         let scale = min(2, most / max(frame.width, frame.height))
         let shape = SCStreamConfiguration()
         shape.width = Int(frame.width * scale)
         shape.height = Int(frame.height * scale)
-        shape.ignoreShadowsSingleWindow = true
+        (shape.ignoreShadowsSingleWindow, shape.ignoreShadowsDisplay) = (true, true)
+        if let part { shape.sourceRect = part }
         // Windows that hang on this one stand out of its frame, as the toolbar of a browser in full screen does. Drawn with it
         // they shrink the picture until all is in, and every place in it stands elsewhere.
         if #available(macOS 14.2, *) { shape.includeChildWindows = false }
@@ -75,7 +90,7 @@ enum Shot {
         let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: shape)
         let place = field.map { $0.offsetBy(dx: -frame.minX, dy: -frame.minY).scaled(by: scale) }
         guard let data = jpeg(image, marked: place) else { throw Refusal.none }
-        return Picture(data: data, shown: Shown(window: one.id, frame: frame, width: image.width, height: image.height))
+        return Picture(data: data, shown: Shown(window: one.id, frame: one.frame, width: image.width, height: image.height, area: area))
     }
 
     /// Of an app's windows, the front one first: the very one that is meant, else the one with that place in it.

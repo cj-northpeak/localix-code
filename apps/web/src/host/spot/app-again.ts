@@ -2,12 +2,13 @@
  * An act on a control that has gone from under it, done on the one that stands for it now. A ref is of
  * one outline, and an app draws its controls anew: the person opens the window again, or answers a
  * question about a panel, which shuts by that very press. The control of the same kind and name is
- * then the one that was meant; where several are, none is.
+ * then the one that was meant; where several are, or it has no name, the one in its place among as many
+ * as there were, and else none is.
  */
-import type { Acted, ProbeAct } from '@localix-code/hands'
+import type { Acted, Control, ProbeAct } from '@localix-code/hands'
 
 import type { Outline, Read } from './app-known.ts'
-import { bookOf } from './app-known.ts'
+import { bookOf, counted } from './app-known.ts'
 
 const isStale = (error: unknown): boolean => /^(Error: )?stale:/.test(String(error))
 
@@ -26,14 +27,26 @@ interface AgainPorts {
 }
 
 export function again({ outline, act, reopen, changed }: AgainPorts) {
-  const now = async ({ role, name, of }: Read, isAgreed: boolean) => {
-    if (name === '') return null
-    const { elements, epoch } = await outline({ named: name })
+  const now = async ({ role, name, of, nth }: Read, isAgreed: boolean) => {
+    // What has no name is asked for by its role: all there is comes with it.
+    const { elements, epoch } = await outline({ named: name === '' ? role : name })
     const alike = elements.filter((one) => one.role === role && one.name === name)
+    const found = (one: Control | undefined) => (one === undefined ? null : { ref: one.ref, epoch })
+    const [ofIt, ...others] = alike.filter((one) => one.of === of)
     // What the person agreed to is of the very row they were told of, though one alone has such a button by now.
-    const found = isAgreed || alike.length > 1 ? alike.filter((one) => one.of === of) : alike
-    const [one] = found
-    return one === undefined || found.length > 1 ? null : { ref: one.ref, epoch }
+    if (isAgreed || of !== undefined) {
+      if (ofIt !== undefined && others.length === 0) return found(ofIt)
+      if (isAgreed) return null
+    }
+    const nths = counted(alike)
+    const { at = 0, among = 1 } = nth ?? {}
+    return found(
+      alike.find(({ ref }) => {
+        const place = nths.get(ref)
+        // One that is out of sight is among none.
+        return place === undefined ? alike.length === 1 : place.at === at && place.among === among
+      }),
+    )
   }
   const late = async (control: Read, isAgreed: boolean) => {
     const end = Date.now() + LATE_MS
