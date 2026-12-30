@@ -188,3 +188,30 @@ test('with no field there the window says what to do, and stays', async () => {
     note: 'Copied. Click where it goes, then press Insert.',
   })
 })
+
+test('a session begun over an app is that app’s, and goes along; one of Localix Code’s own is not', async () => {
+  const at = machine()
+  const { port, tell } = shell()
+  const talk = new SpotTalk(at.store, port, () => ['en'])
+  tell(opened())
+  at.answer()
+  talk.press('fix')
+  await turns()
+  const app = { id: 'com.apple.mail', name: 'Mail' }
+  const from = { type: 'session.app', session: 's1', app, picture: 'aGk=' } as const
+  expect(at.of('session.app')).toMatchObject([from])
+  // Said once while it stays there.
+  at.lists([{ id: 's1', app }])
+  at.tells('s1', { items: [{}] as never })
+  talk.press('fix')
+  await turns()
+  expect(at.of('session.app')).toHaveLength(1)
+  at.lists([{ id: 's1', app: { id: 'com.apple.Notes', name: 'Notes' } }])
+  talk.press('fix')
+  await turns()
+  expect(at.of('session.app')).toHaveLength(2)
+  at.lists([{ id: 's1' }])
+  talk.press('fix')
+  await turns()
+  expect(at.of('session.app')).toHaveLength(2)
+})

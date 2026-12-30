@@ -15,6 +15,12 @@ export interface HarnessRef {
   readonly name: string
 }
 
+/** An app of the person's a session was begun in, by the system's own id for it. */
+export interface AppRef {
+  readonly id: string
+  readonly name: string
+}
+
 /** One line of the session list: a session made through Localix (localixd lists no other,
  *  LXD-051). */
 
@@ -23,6 +29,8 @@ export interface SessionRow {
   readonly title: string
   readonly cwd: string
   readonly harness: HarnessRef | null
+  /** The app the person asks it from (Localix Wing); absent for a session of Localix Code's own. */
+  readonly app?: AppRef
   readonly turn: TurnState
   /** Why its last turn ended (`TurnView.stopReason`); absent while one runs or when not known. */
   readonly stopReason?: string

@@ -10,7 +10,7 @@ import type { HandsAskTold, PageStore, WingPlace } from '@localix-code/ui'
 import { setPreference } from '@localix-code/ui/catalog'
 
 import type { AppCall } from '../src/host/spot/app-line.ts'
-import { appsAsked, appsDone } from '../src/host/spot/app-line.ts'
+import { appsAsked, appsDone, wingShows } from '../src/host/spot/app-line.ts'
 import { appTools, opensApp } from '../src/host/spot/app-tool.ts'
 import { channels } from '../../../packages/ui/tests/support/channel.ts'
 
@@ -32,6 +32,7 @@ test('a call is done over there and its answer comes back, a failure as words', 
       },
       asks: () => [],
       word: () => undefined,
+      shown: () => [],
     },
     card,
   )
@@ -50,6 +51,7 @@ test('a question of the hands stands in both, one begun before too, and either a
     tool: () => null as never,
     asks: () => [ASK],
     word: (...is: unknown[]) => void words.push(is),
+    shown: () => [],
   }
   appsDone(at, card)
   const told: (readonly HandsAskTold[])[] = []
@@ -127,4 +129,25 @@ test('the chat goes with the first app of a turn, from its place here, and is le
   setPreference('wing', false)
   expect(tool('c1')).toBeNull()
   gone()
+})
+
+test('the chats Wing shows are heard by a window that opens before it or after, until Wing goes', () => {
+  const channel = channels()
+  const [early, card, late] = [channel(), channel(), channel()]
+  let chats: readonly string[] = ['c1']
+  const before = wingShows(() => true, early)
+  let changes = 0
+  before.follow(() => void (changes += 1))
+  const at = { tool: () => null as never, asks: () => [], word: () => undefined }
+  const end = appsDone({ ...at, shown: () => chats }, card)
+  expect([before.has('c1'), before.has('c2'), changes]).toEqual([true, false, 1])
+  end.shows()
+  expect(changes).toBe(1)
+  chats = ['c2']
+  end.shows()
+  const after = wingShows(() => true, late)
+  after.follow(() => undefined)
+  expect([before.has('c1'), before.has('c2'), after.has('c2')]).toEqual([false, true, true])
+  end.stop()
+  expect([before.has('c2'), after.has('c2')]).toEqual([false, false])
 })

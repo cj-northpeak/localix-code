@@ -74,7 +74,8 @@ async function menuOf(turn: TurnState) {
       <SessionRow
         row={row(turn)}
         now={0}
-        icon={null}
+        svg={null}
+        picture={null}
         open={() => undefined}
         showFolder={false}
         manage={manage}

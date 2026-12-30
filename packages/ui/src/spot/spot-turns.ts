@@ -13,6 +13,7 @@ import { DEEDS } from './deeds.ts'
 import { bringsText, hasBegun } from './result.ts'
 import type { SpotHolds } from './spot-holds.ts'
 import type { SpotPort } from './spot-port.ts'
+import type { Spot } from './spot.ts'
 import { chipOf } from './spot-scope.ts'
 import type { Later } from './spot-session.ts'
 import type { SpotState } from './spot-state.ts'
@@ -33,6 +34,11 @@ interface Window {
   readonly follow: () => void
   readonly holds: SpotHolds
 }
+
+const PNG = 'data:image/png;base64,'
+/** The picture in an address; null, it is of another kind. */
+const pngOf = (address: string): string | null =>
+  address.startsWith(PNG) ? address.slice(PNG.length) : null
 
 export class SpotTurns {
   /** Asked, and its agent has not begun yet: with how much the talk held as it was asked. */
@@ -104,6 +110,7 @@ export class SpotTurns {
     if (turn !== state().turn || session === null) return
     used()
     holds.point(session, { desk, app: look.spot.app })
+    void this.isFrom(session, desk, look.spot.app)
     this.starting.set(session, this.store.snapshot().view.open[session]?.items.length ?? 0)
     // One that never says it has begun has failed, and the chat says why.
     this.wait(() => {
@@ -114,6 +121,20 @@ export class SpotTurns {
     this.sent = state()
     const all = [...parts, ...pictureOf(picture)]
     this.store.host.post({ type: 'prompt', session, key: newPromptKey(), parts: all })
+  }
+
+  /**
+   * A session begun over an app is that app's on every device, and goes along as it is asked from the
+   * next one; one of Localix Code's own that is only taken along stays its agent's.
+   */
+  private async isFrom(session: SessionId, desk: number, app: Spot['app']): Promise<void> {
+    const { open, sessions } = this.store.snapshot().view
+    const known = sessions.find(({ id }) => id === session)?.app
+    const isNew = (open[session]?.items.length ?? 0) === 0
+    if (known?.id === app.id || (known === undefined && !isNew)) return
+    const picture = await this.port.icon(desk).then(pngOf, () => null)
+    const { id, name } = app
+    this.store.host.post({ type: 'session.app', session, app: { id, name }, picture })
   }
 
   private begun(id: SessionId): void {

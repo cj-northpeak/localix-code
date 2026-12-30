@@ -5,6 +5,7 @@
  * search`), shared by every client's finder.
  */
 import type { Found, Section } from '@localix-code/view/search'
+import type { SessionMarkProps } from '../controls/session-mark.tsx'
 import { counted, laidOut, rank } from '@localix-code/view/search'
 
 import type { IconName } from '../lib/icon-names.ts'
@@ -23,11 +24,6 @@ export interface PaletteCommand {
   readonly run: () => void
 }
 
-interface PaletteAgent {
-  readonly name: string
-  readonly svg: string | null
-}
-
 export interface PaletteSources {
   /** The project open, on localixd's machine. */
   readonly folder: string
@@ -36,8 +32,7 @@ export interface PaletteSources {
     readonly id: string
     readonly title: string
     readonly updatedAt: number
-    /** The agent it is with, and its mark; null before one has it. */
-    readonly agent: PaletteAgent | null
+    readonly mark: SessionMarkProps
   }[]
   readonly projects: readonly { readonly path: string; readonly name: string }[]
   readonly commands: readonly PaletteCommand[]
@@ -47,11 +42,11 @@ export interface PaletteSources {
   readonly openFile: (path: string) => void
 }
 
-/** How an entry is drawn: a glyph, a file's picture by its path, or a chat's agent. */
+/** How an entry is drawn: a glyph, a file's picture by its path, or a session's mark. */
 type PaletteLook =
   | { readonly icon: IconName }
   | { readonly file: string }
-  | { readonly agent: PaletteAgent | null }
+  | { readonly mark: SessionMarkProps }
 
 export interface PaletteEntry {
   readonly id: string
@@ -75,7 +70,7 @@ export function syncEntries(sources: PaletteSources): PaletteEntry[] {
       scope: 'Sessions' as const,
       title: sessionTitle(row),
       detail: '',
-      look: { agent: row.agent },
+      look: { mark: row.mark },
       run: () => sources.openSession(row.id),
     }))
   const commands = sources.commands.map((command) => ({

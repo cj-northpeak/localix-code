@@ -54,6 +54,8 @@ interface DaemonInfo {
   readonly asked: readonly string[]
   readonly noRole?: true
   readonly device: string | null
+  /** It takes a client's tools for every chat before one is open (`serve-tools.ts`). */
+  readonly servesTools: boolean
 }
 
 /** A field the daemon may leave out, kept only when it says it. */
@@ -120,6 +122,7 @@ export function daemonInfo(daemon: DaemonMeta): DaemonInfo {
     asked: askedOf(daemon.access ?? null),
     ...roleless(daemon.access ?? null),
     device: str(daemon.access ?? null, 'device'),
+    servesTools: daemon.mcpServe === true,
   }
 }
 

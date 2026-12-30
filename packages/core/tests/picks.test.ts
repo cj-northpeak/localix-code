@@ -1,14 +1,15 @@
 /**
- * Mode persistence across new chats, cross-harness model switches, and reconnects: picking a mode
- * in a chat or draft persists `chat.modes` per harness, syncs the draft, carries into new sessions
- * started via model picks, and re-applies if `session/resume` resets the mode back to default.
+ * What the person picked last is what the next chat starts with: the mode (`chat.modes`) and every
+ * other option (`chat.options`), by harness, from the new chat's page, a started chat, a model
+ * picked in one and the window over other apps. A chat that stands is localixd's to keep, so a
+ * resume sets nothing here.
  */
 import { describe, expect, test } from 'bun:test'
 
 import { harnessId, sessionId } from '@localix-code/contracts'
 
 import { Driver, must, plain, SID } from './support/driver.ts'
-import { initResult, NEW_RESULT } from './support/fixtures.ts'
+import { NEW_RESULT } from './support/fixtures.ts'
 
 const group = (id: string, values: readonly string[]) => ({
   groupId: id,
@@ -129,7 +130,7 @@ describe('remembered mode per harness', () => {
 })
 
 describe('live session mode sync and model-pick carryover', () => {
-  test('picking mode in a live session persists chat.modes, syncs same-harness draft, and records chosenMode', () => {
+  test('picking mode in a live session persists chat.modes and syncs same-harness draft', () => {
     const driver = drafted()
     driver.answer(
       'session/options',
@@ -145,7 +146,6 @@ describe('live session mode sync and model-pick carryover', () => {
       value: { 'claude-acp': 'code' },
     })
     expect(values(driver)).toEqual({ model: 'claude-acp/fast', mode: 'code' })
-    expect(driver.state.live[SID]?.chosenMode).toEqual({ option: 'mode', value: 'code' })
   })
 
   test('starting a new chat via cross-harness model pick includes the remembered mode for that harness', () => {
@@ -176,94 +176,111 @@ describe('live session mode sync and model-pick carryover', () => {
   })
 })
 
-describe('re-applying chosen mode after resume', () => {
-  test('re-applies live session chosenMode when reconnect resume resets mode back to default', () => {
+const LEVEL = {
+  type: 'select',
+  configId: 'effort',
+  category: 'thought_level',
+  name: 'Effort',
+  currentValue: 'medium',
+  options: ['low', 'medium', 'high'].map((value) => ({ name: value, value })),
+}
+
+const FAST = { type: 'boolean', configId: 'fast', name: 'Fast', currentValue: false }
+
+const claudeWith = (...extra: readonly object[]) => {
+  const { configOptions, ...rest } = optionsFor('claude-acp', 'claude-acp/fast', LEVEL)
+  return { ...rest, configOptions: [...configOptions, ...extra] }
+}
+
+const prefsSay = (driver: Driver, prefs: Record<string, unknown>) =>
+  driver.answer('_ai.localix/prefs/get', { prefs })
+
+const newChat = {
+  type: 'session.new',
+  harness: null,
+  cwd: '/w',
+  prompt: null,
+  model: null,
+} as const
+
+const started = (driver: Driver) =>
+  (driver.last('session/new')?.params as { configOptions: unknown } | undefined)?.configOptions
+
+describe('the thought level and every other option picked last', () => {
+  test('a level picked for a new chat is kept by harness beside the others', () => {
     const driver = drafted()
-    driver.intent({ type: 'session.new', harness: null, cwd: '/w', prompt: null, model: null })
-    driver.answer('session/new', NEW_RESULT)
-    driver.intent({ type: 'option', session: SID, option: 'mode', value: 'code' })
-    driver.answer('session/set_config_option', {
-      configOptions: optionsFor(
-        'claude-acp',
-        'claude-acp/fast',
-        modeOption('code', ['ask', 'code']),
-      ).configOptions,
-    })
-    const setsBefore = driver.count('session/set_config_option')
-
-    driver.event({ kind: 'exited', code: 1, signal: null, stderr: '' })
-    driver.event({ kind: 'due' })
-    driver.event({ kind: 'spawned' })
-    driver.answer('initialize', initResult())
-    driver.answer('session/resume', {
-      configOptions: optionsFor('claude-acp', 'claude-acp/fast', modeOption('ask', ['ask', 'code']))
-        .configOptions,
-      _meta: { 'ai.localix/harness': { id: 'claude-acp', name: 'Claude Code' } },
-    })
-
-    expect(driver.count('session/set_config_option')).toBe(setsBefore + 1)
-    expect(driver.last('session/set_config_option')?.params).toEqual({
-      sessionId: SID,
-      configId: 'mode',
-      type: 'id',
-      value: 'code',
+    prefsSay(driver, { 'chat.options': { 'codex-acp': { effort: 'low' } } })
+    driver.answer('session/options', claudeWith(FAST))
+    driver.intent({ type: 'draft.option', option: 'effort', value: 'high' })
+    driver.intent({ type: 'draft.option', option: 'fast', value: true })
+    expect(driver.last('_ai.localix/prefs/set')?.params).toEqual({
+      key: 'chat.options',
+      value: { 'claude-acp': { fast: true, effort: 'high' }, 'codex-acp': { effort: 'low' } },
     })
   })
 
-  test('does not re-apply mode if resume already kept it or no longer offers that value', () => {
+  test('a level picked in a started chat is the new chat’s and is kept', () => {
     const driver = drafted()
-    driver.intent({ type: 'session.new', harness: null, cwd: '/w', prompt: null, model: null })
-    driver.answer('session/new', NEW_RESULT)
-    driver.intent({ type: 'option', session: SID, option: 'mode', value: 'code' })
-    const setsBefore = driver.count('session/set_config_option')
-
-    driver.event({ kind: 'exited', code: 1, signal: null, stderr: '' })
-    driver.event({ kind: 'due' })
-    driver.event({ kind: 'spawned' })
-    driver.answer('initialize', initResult())
-    driver.answer('session/resume', {
-      configOptions: optionsFor(
-        'claude-acp',
-        'claude-acp/fast',
-        modeOption('code', ['ask', 'code']),
-      ).configOptions,
-    })
-    expect(driver.count('session/set_config_option')).toBe(setsBefore)
+    driver.answer('session/options', claudeWith())
+    driver.intent(newChat)
+    driver.answer('session/new', { ...claudeWith(), sessionId: SID })
+    driver.intent({ type: 'option', session: SID, option: 'effort', value: 'high' })
+    expect(values(driver)).toEqual({ model: 'claude-acp/fast', effort: 'high' })
+    expect(driver.view.settings.recentOptions).toEqual({ 'claude-acp': { effort: 'high' } })
   })
-})
 
-describe('chosen mode from newly created sessions', () => {
-  test('records chosenMode on session/new when created with a remembered mode and restores on resume', () => {
+  test('another start of the program shows and starts with what was picked, whichever comes first', () => {
+    const kept = { 'chat.options': { 'claude-acp': { effort: 'high', fast: true } } }
+    const late = drafted()
+    late.answer('session/options', claudeWith(FAST))
+    prefsSay(late, kept)
+    const early = drafted()
+    prefsSay(early, kept)
+    early.answer('session/options', claudeWith(FAST))
+    for (const driver of [late, early]) {
+      expect(values(driver)).toEqual({ model: 'claude-acp/fast', effort: 'high', fast: true })
+      driver.intent(newChat)
+      expect(started(driver)).toEqual([
+        { configId: 'model', type: 'id', value: 'claude-acp/fast' },
+        { configId: 'effort', type: 'id', value: 'high' },
+        { configId: 'fast', type: 'boolean', value: true },
+      ])
+    }
+  })
+
+  test('a level only the chosen model has is asked for, not the one shown for the first model', () => {
     const driver = drafted()
-    driver.answer('_ai.localix/prefs/get', { prefs: { 'chat.modes': { 'claude-acp': 'code' } } })
-    driver.answer(
-      'session/options',
-      optionsFor('claude-acp', 'claude-acp/fast', modeOption('ask', ['ask', 'code'])),
-    )
-    driver.intent({ type: 'session.new', harness: null, cwd: '/w', prompt: null, model: null })
-    driver.answer('session/new', {
-      ...NEW_RESULT,
-      configOptions: optionsFor(
-        'claude-acp',
-        'claude-acp/fast',
-        modeOption('code', ['ask', 'code']),
-      ).configOptions,
-    })
-    expect(driver.state.live[SID]?.chosenMode).toEqual({ option: 'mode', value: 'code' })
+    prefsSay(driver, { 'chat.options': { 'claude-acp': { effort: 'max', thinking: true } } })
+    driver.answer('session/options', claudeWith())
+    expect(values(driver)).toEqual({ model: 'claude-acp/fast', effort: 'medium' })
+    driver.intent(newChat)
+    expect(started(driver)).toEqual([
+      { configId: 'model', type: 'id', value: 'claude-acp/fast' },
+      { configId: 'effort', type: 'id', value: 'max' },
+      { configId: 'thinking', type: 'boolean', value: true },
+    ])
+  })
 
-    driver.event({ kind: 'exited', code: 1, signal: null, stderr: '' })
-    driver.event({ kind: 'due' })
-    driver.event({ kind: 'spawned' })
-    driver.answer('initialize', initResult())
-    driver.answer('session/resume', {
-      configOptions: optionsFor('claude-acp', 'claude-acp/fast', modeOption('ask', ['ask', 'code']))
-        .configOptions,
-    })
-    expect(driver.last('session/set_config_option')?.params).toEqual({
-      sessionId: SID,
-      configId: 'mode',
-      type: 'id',
-      value: 'code',
-    })
+  test('a chat begun by a model pick or by the window over other apps takes them too', () => {
+    const driver = drafted()
+    prefsSay(driver, { 'chat.options': { 'codex-acp': { effort: 'high' } } })
+    driver.answer('session/options', claudeWith())
+    const codex = must(harnessId('codex-acp'))
+    const start = { options: [{ option: 'model', value: 'codex-acp/high' }] }
+    driver.intent({ ...newChat, harness: codex, start })
+    const wanted = [
+      { configId: 'model', type: 'id', value: 'codex-acp/high' },
+      { configId: 'effort', type: 'id', value: 'high' },
+    ]
+    expect(started(driver)).toEqual(wanted)
+    const model = { from: must(sessionId('s-old')), option: 'model', value: 'codex-acp/high' }
+    driver.intent({ ...newChat, harness: codex, model })
+    expect(started(driver)).toEqual(wanted)
+  })
+
+  test('a map that is not one, and values of other kinds, are left out', () => {
+    const driver = drafted()
+    prefsSay(driver, { 'chat.options': { 'claude-acp': { effort: 3, fast: true }, other: 'x' } })
+    expect(driver.view.settings.recentOptions).toEqual({ 'claude-acp': { fast: true }, other: {} })
   })
 })

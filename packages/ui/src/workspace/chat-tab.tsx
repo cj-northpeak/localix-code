@@ -1,18 +1,36 @@
 /** The same chat tab stands alone over a split pane or at the end of the document row. */
-import { Icon } from '../icons/icon.tsx'
+import type { ReactNode } from 'react'
+
 import { IconButton } from '../controls/button.tsx'
+import { marksOf, picturesOf, SessionMark } from '../controls/session-mark.tsx'
+import type { PageStore } from '../page/store.ts'
+import { usePageSelector } from './snapshot.ts'
+import { chatOf } from './route.ts'
 
 export interface ChatTab {
+  /** What leads it (`ChatMark`). */
+  readonly lead: ReactNode
   readonly label: string
   readonly front: boolean
   readonly show: () => void
   readonly close: () => void
 }
+
+/** The mark of the session that is open; of a new one, a chat's. */
+export function ChatMark({ store }: { readonly store: PageStore }) {
+  const { row, ...pictures } = usePageSelector(store, ({ view, route }) => {
+    const id = chatOf(route)
+    const found = view.sessions.find((each) => each.id === id)
+    return { row: found, ...picturesOf(found, marksOf(view)) }
+  })
+  return <SessionMark of={row} {...pictures} size={13} />
+}
+
 export function ChatTabButton({ tab }: { readonly tab: ChatTab }) {
   return (
     <div className="lx-chat-tab" data-front={tab.front || undefined}>
       <button type="button" role="tab" aria-selected={tab.front} onClick={tab.show}>
-        <Icon name="chat" size={13} />
+        {tab.lead}
         <span>{tab.label}</span>
       </button>
       <IconButton icon="cross" size="sm" label="Close Chat" onClick={tab.close} />

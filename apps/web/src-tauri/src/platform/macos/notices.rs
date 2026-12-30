@@ -46,6 +46,9 @@ pub(crate) struct Notice {
     /// The question it shows, given back with its answer.
     #[serde(default)]
     ask: Option<String>,
+    /// Localix Wing shows it: counted, and not posted.
+    #[serde(default)]
+    quiet: bool,
 }
 
 /// What a notice said when it was last told: a change of it is news under the same key.
@@ -54,6 +57,7 @@ pub(super) struct Said {
     body: String,
     ask: Option<String>,
     buttons: Buttons,
+    quiet: bool,
 }
 
 /// The notices one window listed, by key.
@@ -69,6 +73,7 @@ impl Notice {
             body: self.body.clone(),
             ask: self.ask.clone(),
             buttons: self.buttons(),
+            quiet: self.quiet,
         }
     }
 }
@@ -108,10 +113,11 @@ pub(super) fn owner(
 
 /// The notices of `now` to post: what is new since `before`, a notice that says something else
 /// under its key too, and only while the person is `away` (in another app). A thing that came
-/// while they looked is known from then on, so coming back later posts nothing old.
+/// while they looked is known from then on, so coming back later posts nothing old. What Localix Wing
+/// shows is not posted, and is once Wing turns out not to.
 pub(super) fn news<'a>(before: &Listed, now: &'a [Notice], away: bool) -> Vec<&'a Notice> {
     now.iter()
-        .filter(|notice| away && before.get(&notice.key) != Some(&notice.said()))
+        .filter(|notice| away && !notice.quiet && before.get(&notice.key) != Some(&notice.said()))
         .collect()
 }
 

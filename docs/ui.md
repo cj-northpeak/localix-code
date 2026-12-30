@@ -469,7 +469,7 @@ weight goes no further than 500 on a control and 600 on a title.
 - **Control heights** follow macOS 26: small 20, regular 24, large 28 pt. The bar's buttons
   are 28.
 - **Rows**:
-  - session rows are 36 pt with an unfilled glyph. A secondary line reports the work
+  - session rows are 36 pt with a mark of where the session is from (below). A secondary line reports the work
     going on or what needs attention; it does not repeat the pane kind. Other side rows are
     44 pt for two lines or 32 to 36 pt for one;
   - menu and suggestion rows 24 pt, with 5 pt padding above and below the list;
@@ -955,6 +955,15 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   terminal's command, "Not opened: 128 terminals are open, the most this machine holds" beside
   it, and Dismiss alone, since nothing there would make room. It goes when a terminal opens in
   that project again.
+- **One mark leads a session everywhere** (`controls/session-mark.tsx`): its row, the crumbs, its tab, the palette, Localix Wing, on a computer and a
+  phone alike. The first there is of: the app the person asks it from, by the app's own picture (its first letter until that comes); the agent's
+  mark; the neutral glyph of a chat. A session begun over an app in Wing is that app's, and goes along as it is asked from another; one of Localix Code's
+  own that is only taken into Wing stays its agent's. localixd keeps the app and its picture (`ai.localix/app`), so a phone shows them too. How a session
+  stands never takes the mark's place: a spinner at work, the warning glyph as it asks, a check once done stand at the row's end, or in Wing, whose
+  pictures have no row, in the picture's corner.
+- **What the person picks for a chat is what the next one starts with** (`packages/core/src/picks.ts`): the model of all, and by agent the mode, the thought level and
+  each other option, whichever window or device it was picked on. A level the chosen model has not is kept for one that has. A chat that stands keeps
+  its own, which localixd sets again whenever its agent has to be started anew or its model is changed.
 - **What waits for the person** has one list, the Event Center, plus completed-reply tracking
   (`notification-policy.ts`) governed by Settings → General → Alerts (`desktop.notifications`:
   All, Questions Only, or Off). System notices run through each platform's own strategy (macOS
@@ -1112,7 +1121,8 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   its question unfolds over the folded button, or over the open window, by the chat's title and its project, and is answered there: a leave, or a
   question with answers to choose from, by a press; words of the person's own in the chat itself, which Answer or a press in the field opens over the
   app in front. One question stands at a time. − puts it behind the chat's picture until it is pressed, and it does not unfold again. Answered elsewhere it is
-  gone. With Notices off, or Wing put away, none comes.
+  gone. With Notices off, or Wing put away, none comes. What Wing shows is not said by the system's notice as well (`workspace/shown-elsewhere.ts`); a
+  question that has not come up in Wing within a second and a half is.
 - **An answer unfolds it by itself** (`spot-coming.ts`), over the app in front, so the person goes on from there. It takes no keys then:
   they may be typing, and for six seconds nothing they do in the app folds it. A question that stands unfolds alone, as before.
 - **It goes out of the way by itself.** The person who types or clicks in the app under it has gone on

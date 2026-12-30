@@ -60,6 +60,11 @@ export type Tag =
   /** The starred models asked or changed (`favourites.ts`). */
   | { readonly kind: 'favourites' }
   | { readonly kind: 'star' }
+  /** A session's app said, and an app's picture asked (`apps.ts`). */
+  | { readonly kind: 'app' }
+  /** This window's tools said for every chat (`serve-tools.ts`). */
+  | { readonly kind: 'serve' }
+  | { readonly kind: 'picture'; readonly app: string }
   /** The projects asked (`projects`), one pinned or forgotten (`project`), and this
    *  connection's hold of a workspace folder (`projectOpen`, `projectClose`) (`projects.ts`). */
   | { readonly kind: 'projects' }
@@ -159,12 +164,6 @@ export type Tag =
 
 export type TerminalBody = Extract<ToolBody, { kind: 'terminal' }>
 
-/** A mode explicitly chosen by the person for a session, kept across reconnects. */
-interface ChosenMode {
-  readonly option: string
-  readonly value: string
-}
-
 /** What the core keeps of an open session beside its view. */
 export interface Live extends QueueLive {
   readonly cwd: string
@@ -215,8 +214,6 @@ export interface Live extends QueueLive {
   readonly turnUnsaid: boolean
   /** The messages the agent said whole (`agent_message`), not in chunks: each holds all of its own. */
   readonly wholes: Readonly<Record<string, true>>
-  /** Mode explicitly picked on this session, re-applied if a resume resets it. */
-  readonly chosenMode: ChosenMode | null
 }
 
 /** Part `index` of the prompt `key` on its way in `session`, waiting for a chat's text. */
@@ -428,7 +425,6 @@ export function newLive(cwd: string): Live {
     said: null,
     turnUnsaid: false,
     wholes: {},
-    chosenMode: null,
   }
 }
 

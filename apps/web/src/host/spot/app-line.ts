@@ -3,7 +3,7 @@
  * Code's window, which serves every chat of this computer (`relay-host.ts`), and the page of the
  * window over other apps does it, since the hands, their questions and the chats' places are there. So a
  * call goes from the one to the other and its answer back, and the questions the hands put stand
- * in both. It is the channel every page of one origin has; what comes by it is read as it comes (S18).
+ * in both. That page also says which chats it shows, so nothing is said twice (`wingShows`). It is the channel every page of one origin has; what comes by it is read as it comes (S18).
  */
 import {
   array,
@@ -15,8 +15,8 @@ import {
   type Decoder,
 } from '@localix-code/contracts'
 import type { ToolOutput, WindowTool } from '@localix-code/runtime'
-import type { HandsAskTold, PageChannel } from '@localix-code/ui'
-import { pageChannel } from '@localix-code/ui'
+import type { HandsAskTold, PageChannel, ShownElsewhere } from '@localix-code/ui'
+import { pageChannel, wingOn } from '@localix-code/ui'
 
 type Input = Readonly<Record<string, unknown>>
 
@@ -35,6 +35,8 @@ type Said =
   | { readonly kind: 'done'; readonly id: string; readonly output: ToolOutput }
   | { readonly kind: 'asks'; readonly all: readonly HandsAskTold[] }
   | { readonly kind: 'word'; readonly ask: HandsAskTold; readonly is: boolean }
+  /** The chats the window over other apps has before the person. */
+  | { readonly kind: 'shows'; readonly chats: readonly string[] }
   /** A page of Localix Code's has begun, and hears what stands. */
   | { readonly kind: 'hello' }
 
@@ -59,6 +61,7 @@ const said: Decoder<Said> = tagged<'kind', Said>('kind', {
   done: fields({ kind: literal('done'), id: string, output }),
   asks: fields({ kind: literal('asks'), all: array(ask) }),
   word: fields({ kind: literal('word'), ask, is: boolean }),
+  shows: fields({ kind: literal('shows'), chats: array(string) }),
   hello: fields({ kind: literal('hello') }),
 })
 
@@ -123,9 +126,30 @@ export function appsAsked(
   }
 }
 
+/** What Localix Wing shows, as Localix Code's window hears it. */
+export function wingShows(isOn: () => boolean = wingOn, wire: Wire = wireOf()): ShownElsewhere {
+  let shown: ReadonlySet<string> = new Set()
+  return {
+    on: isOn,
+    has: (chat) => shown.has(chat),
+    follow: (changed) => {
+      const stop = hears(wire, {
+        shows: ({ chats }) => {
+          shown = new Set(chats)
+          changed()
+        },
+      })
+      wire.say({ kind: 'hello' } satisfies Said)
+      return stop
+    },
+  }
+}
+
 export interface DoingEnd {
   /** Tells every window the questions that stand now. */
   readonly tell: () => void
+  /** Tells them which chats are shown now, where that changed. */
+  readonly shows: () => void
   readonly stop: () => void
 }
 
@@ -135,11 +159,25 @@ export function appsDone(
     readonly tool: (what: AppCall) => { readonly tool: WindowTool; readonly ends: () => void }
     readonly asks: () => readonly HandsAskTold[]
     readonly word: (ask: HandsAskTold, is: boolean) => void
+    readonly shown: () => readonly string[]
   },
   wire: Wire = wireOf(),
 ): DoingEnd {
   const say = (what: Said) => wire.say(what)
   const tell = () => say({ kind: 'asks', all: at.asks() })
+  let last = ''
+  const show = (chats: readonly string[]) => {
+    last = chats.join()
+    say({ kind: 'shows', chats })
+  }
+  const shows = () => {
+    const chats = at.shown()
+    if (chats.join() !== last) show(chats)
+  }
+  const greet = () => {
+    tell()
+    show(at.shown())
+  }
   const does = async (id: string, what: AppCall) => {
     const { tool, ends } = at.tool(what)
     try {
@@ -153,8 +191,15 @@ export function appsDone(
   const stop = hears(wire, {
     call: ({ id, ...what }) => void does(id, what),
     word: (what) => at.word(what.ask, what.is),
-    hello: tell,
+    hello: greet,
   })
-  tell()
-  return { tell, stop }
+  greet()
+  return {
+    tell,
+    shows,
+    stop: () => {
+      stop()
+      show([])
+    },
+  }
 }

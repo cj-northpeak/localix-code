@@ -327,7 +327,25 @@ img.lx-file-icon {
   object-fit: contain;
 }
 
-/* ─── A session row: how its turn stands in front, title and meta beside it ─── */
+/* ─── The app a session is from: its picture, or the first letter of its name ─── */
+.lx-app-picture {
+  flex: none;
+  object-fit: contain;
+}
+
+.lx-app-letter {
+  display: grid;
+  flex: none;
+  border-radius: var(--lx-radius-1);
+  background: var(--lx-veil-3);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-xs);
+  font-weight: 600;
+  line-height: 1;
+  place-items: center;
+}
+
+/* ─── A session row: where it is from in front, how it stands at the end, title and meta beside it ─── */
 .lx-row-lead {
   display: inline-flex;
   flex: none;
@@ -346,10 +364,15 @@ img.lx-file-icon {
   min-width: 0;
 }
 
-.lx-row-waiting {
+.lx-row-state {
   display: inline-flex;
   flex: none;
   align-self: center;
+  color: var(--lx-icon-fg);
+}
+
+.lx-row-waiting,
+.lx-row-state[data-waits] {
   color: var(--lx-warning);
 }
 

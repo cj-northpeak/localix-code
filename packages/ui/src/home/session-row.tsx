@@ -1,10 +1,10 @@
 /**
- * One line of the session list. In front, the harness's mark, or a spinner while it works: which
- * agent a chat is with stays in view, and opening a chat never changes its row. Then the title, and under it what
- * waits ("Waiting on you"), else the harness outside a workspace's side (the leading mark and
- * spinner already say which agent is running), then the
- * folder; at the end a glyph in the warning tone when a question waits on the person, else the
- * time it last changed. No coloured dots (the lab's rule). Given `manage`, the row is renamed in
+ * One line of the session list. In front, where the session is from (`controls/session-mark.tsx`: its app's
+ * picture, else its agent's mark), which no state takes the place of. Then the title, and under it what
+ * waits ("Waiting on you"), else the harness outside a workspace's side (the leading mark
+ * already says which agent it is), then the
+ * folder; at the end how it stands: a spinner while it works, a glyph in the warning tone when a
+ * question waits on the person, else the time it last changed. No coloured dots (the lab's rule). Given `manage`, the row is renamed in
  * place (a double click on it) and has a menu (`session-manage.tsx`), its "…" where the row is
  * pointed at and a long press under a finger: Stop while it works, Rename, and Delete in the
  * error tone. A phone's list leaves the sideways swipe to its pages, so a row takes none.
@@ -24,35 +24,33 @@ import { useHold } from '../lib/use-hold.ts'
 import type { SessionManage } from './session-manage.tsx'
 import { RenameField, SessionMenu } from './session-manage.tsx'
 
-const agentMark = (row: Row, icon: string | null): ReactNode => (
-  <SessionMark harness={row.harness} svg={icon} />
+const TIME = (row: Row, now: number): ReactNode => (
+  <span className="lx-row-time">{timeLabel(row.updatedAt, now)}</span>
 )
 
-const LEAD: {
-  readonly [S in TurnState]: (row: Row, now: number, icon: string | null) => ReactNode
-} = {
-  running: () => <span className="lx-spinner" role="img" aria-label="Working" />,
-  waiting: (row, _now, icon) => agentMark(row, icon),
-  idle: (row, _now, icon) => agentMark(row, icon),
-}
-
+/** How it stands, at the row's end: what it is stays in front whatever its turn does. */
 const TRAIL: { readonly [S in TurnState]: (row: Row, now: number) => ReactNode } = {
-  idle: (row, now) => <span className="lx-row-time">{timeLabel(row.updatedAt, now)}</span>,
-  running: (row, now) => <span className="lx-row-time">{timeLabel(row.updatedAt, now)}</span>,
+  idle: TIME,
+  running: () => (
+    <span className="lx-row-state">
+      <span className="lx-spinner" role="img" aria-label="Working" title="Working" />
+    </span>
+  ),
   waiting: () => (
-    <span className="lx-row-waiting" role="img" aria-label="Waiting on you" title="Waiting on you">
+    <span
+      className="lx-row-state"
+      data-waits=""
+      role="img"
+      aria-label="Waiting on you"
+      title="Waiting on you"
+    >
       <Icon name="warn" size={12} />
     </span>
   ),
 }
 
-/** In a workspace's side a session leads with its harness's mark, as everywhere, so which agent
- *  ran it reads at a glance; one at work or waiting says so, with no time. */
-const WORK_TRAIL: { readonly [S in TurnState]: (row: Row, now: number) => ReactNode } = {
-  ...TRAIL,
-  idle: () => null,
-  running: () => null,
-}
+/** In a workspace's side one that rests says no time. */
+const WORK_TRAIL: typeof TRAIL = { ...TRAIL, idle: () => null }
 
 /** A turn with nothing to tell: no second line in a workspace's side (the spinner marks work). */
 const QUIET: { readonly [S in TurnState]: boolean } = { idle: true, running: true, waiting: false }
@@ -67,7 +65,9 @@ const STATE: { readonly [S in TurnState]: (row: Row) => string | null } = {
 export interface SessionRowProps {
   readonly row: Row
   readonly now: number
-  readonly icon: string | null
+  /** Its agent's mark and its app's picture (`picturesOf`). */
+  readonly svg: string | null
+  readonly picture: string | null
   readonly open: (row: Row) => void
   /** The folder's name is said only where chats of several folders mix. */
   readonly showFolder: boolean
@@ -103,7 +103,7 @@ function Meta(props: {
 function RowButton(
   props: SessionRowProps & { readonly rename: () => void; readonly menu: boolean },
 ) {
-  const { row, now, icon, open, showFolder, manage, work, menu } = props
+  const { row, now, svg, picture, open, showFolder, manage, work, menu } = props
   const host = useOptionalHost()
   const face = useRef<HTMLButtonElement>(null)
   const hold = useHold(() =>
@@ -135,7 +135,9 @@ function RowButton(
       onContextMenu={menu ? hold.onContextMenu : undefined}
       {...drag}
     >
-      <span className="lx-row-lead">{LEAD[row.turn](row, now, icon)}</span>
+      <span className="lx-row-lead">
+        <SessionMark of={row} svg={svg} picture={picture} />
+      </span>
       <span className="lx-row-body">
         <span className="lx-row-main">
           <span className="lx-row-title">{title}</span>
@@ -176,7 +178,11 @@ export const SessionRow = memo(function SessionRow(props: SessionRowProps) {
     return (
       <Renaming
         row={row}
-        lead={<span className="lx-row-lead">{LEAD[row.turn](row, props.now, props.icon)}</span>}
+        lead={
+          <span className="lx-row-lead">
+            <SessionMark of={row} svg={props.svg} picture={props.picture} />
+          </span>
+        }
         meta={<Meta row={row} folder={folder} work={work !== undefined} />}
         done={(given) => {
           setRenaming(false)

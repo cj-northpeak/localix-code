@@ -102,7 +102,7 @@ describe('the new chat’s options', () => {
     expect(driver.view.draft.commands).toEqual([])
   })
 
-  test('a model of another harness asks for that harness and keeps the model', () => {
+  test('a model of another harness asks for that harness and keeps the model, not the other’s options', () => {
     const driver = drafted()
     driver.answer('session/options', optionsFor('claude-acp', 'claude-acp/fast', [MODE, FAST]))
     driver.intent({ type: 'draft.option', option: 'fast', value: true })
@@ -114,7 +114,7 @@ describe('the new chat’s options', () => {
     })
     driver.answer('session/options', optionsFor('codex-acp', 'codex-acp/default', [FAST]))
     expect(plain(driver.view.draft.harness)).toBe('codex-acp')
-    expect(values(driver)).toEqual({ model: 'codex-acp/high', fast: true })
+    expect(values(driver)).toEqual({ model: 'codex-acp/high', fast: false })
   })
 
   test('a model of the same harness is set locally and asks nothing', () => {

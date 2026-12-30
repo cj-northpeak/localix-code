@@ -23,6 +23,7 @@ describe('the settings kept by localixd', () => {
       implicitContext: true,
       recentModels: [],
       recentModes: {},
+      recentOptions: {},
       commitInstructions: '',
       commandNotice: '30s',
       notifications: 'all',

@@ -26,9 +26,9 @@ import { initialOptions, syncDraftModel } from './draft.ts'
 import { describe, refused } from './errors.ts'
 import { launched, launchFailed } from './launch.ts'
 import { closeLocal, evictOverflow, freshView, touchOpen } from './open.ts'
-import { chosenOf, commandsOf, optionsOf } from './options.ts'
+import { commandsOf, optionsOf } from './options.ts'
 import { onPrompt } from './prompts.ts'
-import { noteModel } from './prefs.ts'
+import { besides, lastMode, lastOptions, noteModel } from './picks.ts'
 import { harnessOf } from './session-meta.ts'
 import { wantsSignIn } from './sign-in.ts'
 import type { Tag } from './state.ts'
@@ -38,39 +38,42 @@ import { call, effect, emit, liveOf, mcpServers, nextSeq, post, servesTools } fr
 import { list, obj, sessionOf } from './wire.ts'
 import { remember } from './views.ts'
 
-/** Mode option carried into a new session started via a model pick, if known for `harness`. */
-function carriedMode(tx: Tx, harness: HarnessId | null): InitialSessionConfigOption | null {
+/** The mode a chat begun by a model pick starts in: the new chat's, else the last of `harness`. */
+function carriedMode(tx: Tx, harness: HarnessId | null): InitialSessionConfigOption[] {
   const draft = tx.state.view.draft
-  const draftMode = draft.options.find((option) => option.category === 'mode')
-  if (
-    harness !== null &&
-    harness === draft.harness &&
-    !draft.loading &&
-    draftMode &&
-    typeof draftMode.value === 'string'
-  ) {
-    return { configId: draftMode.id, type: 'id', value: draftMode.value }
-  }
-  const remembered = harness ? tx.state.view.settings.recentModes[harness] : undefined
-  return remembered ? { configId: 'mode', type: 'id', value: remembered } : null
+  const mode = draft.options.find((option) => option.category === 'mode')
+  const known = harness !== null && harness === draft.harness && !draft.loading
+  return known && mode && typeof mode.value === 'string'
+    ? [{ configId: mode.id, type: 'id', value: mode.value }]
+    : lastMode(tx, harness)
 }
 
-/** Initial options for `session/new`; remembers a model picked from another harness and keeps mode. */
+/** Initial options for `session/new`: the new chat's, or the model picked for it and, of the rest,
+ *  what was picked last with its harness. */
 function newOptions(
   tx: Tx,
   harness: HarnessId | null,
   model: Extract<CoreIntent, { type: 'session.new' }>['model'],
 ): InitialSessionConfigOption[] {
-  if (!model) return initialOptions(tx)
+  if (!model) return initialOptions(tx, harness)
   const mode = carriedMode(tx, harness)
   noteModel(tx, model.value)
   syncDraftModel(tx, model.value)
-  return [{ configId: model.option, type: 'id', value: model.value }, ...(mode ? [mode] : [])]
+  const first = { configId: model.option, type: 'id', value: model.value } as const
+  return besides([first, ...mode], lastOptions(tx, harness))
 }
 
-/** A chat made for another window starts with what it names, not with this window's new chat's. */
-const startOptions = ({ options }: ChatStart): InitialSessionConfigOption[] =>
-  options.map(({ option, value }) => ({ configId: option, type: 'id', value }))
+/** A chat made for another window starts with what it names, not with this window's new chat's; of
+ *  the rest, but for its mode (`alone.ts`), with what was picked last. */
+const startOptions = (
+  tx: Tx,
+  harness: HarnessId | null,
+  { options }: ChatStart,
+): InitialSessionConfigOption[] =>
+  besides(
+    options.map(({ option, value }) => ({ configId: option, type: 'id', value })),
+    lastOptions(tx, harness),
+  )
 
 /** What a `session/new` says beside the agent's own fields: its harness. */
 const newMeta = (harness: HarnessId | null): Pick<NewSessionRequest, '_meta'> =>
@@ -91,8 +94,8 @@ export function onNew(tx: Tx, view: ViewId, intent: Extract<CoreIntent, { type: 
   }
   const harness = intent.harness ?? tx.state.view.draft.harness
   const start = intent.start ?? null
-  // A model picked for it starts with that model and any remembered mode for its harness.
-  const configOptions = start === null ? newOptions(tx, harness, intent.model) : startOptions(start)
+  const configOptions =
+    start === null ? newOptions(tx, harness, intent.model) : startOptions(tx, harness, start)
   const served = `new-${nextSeq(tx)}`
   const params: NewSessionRequest = {
     cwd,
@@ -101,20 +104,6 @@ export function onNew(tx: Tx, view: ViewId, intent: Extract<CoreIntent, { type: 
     ...newMeta(harness),
   }
   call(tx, 'session/new', params, { kind: 'new', view, cwd, launch, served, alone: start !== null })
-}
-
-/** Records `chosenMode` on a new session when its mode matches a remembered or picked one. */
-function initialChosenMode(
-  tx: Tx,
-  harness: HarnessId | null,
-  options: readonly ReturnType<typeof optionsOf>[number][],
-) {
-  const mode = options.find((option) => option.category === 'mode')
-  if (!mode || typeof mode.value !== 'string') return null
-  const remembered = tx.state.view.settings.recentModes[harness ?? 'default']
-  return mode.value === remembered || mode.value === chosenOf(tx, mode.id)
-    ? { option: mode.id, value: mode.value }
-    : null
 }
 
 export function onCreated(tx: Tx, tag: Extract<Tag, { kind: 'new' }>, result: unknown): void {
@@ -137,10 +126,9 @@ export function onCreated(tx: Tx, tag: Extract<Tag, { kind: 'new' }>, result: un
     commands: commandsOf(list(answer, 'availableCommands')),
   }
   if (!tx.state.view.open[id]) {
-    const chosenMode = initialChosenMode(tx, harness?.id ?? null, options)
     tx.state = {
       ...tx.state,
-      live: { ...tx.state.live, [id]: { ...newLive(cwd), resumed: true, chosenMode } },
+      live: { ...tx.state.live, [id]: { ...newLive(cwd), resumed: true } },
     }
     emit(tx, { op: 'session.open', session })
     if (alone) goesAlone(tx, id, options)

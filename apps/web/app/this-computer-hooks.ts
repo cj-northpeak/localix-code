@@ -23,7 +23,7 @@ import { followAppLinks } from '../src/host/app-links.ts'
 import type { machineLocation } from '../src/host/machine-location.ts'
 import type { PageAccount } from '../src/host/page-account.ts'
 import { browseOf } from '../src/host/platform/index.ts'
-import { DRAFTS } from '../src/host/spot/app-line.ts'
+import { DRAFTS, wingShows } from '../src/host/spot/app-line.ts'
 import type { Platform, ThisMachine } from '../src/host/platform/port.ts'
 import { windowOf } from '../src/host/window-place.ts'
 import { followOthers } from './this-computer-list.tsx'
@@ -97,8 +97,9 @@ export function useWindowSubscriptions(
   const linksFollowed = useRef(false)
   useEffect(() => {
     if (platform.notices === null || store === null) return undefined
-    return followEvents(store, platform.notices)
-  }, [platform.notices, store])
+    const elsewhere = here && platform.wing !== null ? wingShows() : undefined
+    return followEvents(store, platform.notices, { elsewhere })
+  }, [platform, store, here])
   useEffect(() => {
     if (platform.recents === null || store === null) return undefined
     return followRecents(store, platform.recents)

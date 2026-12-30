@@ -1,19 +1,19 @@
 /**
  * The chats in their day groups: a quiet heading and the rows under it, each row drawn once and
- * memoised, its harness's mark looked up once per list.
+ * memoised.
  */
-import type { HarnessView, SessionRow as Row } from '@localix-code/contracts'
-import { useMemo } from 'react'
+import type { SessionRow as Row } from '@localix-code/contracts'
 
+import type { Marks } from '../controls/session-mark.tsx'
+import { picturesOf } from '../controls/session-mark.tsx'
 import type { DayBucket } from '../lib/time.ts'
 import type { SessionManage } from './session-manage.tsx'
 import type { WorkSessions } from './session-work.tsx'
 import { SessionRow } from './session-row.tsx'
 
-export interface SessionGroupsProps {
+export interface SessionGroupsProps extends Marks {
   /** Rows by day, or one group with no heading (`label` empty). */
   readonly groups: readonly Pick<DayBucket<Row>, 'label' | 'rows'>[]
-  readonly harnesses: readonly HarnessView[]
   readonly now: number
   readonly open: (row: Row) => void
   readonly showFolder: boolean
@@ -24,8 +24,7 @@ export interface SessionGroupsProps {
 }
 
 export function SessionGroups(props: SessionGroupsProps) {
-  const { groups, harnesses, now, open, showFolder, manage, work } = props
-  const icons = useMemo(() => new Map(harnesses.map((h) => [h.id as string, h.icon])), [harnesses])
+  const { groups, harnesses, apps, now, open, showFolder, manage, work } = props
   return (
     <>
       {groups.map((group) => (
@@ -37,7 +36,7 @@ export function SessionGroups(props: SessionGroupsProps) {
                 key={row.id}
                 row={row}
                 now={now}
-                icon={row.harness ? (icons.get(row.harness.id) ?? null) : null}
+                {...picturesOf(row, { harnesses, apps })}
                 open={open}
                 showFolder={showFolder}
                 manage={manage}

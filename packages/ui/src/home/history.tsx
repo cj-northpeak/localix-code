@@ -122,6 +122,7 @@ function PanelBody({ shown, state, close }: PanelProps) {
           rows={state.sessions}
           listing={state.listing}
           harnesses={state.connection.harnesses}
+          apps={state.apps}
           folders={folders}
           open={open}
           start={start}

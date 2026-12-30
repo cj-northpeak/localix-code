@@ -9,7 +9,7 @@
  */
 import { array, boolean, isRecord, oneOf, string } from './decode.ts'
 import type { Decoder } from './decode.ts'
-import type { CommandNotice, PageFlags, SettingsView } from './state.ts'
+import type { CommandNotice, PageFlags, RecentOptions, SettingsView } from './state.ts'
 import { COMMAND_NOTICES, NOTIFICATION_MODES } from './state.ts'
 
 /** A setting by its place in the view. */
@@ -70,6 +70,43 @@ const recentModes: Decoder<Readonly<Record<string, string>>> = (input) => {
   return out
 }
 
+/** The options kept of one harness, the last picked first. */
+const MAX_RECENT_OPTIONS = 16
+
+type OptionValues = RecentOptions[string]
+
+/** The first `most` entries of `record`, `[key]: value` put before the others. */
+function newestFirst<V>(
+  record: Readonly<Record<string, V>>,
+  key: string,
+  value: V,
+  most: number,
+): Readonly<Record<string, V>> {
+  const others = Object.entries(record).filter(([other]) => other !== key)
+  return Object.fromEntries([[key, value] as const, ...others].slice(0, most))
+}
+
+const optionValues = (input: unknown): OptionValues =>
+  isRecord(input)
+    ? Object.fromEntries(
+        Object.entries(input)
+          .filter((entry): entry is [string, string | boolean] => {
+            const [id, value] = entry
+            return id !== '' && value !== '' && ['string', 'boolean'].includes(typeof value)
+          })
+          .slice(0, MAX_RECENT_OPTIONS),
+      )
+    : {}
+
+const recentOptions: Decoder<RecentOptions> = (input) =>
+  isRecord(input)
+    ? Object.fromEntries(
+        Object.entries(input)
+          .slice(0, MAX_RECENT_MODES)
+          .map(([harness, values]) => [harness, optionValues(values)]),
+      )
+    : null
+
 /** The least a command runs, in milliseconds, for its end to be told; null: never told. */
 export const NOTICE_AFTER_MS: { readonly [N in CommandNotice]: number | null } = {
   '10s': 10_000,
@@ -85,6 +122,7 @@ export const PREFS: { readonly [F in SettingField]: Pref<F> } = {
   implicitContext: { key: 'chat.implicit-context', fallback: true, read: boolean },
   recentModels: { key: 'models.recent', fallback: [], read: recent },
   recentModes: { key: 'chat.modes', fallback: {}, read: recentModes },
+  recentOptions: { key: 'chat.options', fallback: {}, read: recentOptions },
   commitInstructions: { key: 'git.commit-instructions', fallback: '', read: string },
   // Named `desktop.` from where it began; one setting for every copy of Localix Code on this
   // localixd, so the key stays.
@@ -111,6 +149,7 @@ export function settingsOf(prefs: Readonly<Record<string, unknown>>): SettingsVi
     implicitContext: fieldOf('implicitContext', prefs),
     recentModels: fieldOf('recentModels', prefs),
     recentModes: fieldOf('recentModes', prefs),
+    recentOptions: fieldOf('recentOptions', prefs),
     commitInstructions: fieldOf('commitInstructions', prefs),
     commandNotice: fieldOf('commandNotice', prefs),
     notifications: fieldOf('notifications', prefs),
@@ -136,9 +175,18 @@ export function withRecentMode(
   harness: string,
   value: string,
 ): Readonly<Record<string, string>> {
-  const entries = Object.entries(modes).filter(([key]) => key !== harness)
-  entries.unshift([harness, value])
-  return Object.fromEntries(entries.slice(0, MAX_RECENT_MODES))
+  return newestFirst(modes, harness, value, MAX_RECENT_MODES)
+}
+
+/** The options picked, with `option` of `harness` at `value`. */
+export function withRecentOption(
+  kept: RecentOptions,
+  harness: string,
+  option: string,
+  value: string | boolean,
+): RecentOptions {
+  const values = newestFirst(kept[harness] ?? {}, option, value, MAX_RECENT_OPTIONS)
+  return newestFirst(kept, harness, values, MAX_RECENT_MODES)
 }
 
 /** What a page changes of what localixd keeps for every client. */

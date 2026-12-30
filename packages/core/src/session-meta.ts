@@ -5,7 +5,13 @@
  */
 import type { KnownPlanUpdateContent } from '@localix-ai/localixd-sdk'
 import { isKnownPlanUpdateContent } from '@localix-ai/localixd-sdk'
-import type { HarnessRef, NoticeLevel, PlanEntryView, PlanStatus } from '@localix-code/contracts'
+import type {
+  AppRef,
+  HarnessRef,
+  NoticeLevel,
+  PlanEntryView,
+  PlanStatus,
+} from '@localix-code/contracts'
 import { harnessId, NOTICE_LEVELS, PLAN_STATUSES } from '@localix-code/contracts'
 
 import { markdownOfAll } from './content.ts'
@@ -26,6 +32,12 @@ export function harnessOf(carrier: HarnessCarrier, from: Obj | null): HarnessRef
   const harness = metaOf(carrier, from, 'ai.localix/harness')
   const id = harnessId(harness?.id ?? '')
   return id ? { id, name: harness?.name ?? id } : null
+}
+
+/** `ai.localix/app` of a list entry. */
+export function appOf(from: Obj | null): AppRef | null {
+  const app = metaOf('SessionInfo', from, 'ai.localix/app')
+  return app ? { id: app.id, name: app.name } : null
 }
 
 const PRIORITIES = ['high', 'medium', 'low'] as const

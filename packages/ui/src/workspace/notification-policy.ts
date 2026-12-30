@@ -42,6 +42,8 @@ export interface WaitingNotice {
   readonly picks?: readonly NoticePick[]
   /** The question it shows, given back with the answer (`notice-answers.ts`). */
   readonly ask?: string
+  /** Shown to the person elsewhere (`shown-elsewhere.ts`): counted, and not said by the system. */
+  readonly quiet?: boolean
 }
 
 /** One point-in-time snapshot of the page for notification evaluation. */

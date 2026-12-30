@@ -15,6 +15,7 @@ fn notice(key: &str) -> Notice {
         answers: vec![],
         picks: vec![],
         ask: None,
+        quiet: false,
     }
 }
 
@@ -31,6 +32,17 @@ fn a_question_known_by_its_words_only_later_is_posted_anew() {
     asked.ask = Some("t1".to_string());
     let now = [asked];
     assert_eq!(news(&keys(&["chat:a:ask"]), &now, true), vec![&now[0]]);
+}
+
+#[test]
+fn what_wing_shows_is_not_posted_until_it_turns_out_not_to() {
+    let aloud = [notice("chat:a:ask")];
+    let mut quiet = aloud.clone();
+    quiet[0].quiet = true;
+    assert!(news(&keys(&[]), &quiet, true).is_empty());
+    let told = Listed::from([("chat:a:ask".to_string(), quiet[0].said())]);
+    assert_eq!(news(&told, &aloud, true), vec![&aloud[0]]);
+    assert!(gone(&told, &told).is_empty());
 }
 
 #[test]

@@ -15,6 +15,7 @@ import { describe } from './errors.ts'
 import { dropLaunches } from './launch.ts'
 import type { CallError } from './link.ts'
 import { requestList } from './list.ts'
+import { serveTools } from './serve-tools.ts'
 import { askAgentsAnew } from './agent-word.ts'
 import { askFavourites } from './favourites.ts'
 import { askAccount } from './localix-account.ts'
@@ -183,6 +184,7 @@ export function onConnected(tx: Tx, event: Extract<HostEvent, { kind: 'connected
   } as const
   setGreeted(tx, change, outdated)
   log(tx, 'info', `localixd ${info.version} (protocol ${info.protocol}) is ready`)
+  if (info.servesTools) serveTools(tx)
   requestList(tx)
   // Asked anew each time: a daemon that restarted has started no agent and told no ways.
   askAgentsAnew(tx)

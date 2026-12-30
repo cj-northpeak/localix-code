@@ -88,6 +88,7 @@ export { applyPreferences, followOtherWindows, preferences } from './lib/prefere
 export { terminalShot } from './terminals/terminal-shot.ts'
 export { followWindowTitle } from './workspace/window-title.ts'
 export { followEvents } from './workspace/follow-events.ts'
+export type { ShownElsewhere } from './workspace/shown-elsewhere.ts'
 export type { NoticeTeller, WaitingNotice } from './workspace/follow-events.ts'
 export type { NoticeAnswer, NoticePress } from './workspace/notice-answers.ts'
 export type { WorkNow } from './workspace/work-notice.ts'
@@ -134,6 +135,7 @@ export type {
   SpotTold,
 } from './spot/spot-port.ts'
 export { SpotTalk } from './spot/spot-talk.ts'
+export { chatsShown } from './spot/spot-asked.ts'
 export type { RecentChat } from './workspace/recent-chats.ts'
 export { followRecents } from './workspace/recent-chats.ts'
 export type { SharedIn } from './workspace/shared-in.ts'

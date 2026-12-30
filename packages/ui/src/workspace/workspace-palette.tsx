@@ -10,6 +10,7 @@ import type { SessionRow } from '@localix-code/contracts'
 import type { RefObject } from 'react'
 
 import { usePageSelector } from './snapshot.ts'
+import { picturesOf } from '../controls/session-mark.tsx'
 import type { PageStore } from '../page/store.ts'
 import type { PaletteCommand, PaletteSources } from '../palette/palette-entries.ts'
 import type { Scope } from '../palette/palette.tsx'
@@ -117,9 +118,10 @@ function useTalk(): PaletteCommand | null {
 
 function OpenWorkspacePalette(props: WorkspacePaletteProps) {
   const { find, store, folder, openFile, openProject } = props
-  const { sessions, harnesses, projects } = usePageSelector(store, (snap) => ({
+  const { sessions, harnesses, apps, projects } = usePageSelector(store, (snap) => ({
     sessions: snap.view.sessions,
     harnesses: snap.view.connection.harnesses,
+    apps: snap.view.apps,
     projects: snap.view.projects,
   }))
   const talk = useTalk()
@@ -129,10 +131,7 @@ function OpenWorkspacePalette(props: WorkspacePaletteProps) {
       id: row.id,
       title: row.title,
       updatedAt: row.updatedAt,
-      agent: row.harness && {
-        name: row.harness.name,
-        svg: harnesses.find((each) => each.id === row.harness?.id)?.icon ?? null,
-      },
+      mark: { of: row, ...picturesOf(row, { harnesses, apps }) },
     })),
     projects,
     commands: commandsOf(props, talk),

@@ -51,7 +51,11 @@ const row = (turn: TurnState, title = 'Fix the cart'): Row => ({
 async function drawn(
   shown: Row,
   manage?: SessionManage,
-  options?: { readonly showFolder?: boolean; readonly work?: { readonly on: boolean } },
+  options?: {
+    readonly showFolder?: boolean
+    readonly work?: { readonly on: boolean }
+    readonly picture?: string
+  },
 ) {
   const node = document.createElement('ul')
   document.body.append(node)
@@ -61,7 +65,8 @@ async function drawn(
       <SessionRow
         row={shown}
         now={0}
-        icon={null}
+        svg={null}
+        picture={options?.picture ?? null}
         open={() => undefined}
         showFolder={options?.showFolder ?? true}
         manage={manage}
@@ -88,13 +93,29 @@ test('a workspace side row hides the second line while idle or running, keeping 
   expect(metaOf(await drawn(row('waiting'), undefined, side))).toBe('Waiting on you')
 })
 
-test('an idle chat leads with its agent’s mark, also just after it changed; one at work spins', async () => {
+test('a chat leads with its agent’s mark whatever its turn does; how it stands is at the end', async () => {
   // `now` is 0 and so is the row's moment: it changed this instant (opened, or a turn just ended).
   const idle = await drawn(row('idle'))
   expect(idle.querySelector('.lx-row-lead [aria-label="Just finished"]')).toBeNull()
   expect(idle.querySelector('.lx-row-lead')?.textContent).not.toBe('')
   const running = await drawn(row('running'))
-  expect(running.querySelector('.lx-row-lead [aria-label="Working"]')).not.toBeNull()
+  expect(running.querySelector('.lx-row-lead')?.textContent).toBe(
+    idle.querySelector('.lx-row-lead')?.textContent ?? '',
+  )
+  expect(running.querySelector('.lx-row-state [aria-label="Working"]')).not.toBeNull()
+  const side = await drawn(row('running'), undefined, { work: { on: false } })
+  expect(side.querySelector('.lx-row-state [aria-label="Working"]')).not.toBeNull()
+})
+
+test('a session asked from an app leads with the app, by its picture or its first letter', async () => {
+  const mail = { ...row('waiting'), app: { id: 'com.apple.mail', name: 'Mail' } }
+  const pictured = await drawn(mail, undefined, { picture: 'iVBORw0KGgo=' })
+  const picture = pictured.querySelector('.lx-row-lead img')
+  expect(picture?.getAttribute('src')).toBe('data:image/png;base64,iVBORw0KGgo=')
+  expect(picture?.getAttribute('alt')).toBe('Mail')
+  expect(pictured.querySelector('.lx-row-state[aria-label="Waiting on you"]')).not.toBeNull()
+  const plain = await drawn(mail)
+  expect(plain.querySelector('.lx-row-lead [aria-label="Mail"]')?.textContent).toBe('M')
 })
 
 test('a row with no hands has no menu and no field', async () => {

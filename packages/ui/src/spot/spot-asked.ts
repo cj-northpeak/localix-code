@@ -33,6 +33,17 @@ export function othersAsking(
   )
 }
 
+/** The chats this window has before the person: what one of them asks or ends with is said here. */
+export function chatsShown(
+  view: Pick<ViewState, 'sessions' | 'settings' | 'open'>,
+  state: Pick<SpotState, 'works' | 'session' | 'away' | 'stage'>,
+): readonly string[] {
+  if (state.away) return []
+  const own = state.stage === 'open' && state.session !== null ? [state.session] : []
+  const asking = othersAsking(view, state).filter(({ id }) => askIn(view, id) !== null)
+  return [...own, ...state.works.map(({ session }) => session), ...asking.map(({ id }) => id)]
+}
+
 /** Has each of them here with its question, asked for once for as long as it waits. */
 export function useAsked(rows: readonly SessionRow[], { open }: Pick<ViewState, 'open'>): void {
   const host = useHost()

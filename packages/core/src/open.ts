@@ -4,13 +4,12 @@
  * history is `older.ts`'s); a gap in the stream; and a session gone.
  * Closing a page never closes a session (S22): nothing here cancels.
  */
-import type { SetSessionConfigOptionRequest } from '@localix-ai/localixd-sdk'
-import type { OptionView, SessionId, SessionRow, SessionView } from '@localix-code/contracts'
+import type { SessionId, SessionRow, SessionView } from '@localix-code/contracts'
 
 import { dropAccessAsks } from './access-asks.ts'
 import type { CallError } from './link.ts'
 import { refusedOpen } from './errors.ts'
-import { commandsOf, optionsOf, typedOf, withValue } from './options.ts'
+import { commandsOf, optionsOf } from './options.ts'
 import { awaitAsked, dropKept, keepAsks } from './kept-asks.ts'
 import { resume } from './opening.ts'
 import { giveBack } from './outgoing.ts'
@@ -22,7 +21,7 @@ import { harnessOf } from './session-meta.ts'
 import { newLive, without } from './state.ts'
 import { runs, setTurn, turnOf, UNDER_WAY } from './turn.ts'
 import type { Tx } from './tx.ts'
-import { asksBut, call, emit, liveOf, log, meta, setLive } from './tx.ts'
+import { asksBut, emit, liveOf, log, meta, setLive } from './tx.ts'
 import { list, metaOf, obj, sessionOf, str } from './wire.ts'
 import { askSignIn } from './sign-in.ts'
 import { dropSignInTerminal } from './sign-in-terminal.ts'
@@ -151,22 +150,6 @@ export function resumeAll(tx: Tx): void {
   }
 }
 
-/** Re-applies the person's chosen mode when a resume resets it to another value it still offers. */
-function restoreChosenMode(tx: Tx, id: SessionId, options: readonly OptionView[]): void {
-  const chosen = liveOf(tx, id)?.chosenMode
-  if (!chosen) return
-  const option = options.find((entry) => entry.id === chosen.option || entry.category === 'mode')
-  if (!option || option.value === chosen.value || !withValue(option, chosen.value)) return
-  const typed = typedOf(option, chosen.value)
-  if (!typed) return
-  const params = {
-    sessionId: id,
-    configId: option.id,
-    ...typed,
-  } as SetSessionConfigOptionRequest
-  call(tx, 'session/set_config_option', params, { kind: 'option', session: id })
-}
-
 export function onResumed(tx: Tx, id: SessionId, result: unknown): void {
   const answer = obj(result)
   const page = metaOf('ResumeSessionResponse', answer, 'ai.localix/page')
@@ -182,7 +165,6 @@ export function onResumed(tx: Tx, id: SessionId, result: unknown): void {
       : {}),
     ...(harness ? { harness } : {}),
   })
-  restoreChosenMode(tx, id, options)
   onQueue(tx, id, metaOf('ResumeSessionResponse', answer, 'ai.localix/queue'))
   // What the last connection may have lost, in the order it was said.
   retake(tx, id)

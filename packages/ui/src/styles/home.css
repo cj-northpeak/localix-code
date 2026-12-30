@@ -158,7 +158,7 @@
 
   .lx-session-row[data-managed]:is(:hover, :has(:focus-visible, .lx-row-menu:focus))
     .lx-row-main
-    > :is(.lx-row-time, .lx-row-waiting) {
+    > :is(.lx-row-time, .lx-row-state) {
     visibility: hidden;
   }
 }

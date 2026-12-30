@@ -11,6 +11,8 @@ import { useMemo } from 'react'
 
 import type { MenuAsk } from '../controls/menu.tsx'
 import { Menu } from '../controls/menu.tsx'
+import type { SessionMarkProps } from '../controls/session-mark.tsx'
+import { marksOf, picturesOf } from '../controls/session-mark.tsx'
 import { useHost } from '../host.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { basename } from '../lib/paths.ts'
@@ -18,7 +20,7 @@ import { timeLabel } from '../lib/time.ts'
 import { keyLabel } from '../workspace/keys.ts'
 import { onMac } from '../workspace/key-table.ts'
 import type { Mark } from './app-icon.tsx'
-import { AppIcon } from './app-icon.tsx'
+import { AppIcon, SessionIcon } from './app-icon.tsx'
 import type { SpotPort } from './spot-port.ts'
 import { titleOf } from './spot-shown.ts'
 import type { SpotState } from './spot-state.ts'
@@ -33,6 +35,8 @@ export interface Session {
   readonly id: string
   /** The app it is in, where it is in one now. */
   readonly at: { readonly app: Spot['app']; readonly desk: number } | null
+  /** What leads it where it is in none. */
+  readonly led: SessionMarkProps
   /** What it is called; empty, nothing was said yet. */
   readonly title: string
   /** Its project, where it is another one than the window's; null, the same. */
@@ -60,8 +64,10 @@ export function useSessions(state: SpotState, talk: SpotTalk, view: ViewState): 
       works.some(({ session, ended, seen }) => session === id && ended && !seen)
     const mine = Object.values(view.open).find(({ id }) => id === own)
     const named = view.sessions.find(({ id }) => id === own)?.title ?? ''
+    const marks = marksOf(view)
     const first: Session = {
       id: own ?? '',
+      led: { of: mine, ...picturesOf(mine, marks) },
       at: { app: look.spot.app, desk },
       title: named || titleOf(mine),
       project: null,
@@ -72,16 +78,17 @@ export function useSessions(state: SpotState, talk: SpotTalk, view: ViewState): 
       .filter(({ id, title }) => id !== own && title !== '')
       .toSorted((a, b) => b.orderAt - a.orderAt)
       .slice(0, LISTED_MOST)
-      .map(({ id, title, cwd, updatedAt, turn }): Session => ({
-        id,
-        at: talk.places.under(id).at(-1) ?? null,
-        title,
-        project: cwd === now?.folder ? null : basename(cwd),
-        last: updatedAt,
-        mark: doneIn(id) ? 'check' : MARKS[turn],
+      .map((row): Session => ({
+        id: row.id,
+        led: { of: row, ...picturesOf(row, marks) },
+        at: talk.places.under(row.id).at(-1) ?? null,
+        title: row.title,
+        project: row.cwd === now?.folder ? null : basename(row.cwd),
+        last: row.updatedAt,
+        mark: doneIn(row.id) ? 'check' : MARKS[row.turn],
       }))
     return [first, ...others]
-  }, [state, talk, view.open, view.sessions])
+  }, [state, talk, view])
 }
 
 /** More than two behind say no more than two do. */
@@ -111,15 +118,9 @@ function SessionStack({ all, port, mark = null }: StackProps) {
   )
 }
 
-/** How one stands in the list: by its app's picture, or as Localix Code's list has a chat. */
-const leadOf = ({ at, mark }: Session, port: SpotPort): ReactNode =>
-  at === null ? (
-    <span className="lx-app-icon" aria-hidden="true">
-      {mark === 'spinner' ? <span className="lx-spinner" /> : <Icon name={mark ?? 'chat'} />}
-    </span>
-  ) : (
-    <AppIcon {...at} port={port} mark={mark} />
-  )
+/** How one stands in the list: by the app it is in now, else as Localix Code's list has it. */
+const leadOf = ({ at, led, mark }: Session, port: SpotPort): ReactNode =>
+  at === null ? <SessionIcon {...led} mark={mark} /> : <AppIcon {...at} port={port} mark={mark} />
 
 interface SwitchProps extends StackProps {
   readonly pick: (session: string) => void

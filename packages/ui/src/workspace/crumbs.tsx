@@ -12,11 +12,12 @@
  */
 import { chatName } from './window-title.ts'
 import { NEW_WORK_SESSION } from './keys.ts'
-import type { HarnessView, ProjectRow, SessionRow } from '@localix-code/contracts'
+import type { ProjectRow, SessionRow } from '@localix-code/contracts'
 import type { ReactNode } from 'react'
 import { useEffect, useRef } from 'react'
 
-import { SessionMark } from '../controls/session-mark.tsx'
+import type { Marks } from '../controls/session-mark.tsx'
+import { picturesOf, SessionMark } from '../controls/session-mark.tsx'
 import type { ListEntry } from '../controls/option-list.tsx'
 import { Menu } from '../controls/menu.tsx'
 import { Icon } from '../icons/icon.tsx'
@@ -138,22 +139,18 @@ function ProjectStep(props: ProjectMenu) {
   )
 }
 
-/** A session's leading glyph: its agent's mark once started, else the neutral session glyph. */
-function sessionLead(row: SessionRow | undefined, harnesses: readonly HarnessView[]): ReactNode {
-  const harness = row?.harness ?? null
-  const svg = harnesses.find((each) => each.id === harness?.id)?.icon ?? null
-  return <SessionMark harness={harness} svg={svg} size={13} />
-}
-
 function ChatStep(props: {
   readonly store: PageStore
   readonly folder: string
   readonly sessions: readonly SessionRow[]
   readonly projects: readonly ProjectRow[]
-  readonly harnesses: readonly HarnessView[]
+  readonly marks: Marks
   readonly chosen: string | null
 }) {
-  const { store, folder, harnesses, chosen } = props
+  const { store, folder, marks, chosen } = props
+  const leadOf = (row: SessionRow | undefined) => (
+    <SessionMark of={row} {...picturesOf(row, marks)} size={13} />
+  )
   const mine = chatsOfProject(props.sessions, folder, props.projects).toSorted(
     (a, b) => b.updatedAt - a.updatedAt,
   )
@@ -167,14 +164,14 @@ function ChatStep(props: {
     ...mine.slice(0, CHATS).map((row) => ({
       id: row.id,
       label: sessionTitle(row),
-      lead: sessionLead(row, harnesses),
+      lead: leadOf(row),
       checked: row.id === chosen,
       group: 'Sessions',
     })),
   ]
   return (
     <Step
-      lead={sessionLead(current, harnesses)}
+      lead={leadOf(current)}
       label={chatName({ sessions: props.sessions, chosen }, folder)}
       menuLabel="Sessions"
       entries={entries}
@@ -196,10 +193,11 @@ function WorkSteps(props: {
   const { store, folder, openProject, openFolder } = props.work
   // What the steps name: the crumbs over a chat, and the drawer's head, stay as they are while it
   // streams.
-  const { projects, sessions, harnesses, chosen } = usePageSelector(store, (snap) => ({
+  const { projects, sessions, harnesses, apps, chosen } = usePageSelector(store, (snap) => ({
     projects: snap.view.projects,
     sessions: snap.view.sessions,
     harnesses: snap.view.connection.harnesses,
+    apps: snap.view.apps,
     chosen: chatOf(snap.route),
   }))
   return (
@@ -220,7 +218,7 @@ function WorkSteps(props: {
             folder={folder}
             sessions={sessions}
             projects={projects}
-            harnesses={harnesses}
+            marks={{ harnesses, apps }}
             chosen={chosen}
           />
         </>

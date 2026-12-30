@@ -5,6 +5,8 @@
  */
 import { useEffect, useState } from 'react'
 
+import type { SessionMarkProps } from '../controls/session-mark.tsx'
+import { AppPicture, SessionMark } from '../controls/session-mark.tsx'
 import { Icon } from '../icons/icon.tsx'
 import type { SpotPort } from './spot-port.ts'
 import type { Spot } from './spot.ts'
@@ -39,10 +41,16 @@ const Marked = ({ mark }: { readonly mark: Mark | null }) =>
     </span>
   )
 
-/** A chat that is in no app, marked as those that are in one. */
-export const ChatIcon = ({ mark }: { readonly mark: Mark | null }) => (
+/** The side of a session's mark, with the air an app's picture has of its own. */
+const SESSION_SIZE = 16
+
+/** A session that is in no app now, by what leads it everywhere, marked as those that are in one. */
+export const SessionIcon = ({
+  mark,
+  ...led
+}: SessionMarkProps & { readonly mark: Mark | null }) => (
   <span className="lx-app-icon" aria-hidden="true">
-    <Icon name="chat" />
+    <SessionMark {...led} size={SESSION_SIZE} />
     <Marked mark={mark} />
   </span>
 )
@@ -58,11 +66,7 @@ export function AppIcon(props: {
   const picture = usePicture(app, desk, port)
   return (
     <span className="lx-app-icon" aria-hidden="true">
-      {picture === null ? (
-        <span className="lx-app-letter">{app.name.slice(0, 1)}</span>
-      ) : (
-        <img src={picture} alt="" draggable={false} />
-      )}
+      <AppPicture name={app.name} src={picture} />
       <Marked mark={mark} />
     </span>
   )

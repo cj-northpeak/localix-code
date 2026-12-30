@@ -13,6 +13,7 @@ import type {
   Choices,
   CommandView,
   CoreIntent,
+  HarnessId,
   OptionView,
   SessionId,
 } from '@localix-code/contracts'
@@ -20,9 +21,9 @@ import type {
 import type { CallError } from './link.ts'
 import { refused } from './errors.ts'
 import type { Tx } from './tx.ts'
-import { call, emit, log, meta, setLive } from './tx.ts'
+import { call, emit, log, meta } from './tx.ts'
 import type { Obj } from './wire.ts'
-import { noteMode, noteModel } from './prefs.ts'
+import { notePick } from './picks.ts'
 import { bool, child, knownTag, list, metaOf, obj, str } from './wire.ts'
 
 function valuesOf(entries: readonly Obj[]): Choices['groups'][number]['values'] {
@@ -111,6 +112,8 @@ export function commandsOf(entries: readonly Obj[]): CommandView[] {
   })
 }
 
+type Value = string | boolean
+
 type SetParams = SetSessionConfigOptionRequest
 
 const SETTERS: {
@@ -175,15 +178,19 @@ export function choose(tx: Tx, id: string, value: string | boolean): void {
   tx.state = { ...tx.state, draft: { ...tx.state.draft, chosen } }
 }
 
-/** Keeps the draft's mode aligned when the person picks a mode in a live session of the same harness. */
-function syncDraftMode(tx: Tx, harness: string, optionId: string, value: string): void {
+/** The new chat follows what the person picks in a started one of the same harness; its model is
+ *  `draft.ts`'s. */
+function syncDraftPick(tx: Tx, harness: HarnessId | null, option: OptionView, value: Value): void {
   const draft = tx.state.view.draft
-  if ((draft.harness ?? 'default') !== harness) return
-  const target = draft.options.find((entry) => entry.id === optionId || entry.category === 'mode')
-  const next = target ? withValue(target, value) : null
-  if (!target || !next) return
+  if (option.category === 'model' || draft.harness !== harness) return
+  const target = draft.options.find(
+    ({ id, category }) => id === option.id || (category === 'mode' && option.category === 'mode'),
+  )
+  if (!target) return
+  // Kept though the new chat's model does not offer it: another model may.
   choose(tx, target.id, value)
-  if (target.value === value) return
+  const next = withValue(target, value)
+  if (!next || target.value === value) return
   emit(tx, { op: 'draft', draft: { ...draft, options: withOption(draft.options, next) } })
 }
 
@@ -195,15 +202,9 @@ export function onOptionIntent(tx: Tx, intent: Extract<CoreIntent, { type: 'opti
   if (!typed) return log(tx, 'warn', `option '${option.id}' does not take that value`)
   const params = { sessionId: intent.session, configId: option.id, ...typed } as SetParams
   call(tx, 'session/set_config_option', params, { kind: 'option', session: intent.session })
-  if (typeof intent.value !== 'string') return
-  const value = intent.value
-  if (option.category === 'model') noteModel(tx, value)
-  if (option.category === 'mode') {
-    const harness = session?.harness?.id ?? 'default'
-    noteMode(tx, harness, value)
-    syncDraftMode(tx, harness, option.id, value)
-    setLive(tx, intent.session, () => ({ chosenMode: { option: option.id, value } }))
-  }
+  const harness = session?.harness?.id ?? null
+  notePick(tx, harness, option, intent.value)
+  syncDraftPick(tx, harness, option, intent.value)
 }
 
 export function onOptionResult(tx: Tx, id: SessionId, result: unknown): void {

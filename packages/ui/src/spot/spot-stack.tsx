@@ -12,6 +12,8 @@ import type { PointerEvent } from 'react'
 import { useMemo, useState, useSyncExternalStore } from 'react'
 
 import { Button, IconButton } from '../controls/button.tsx'
+import type { Marks, SessionMarkProps } from '../controls/session-mark.tsx'
+import { marksOf, picturesOf } from '../controls/session-mark.tsx'
 import { Asks } from '../dock/asks.tsx'
 import { useHost } from '../host.tsx'
 import { typingIn } from '../lib/caret.ts'
@@ -22,7 +24,7 @@ import { AskAloud } from '../voice/ask-aloud.tsx'
 import { useVoiceAnswer, yesOrNo } from '../voice/voice-answer.ts'
 import { withKeys } from '../workspace/keys.ts'
 import type { Mark } from './app-icon.tsx'
-import { AppIcon, ChatIcon } from './app-icon.tsx'
+import { AppIcon, SessionIcon } from './app-icon.tsx'
 import type { HandsAsk } from './hands-ask.ts'
 import { useHandsAsks } from './hands-ask.ts'
 import { HandsAsked } from './hands-asked.tsx'
@@ -40,6 +42,8 @@ export interface Stood {
   readonly name: string
   /** What it is at in an app; null, it is in none and only asks. */
   readonly work: Work | null
+  /** What leads it where it is in none. */
+  readonly led: SessionMarkProps
   readonly session: SessionView | undefined
   readonly hands: HandsAsk | null
   readonly mark: Mark | null
@@ -49,9 +53,12 @@ export interface Stood {
   readonly says: string
 }
 
+/** In an app, that is what it is known by. */
+const UNLED: SessionMarkProps = { of: undefined, svg: null, picture: null }
+
 /** How a talk stands: a question first, since the agent waits for it. */
 function stoodOf(work: Work, session: SessionView | undefined, hands: HandsAsk | null): Stood {
-  const all = { id: work.session, name: work.app.name, work, session, hands }
+  const all = { id: work.session, name: work.app.name, work, led: UNLED, session, hands }
   if (hands !== null || (session?.asks.length ?? 0) > 0)
     return { ...all, mark: 'warn', is: 'Asks you', says: 'Asks you' }
   const last = session === undefined ? null : saysOf(shownSession(session).items)
@@ -68,10 +75,11 @@ function stoodOf(work: Work, session: SessionView | undefined, hands: HandsAsk |
 }
 
 /** A chat that is in no app asks, in the project it is of. */
-const askerOf = (row: SessionRow, session: SessionView | undefined): Stood => ({
+const askerOf = (row: SessionRow, session: SessionView | undefined, marks: Marks): Stood => ({
   id: row.id,
   name: sessionTitle(row),
   work: null,
+  led: { of: row, ...picturesOf(row, marks) },
   session,
   hands: null,
   mark: 'warn',
@@ -97,7 +105,10 @@ export function useStack(
     // One whose question is not here yet has nothing to say.
     ...others
       .filter(({ id }) => askIn(view, id) !== null)
-      .map((row) => ({ ...askerOf(row, view.open[row.id]), hands: handsOf(row.id) })),
+      .map((row) => ({
+        ...askerOf(row, view.open[row.id], marksOf(view)),
+        hands: handsOf(row.id),
+      })),
   ]
   const askOf = ({ id }: Stood): unknown => askIn(view, id)
   const standing = all.filter((each) => each.mark === 'warn' && !folded.includes(askOf(each)))
@@ -140,9 +151,9 @@ interface NameProps {
   readonly port: SpotPort
 }
 
-const Picture = ({ stood: { work, mark }, port }: NameProps) =>
+const Picture = ({ stood: { work, led, mark }, port }: NameProps) =>
   work === null ? (
-    <ChatIcon mark={mark} />
+    <SessionIcon {...led} mark={mark} />
   ) : (
     <AppIcon app={work.app} desk={work.desk} port={port} mark={mark} />
   )

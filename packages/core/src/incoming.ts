@@ -50,7 +50,8 @@ import { onQueue } from './queue.ts'
 import { onDraftFailed, onDraftOptions, syncDraftFromRecent } from './draft.ts'
 import { onPeekFailed, onPeekResult } from './handover-answer.ts'
 import { onCreated, onCreateFailed, onDeleted, onSessionCallFailed } from './sessions.ts'
-import { onFavourites, onFavouritesFailed, onStarFailed } from './favourites.ts'
+import { SHARED_ANSWERS } from './shared-answers.ts'
+import { onFavourites } from './favourites.ts'
 import {
   onOpened,
   onOpenFailed,
@@ -87,14 +88,6 @@ const ANSWERS: Answers = {
       endRecovery(tx)
       refused(tx, 'The session list could not be read', null, error)
     },
-  },
-  favourites: {
-    ok: (tx, _tag, result) => onFavourites(tx, result),
-    fail: (tx, _tag, error) => onFavouritesFailed(tx, error),
-  },
-  star: {
-    ok: (tx, _tag, result) => onFavourites(tx, result),
-    fail: (tx, _tag, error) => onStarFailed(tx, error),
   },
   projects: {
     ok: (tx, _tag, result) => onProjects(tx, result),
@@ -189,6 +182,7 @@ const ANSWERS: Answers = {
     fail: (tx, tag, error) => onWholeFailed(tx, tag.session, tag.tool, error),
   },
   ...QUEUE_ANSWERS,
+  ...SHARED_ANSWERS,
   option: {
     ok: (tx, tag, result) => onOptionResult(tx, tag.session, result),
     fail: (tx, tag, error) => onOptionFailed(tx, tag.session, error),

@@ -67,7 +67,6 @@ function blank(view: SessionView, live: Live): { view: SessionView; live: Live }
       taking: live.taking,
       merging: live.merging,
       cancelled: live.cancelled,
-      chosenMode: live.chosenMode,
       reread: live.reread,
     },
   }

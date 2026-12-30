@@ -19,6 +19,8 @@ import { glanceOf } from './notice-glance.ts'
 import type { WaitingNotice } from './notification-policy.ts'
 import { NotificationTracker } from './notification-policy.ts'
 import { chatOf } from './route.ts'
+import type { ShownElsewhere } from './shown-elsewhere.ts'
+import { Quieted } from './shown-elsewhere.ts'
 import type { WorkNow } from './work-notice.ts'
 import { workNow } from './work-notice.ts'
 
@@ -41,6 +43,8 @@ export interface FollowEventsOptions {
   /** Told what needs the page's connection while it is out of sight, and when it no longer does: a
    *  notice of the agents at work the host keeps up, and the person's answer on its way. */
   readonly holds?: (why: 'work' | 'answer', on: boolean) => void
+  /** Localix Wing of this computer: what it shows is told as quiet. */
+  readonly elsewhere?: ShownElsewhere | undefined
 }
 
 /** Opens each chat that asks and is not held by the page, once for as long as it asks. */
@@ -82,7 +86,7 @@ function askedOver() {
 
 /** What a notice says: told again when any of it changes, its question's words included. */
 const saidBy = (notice: WaitingNotice): string =>
-  [notice.key, notice.body, notice.answers?.join() ?? '', notice.ask ?? ''].join('\t')
+  [notice.key, notice.body, notice.answers?.join(), notice.ask, notice.quiet].join('\t')
 
 /** Tells `teller` what waits for the person now, and again at each change; returns the stop. */
 export function followEvents(
@@ -99,6 +103,7 @@ export function followEvents(
   let seenAsks = new Set<string>()
   const over = askedOver()
   const openAsked = askedChats(store)
+  const quieted = new Quieted(options?.elsewhere, () => tell())
   // After what waits: the end of the work lets the phone sleep, with the reply already told.
   const tellWork = (work: WorkNow | null) => {
     const next = JSON.stringify(work)
@@ -128,10 +133,11 @@ export function followEvents(
     over.still(askKeys)
     initialized = true
     seenAsks = askKeys
-    const said = now.map(saidBy).join('\n')
+    const telling = quieted.mark(now)
+    const said = telling.map(saidBy).join('\n')
     if (said !== told) {
       told = said
-      teller.tell(now)
+      teller.tell(telling)
     }
     tellWork(workNow(view))
     // Last: the host may answer at once, and this is then told anew.
@@ -151,10 +157,12 @@ export function followEvents(
   tell()
   const stopStore = store.subscribe(tell)
   const stopFocus = watchFocus(tell)
+  const stopElsewhere = quieted.follow()
   return () => {
     stopAnswers?.()
     stopStore()
     stopFocus()
+    stopElsewhere()
     tellWork(null)
   }
 }

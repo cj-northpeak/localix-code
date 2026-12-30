@@ -157,6 +157,7 @@ export const op: fc.Arbitrary<ViewOp> = fc.oneof(
       implicitContext,
       recentModels: [],
       recentModes: {},
+      recentOptions: {},
       commitInstructions: '',
       commandNotice: '30s',
       notifications: 'all',

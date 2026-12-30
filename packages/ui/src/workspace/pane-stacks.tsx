@@ -1,4 +1,5 @@
 /** Chat and document stacks keep their contents mounted when the pane divider moves. */
+import type { ReactNode } from 'react'
 import { useTakenAway } from './tear-way.ts'
 import type { EmptyActs } from './empty-window.tsx'
 import { EmptyWindow } from './empty-window.tsx'
@@ -17,7 +18,7 @@ import type { WorkspaceReaders } from './readers.ts'
 import { chatOf } from './route.ts'
 import { Center } from './center.tsx'
 import type { TabWays } from './tab-menu.tsx'
-import { ChatTabButton } from './chat-tab.tsx'
+import { ChatMark, ChatTabButton } from './chat-tab.tsx'
 import { CHAT, CHAT_LEAST } from './panes.ts'
 import { Splitter } from '../controls/splitter.tsx'
 import { ProjectChoice } from './project-choice.tsx'
@@ -110,7 +111,7 @@ export function Panes(props: {
   useTakenAway(work, props.tabWays?.session !== undefined)
   const slots = useChatSlots(props.places)
   const hasDocs = takesMiddle(work, props.project, phone)
-  const chatTab = chatTabOf(props.title, merged, front)
+  const chatTab = chatTabOf(<ChatMark store={store} />, props.title, merged, front)
   const chatOpen = props.project && front.chatOpen
   const beside = hasDocs && !merged && chatOpen
   const { inDocs, inChat } = usesOf(front, beside)
@@ -208,7 +209,8 @@ function ChatStack(props: {
 }
 
 /** The chat's tab: in front beside the documents, or as one of their tabs while it is. */
-const chatTabOf = (label: string, merged: boolean, front: Front) => ({
+const chatTabOf = (lead: ReactNode, label: string, merged: boolean, front: Front) => ({
+  lead,
   label,
   front: !merged || front.chatFront,
   show: front.showChat,

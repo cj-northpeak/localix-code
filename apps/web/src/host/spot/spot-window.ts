@@ -7,6 +7,7 @@
 import type { WindowTool } from '@localix-code/runtime'
 import {
   answerHandsAsk,
+  chatsShown,
   followDraftWay,
   followHandsAsks,
   handsAsksNow,
@@ -86,13 +87,21 @@ export function startSpot(root: HTMLElement, shell: SpotShell, connect: Reaching
     }),
     asks: handsAsksNow,
     word: answerHandsAsk,
+    shown: () => chatsShown(machine.store.snapshot().view, talk.state()),
   })
-  const unfollow = followHandsAsks(line.tell)
+  const follows = [
+    followHandsAsks(() => {
+      line.tell()
+      line.shows()
+    }),
+    machine.store.subscribe(line.shows),
+    talk.subscribe(line.shows),
+  ]
   const words = pageChannel(DRAFTS)
   const alone = followDraftWay(machine.store.host, words, { from: 'wing', chat: talk.chatNow })
   const unmount = mountSpot(root, { store: machine.store, talk, port: shell })
   return () => {
-    unfollow()
+    for (const unfollow of follows) unfollow()
     alone()
     words.close()
     line.stop()

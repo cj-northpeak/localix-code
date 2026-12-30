@@ -30,6 +30,7 @@ export const EMPTY_STATE: ViewState = {
   settings: DEFAULT_SETTINGS,
   flags: null,
   favourites: [],
+  apps: {},
   projects: [],
   machine: null,
   system: null,
